@@ -1,109 +1,255 @@
 "use client"
 
+import type { Hit as HitType, SearchClient } from "instantsearch.js"
 import {
   Configure,
   InstantSearch,
-  Pagination,
-  RefinementList as InstantRefinementList,
-  SortBy,
+  useClearRefinements,
   useHits,
-  useInstantSearch,
+  usePagination,
+  useRefinementList,
+  useSortBy,
 } from "react-instantsearch"
-import type { Hit as HitType, SearchClient } from "instantsearch.js"
-import Image from "next/image"
 
 import {
-  priceAttribute,
   PRODUCT_INDEX_NAME,
+  priceAttribute,
   searchClient,
 } from "@lib/search-client"
 import { convertToLocale } from "@lib/util/money"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Container, Text } from "@modules/common/components/ui"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import FavoriteButton from "@modules/products/components/favorite-button"
-import { ProductGridSkeleton } from "@modules/products/components/product-skeleton"
+import Image from "next/image"
 
-type StoreHit = HitType<{
+type IndexedProductHit = HitType<{
   id: string
-  title: string | null
-  handle: string | null
-  thumbnail: string | null
+  title: string
+  handle: string
+  thumbnail?: string | null
   category?: string[]
+  option_values?: string[]
   [key: string]: unknown
 }>
 
-function StoreHitsGrid({ currencyCode }: { currencyCode: string }) {
-  const { items } = useHits<StoreHit>()
-  const { status } = useInstantSearch()
-  const minPriceAttr = priceAttribute("min_price", currencyCode)
-
-  if ((status === "loading" || status === "stalled") && items.length === 0) {
-    return <ProductGridSkeleton count={8} columns={4} />
-  }
+function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
+  const minAttr = priceAttribute("min_price", currencyCode)
+  const sortItems = [
+    { label: "Mais recentes", value: `${PRODUCT_INDEX_NAME}:created_at:desc` },
+    { label: "Preco: Menor para Maior", value: `${PRODUCT_INDEX_NAME}:${minAttr}:asc` },
+    { label: "Preco: Maior para Menor", value: `${PRODUCT_INDEX_NAME}:${minAttr}:desc` },
+  ]
+  const { currentRefinement, options, refine } = useSortBy({ items: sortItems })
+  const categoryList = useRefinementList({ attribute: "category" })
+  const optionList = useRefinementList({ attribute: "option_values" })
+  const { canRefine, refine: clearAll } = useClearRefinements()
 
   return (
-    <ul
-      className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-5"
-      data-testid="products-list"
-    >
-      {items.map((hit) => {
-        const price = hit[minPriceAttr] as number | undefined
-        const title = hit.title || "Produto"
-        const category = Array.isArray(hit.category) ? hit.category[0] : "Catalogo"
+    <aside className="w-full small:w-[240px] shrink-0 flex flex-col gap-6">
+      <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+            Ordenar por
+          </span>
+          {canRefine && (
+            <button
+              type="button"
+              onClick={() => clearAll()}
+              className="text-xs text-[var(--ms-accent)] hover:underline"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          {options.map((opt) => (
+            <label
+              key={opt.value}
+              className="flex items-center gap-2 text-xs text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] cursor-pointer"
+            >
+              <input
+                type="radio"
+                name="store-sort"
+                checked={currentRefinement === opt.value}
+                onChange={() => refine(opt.value)}
+                className="accent-[var(--ms-accent)]"
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
 
-        return (
-          <li key={hit.objectID}>
-            <div className="group block h-full">
-              <div
-                data-testid="product-wrapper"
-                className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
+      {categoryList.items.length > 0 && (
+        <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+            Categorias
+          </span>
+          <div className="flex flex-col gap-2">
+            {categoryList.items.map((item) => (
+              <label
+                key={item.value}
+                className="flex items-center justify-between gap-2 text-xs text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] cursor-pointer"
               >
-                <div className="relative">
-                  <LocalizedClientLink href={`/products/${hit.handle}`} aria-label={`Ver ${title}`} className="block">
-                  <Container className="relative w-full overflow-hidden p-3 bg-[var(--ms-bg-subtle)] rounded-[calc(var(--ms-radius)-2px)] border-0 shadow-none aspect-[4/3]">
-                    {hit.thumbnail ? (
-                      <Image
-                        src={hit.thumbnail}
-                        alt={title}
-                        fill
-                        sizes="(max-width: 576px) 280px, (max-width: 768px) 360px, 480px"
-                        className="object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={item.isRefined}
+                    onChange={() => categoryList.refine(item.value)}
+                    className="accent-[var(--ms-accent)]"
+                  />
+                  <span>{item.label}</span>
+                </span>
+                <span className="text-[11px] opacity-70">{item.count}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {optionList.items.length > 0 && (
+        <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+            Tamanhos
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {optionList.items.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => optionList.refine(item.value)}
+                className={`px-2.5 py-1 text-xs rounded-[var(--ms-radius)] border transition-colors ${
+                  item.isRefined
+                    ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] border-[var(--ms-accent)]"
+                    : "border-[var(--ms-border-subtle)] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </aside>
+  )
+}
+
+function StoreProductResults({ currencyCode }: { currencyCode: string }) {
+  const { items } = useHits<IndexedProductHit>()
+  const { currentRefinement, nbPages, refine } = usePagination()
+  const minAttr = priceAttribute("min_price", currencyCode)
+
+  return (
+    <div className="flex-1 flex flex-col gap-6">
+      <div className="flex items-baseline justify-between">
+        <h1
+          className="text-2xl small:text-3xl font-bold tracking-tight text-[var(--ms-fg-primary)]"
+          data-testid="store-page-title"
+        >
+          Todos os produtos
+        </h1>
+        <span className="text-xs text-[var(--ms-fg-muted)]">
+          {items.length} {items.length === 1 ? "produto" : "produtos"}
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-8 text-center text-sm text-[var(--ms-fg-muted)]">
+          Nenhum produto encontrado com os filtros selecionados.
+        </div>
+      ) : (
+        <ul
+          className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5"
+          data-testid="products-list"
+        >
+          {items.map((hit) => {
+            const rawPrice = hit[minAttr]
+            const formattedPrice =
+              typeof rawPrice === "number"
+                ? convertToLocale({ amount: rawPrice, currency_code: currencyCode })
+                : null
+
+            return (
+              <li key={hit.objectID} className="group block h-full">
+                <div
+                  data-testid="product-wrapper"
+                  className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
+                >
+                  <div className="relative">
+                    <LocalizedClientLink
+                      href={`/products/${hit.handle}`}
+                      className="block relative aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--ms-radius)-2px)] bg-[var(--ms-bg-subtle)]"
+                    >
+                      {hit.thumbnail ? (
+                        <Image
+                          src={hit.thumbnail}
+                          alt={hit.title}
+                          fill
+                          sizes="(max-width: 768px) 50vw, 25vw"
+                          className="object-contain p-4"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
+                          <PlaceholderImage size={24} />
+                        </div>
+                      )}
+                    </LocalizedClientLink>
+                    <div className="absolute top-2.5 right-2.5 z-10">
+                      <FavoriteButton
+                        productId={hit.id || hit.objectID}
+                        productTitle={hit.title}
                       />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <PlaceholderImage size={24} />
-                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col mt-4">
+                    {hit.category?.[0] && (
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] truncate">
+                        {hit.category[0]}
+                      </span>
                     )}
-                  </Container>
-                  </LocalizedClientLink>
-                  <div className="absolute top-2 right-2 z-10">
-                    <FavoriteButton productId={hit.id} productTitle={title} />
+                    <LocalizedClientLink
+                      href={`/products/${hit.handle}`}
+                      className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
+                      data-testid="product-title"
+                    >
+                      {hit.title}
+                    </LocalizedClientLink>
+                    {formattedPrice && (
+                      <span
+                        className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-0.5 tabular-nums"
+                        data-testid="price"
+                      >
+                        {formattedPrice}
+                      </span>
+                    )}
                   </div>
                 </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
-                <div className="flex flex-col mt-3.5 min-w-0">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] truncate">
-                    {category || "Catalogo"}
-                  </span>
-                  <LocalizedClientLink href={`/products/${hit.handle}`} className="text-sm font-semibold text-[var(--ms-fg-primary)] truncate mt-0.5">
-                    {title}
-                  </LocalizedClientLink>
-                  {typeof price === "number" && (
-                    <Text className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-1 tabular-nums">
-                      {convertToLocale({
-                        amount: price,
-                        currency_code: currencyCode,
-                      })}
-                    </Text>
-                  )}
-                </div>
-              </div>
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+      {nbPages > 1 && (
+        <div className="flex justify-center gap-2 pt-4" data-testid="product-pagination">
+          {Array.from({ length: nbPages }, (_, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => refine(idx)}
+              className={`px-3 py-1.5 text-sm rounded-[var(--ms-radius)] border transition-colors ${
+                currentRefinement === idx
+                  ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] border-[var(--ms-accent)]"
+                  : "border-[var(--ms-border-subtle)] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)]"
+              }`}
+            >
+              {idx + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -113,87 +259,19 @@ export default function StoreTemplate({
   currencyCode: string
 }) {
   return (
-    <InstantSearch
-      indexName={PRODUCT_INDEX_NAME}
-      searchClient={searchClient as unknown as SearchClient}
-      future={{ preserveSharedStateOnUnmount: true }}
+    <div
+      className="content-container py-8 flex flex-col small:flex-row gap-8"
+      data-testid="category-container"
     >
-      <Configure hitsPerPage={12} />
-      <div
-        className="flex flex-col small:flex-row small:items-start py-8 content-container"
-        data-testid="category-container"
+      <InstantSearch
+        indexName={PRODUCT_INDEX_NAME}
+        searchClient={searchClient as unknown as SearchClient}
+        future={{ preserveSharedStateOnUnmount: true }}
       >
-        <div className="flex small:flex-col gap-8 py-4 mb-8 small:px-0 small:min-w-[240px] small:mr-8">
-          <div>
-            <Text className="txt-compact-small-plus text-[var(--ms-fg-muted)] mb-2">
-              Ordenar por
-            </Text>
-            <SortBy
-              items={[
-                { label: "Mais recentes", value: PRODUCT_INDEX_NAME },
-                {
-                  label: "Preco: Menor -> Maior",
-                  value: `${PRODUCT_INDEX_NAME}/sort/min_price_eur:ASC`,
-                },
-                {
-                  label: "Preco: Maior -> Menor",
-                  value: `${PRODUCT_INDEX_NAME}/sort/min_price_eur:DESC`,
-                },
-              ]}
-              classNames={{
-                select:
-                  "border border-[var(--ms-border-subtle)] rounded-[var(--ms-radius)] px-3 py-2 text-small-regular bg-[var(--ms-bg-surface)] text-[var(--ms-fg-primary)] w-full",
-              }}
-            />
-          </div>
-          <div>
-            <Text className="txt-compact-small-plus text-[var(--ms-fg-muted)] mb-2">
-              Categoria
-            </Text>
-            <InstantRefinementList
-              attribute="category"
-              classNames={{
-                list: "flex flex-col gap-y-2 text-small-regular text-[var(--ms-fg-primary)]",
-                label: "flex items-center gap-x-2 cursor-pointer",
-                count: "ml-auto text-[var(--ms-fg-muted)] text-xs tabular-nums",
-              }}
-            />
-          </div>
-          <div>
-            <Text className="txt-compact-small-plus text-[var(--ms-fg-muted)] mb-2">
-              Tamanhos
-            </Text>
-            <InstantRefinementList
-              attribute="option_values"
-              classNames={{
-                list: "flex flex-col gap-y-2 text-small-regular text-[var(--ms-fg-primary)]",
-                label: "flex items-center gap-x-2 cursor-pointer",
-                count: "ml-auto text-[var(--ms-fg-muted)] text-xs tabular-nums",
-              }}
-            />
-          </div>
-        </div>
-        <div className="w-full">
-          <div className="mb-8 text-2xl-semi">
-            <h1
-              data-testid="store-page-title"
-              className="text-2xl small:text-3xl font-bold tracking-tight text-[var(--ms-fg-primary)]"
-            >
-              Todos os produtos
-            </h1>
-          </div>
-          <StoreHitsGrid currencyCode={currencyCode} />
-          <div className="mt-12 flex justify-center">
-            <Pagination
-              classNames={{
-                list: "flex items-center gap-x-2",
-                link: "px-3 py-1 rounded-[var(--ms-radius)] text-small-regular text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)]",
-                selectedItem: "font-semibold text-[var(--ms-fg-primary)]",
-              }}
-            />
-          </div>
-        </div>
-      </div>
-    </InstantSearch>
+        <Configure hitsPerPage={12} />
+        <StoreFacetsAndSort currencyCode={currencyCode} />
+        <StoreProductResults currencyCode={currencyCode} />
+      </InstantSearch>
+    </div>
   )
 }

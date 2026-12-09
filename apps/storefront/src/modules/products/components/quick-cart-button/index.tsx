@@ -1,7 +1,7 @@
 "use client"
 
 import { addToCart } from "@lib/data/cart"
-import { Check, Loader2, ShoppingCartPlus } from "lucide-react"
+import { Check, Loader2, ShoppingCart } from "lucide-react"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
@@ -57,7 +57,7 @@ export default function QuickCartButton({
       ) : status === "added" ? (
         <Check className="w-[18px] h-[18px]" strokeWidth={2.1} />
       ) : (
-        <ShoppingCartPlus className="w-[18px] h-[18px]" strokeWidth={1.85} />
+        <ShoppingCart className="w-[18px] h-[18px]" strokeWidth={1.85} />
       )}
     </button>
   )

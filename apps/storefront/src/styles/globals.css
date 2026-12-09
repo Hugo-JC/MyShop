@@ -1,61 +1,37 @@
-@import "tailwindcss/base";
-@import "tailwindcss/components";
-@import "tailwindcss/utilities";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ms-bg-canvas: #f8f8f8;
+  --ms-bg-surface: #ffffff;
+  --ms-bg-subtle: #f1f1f2;
+  --ms-border-subtle: #e4e4e7;
+  --ms-fg-primary: #09090b;
+  --ms-fg-muted: #52525b;
+  --ms-accent: #18181b;
+  --ms-accent-hover: #27272a;
+  --ms-accent-soft: #f4f4f5;
+  --ms-accent-fg: #ffffff;
+  --ms-announcement-bg: #09090b;
+  --ms-announcement-fg: #ffffff;
+  --ms-radius: 10px;
+  --ms-font-display: var(--font-plus-jakarta), sans-serif;
+  --ms-font-body: var(--font-dm-sans), sans-serif;
+}
 
 @layer base {
-  :root {
-    --ms-bg-canvas: #ffffff;
-    --ms-bg-surface: #ffffff;
-    --ms-bg-subtle: #f4f4f5;
-    --ms-border-subtle: #e4e4e7;
-    --ms-fg-primary: #09090b;
-    --ms-fg-muted: #52525b;
-    --ms-accent: #09090b;
-    --ms-accent-hover: #27272a;
-    --ms-accent-soft: #f4f4f5;
-    --ms-accent-fg: #ffffff;
-    --ms-announcement-bg: #09090b;
-    --ms-announcement-fg: #ffffff;
-    --ms-radius: 8px;
-    --ms-font-display: var(--font-outfit), sans-serif;
-    --ms-font-body: var(--font-dm-sans), sans-serif;
-  }
-
   body {
+    font-family: var(--ms-font-body);
     background-color: var(--ms-bg-canvas);
     color: var(--ms-fg-primary);
-    font-family: var(--ms-font-body);
   }
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     font-family: var(--ms-font-display);
-  }
-}
-
-@keyframes ms-heart-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.2);
-  }
-  75% {
-    transform: scale(0.96);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.ms-heart-pop {
-  animation: ms-heart-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ms-heart-pop {
-    animation: none;
   }
 }
 

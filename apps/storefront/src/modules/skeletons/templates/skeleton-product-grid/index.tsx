@@ -11,13 +11,11 @@ const SkeletonProductGrid = ({
       data-testid="products-list-loader"
     >
       {repeat(numberOfProducts).map((index) => (
-        <li key={index}>
-          <div className="animate-pulse">
-            <div className="aspect-[9/16] w-full bg-gray-100 rounded-rounded" />
-            <div className="flex justify-between text-base-regular mt-2">
-              <div className="w-2/5 h-6 bg-gray-100" />
-              <div className="w-1/5 h-6 bg-gray-100" />
-            </div>
+        <li key={index} className="animate-pulse">
+          <div className="aspect-[4/3] w-full rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)]" />
+          <div className="flex justify-between text-base-regular mt-2">
+            <div className="w-2/5 h-5 bg-[var(--ms-bg-subtle)] rounded" />
+            <div className="w-1/5 h-5 bg-[var(--ms-bg-subtle)] rounded" />
           </div>
         </li>
       ))}

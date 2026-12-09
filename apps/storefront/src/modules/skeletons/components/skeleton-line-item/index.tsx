@@ -3,7 +3,7 @@ import { Table } from "@modules/common/components/ui"
 const SkeletonLineItem = () => {
   return (
     <Table.Row className="w-full m-4">
-      <Table.Cell className="!pl-0 p-4 w-24">
+      <Table.Cell className="p-4 w-24">
         <div className="flex w-24 h-24 p-4 bg-gray-200 animate-pulse" />
       </Table.Cell>
       <Table.Cell className="text-left">

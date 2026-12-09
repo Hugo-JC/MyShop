@@ -1,17 +1,15 @@
 {
-  "name": "medusa-dtc-starter",
+  "name": "myshop",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=apps/storefront",
     "build": "npm run build --workspace=apps/storefront",
     "start": "npm run start --workspace=apps/storefront",
     "lint": "npm run lint --workspace=apps/storefront"
-  },
-  "dependencies": {
-    "lucide-react": "^1.89.0"
   }
 }

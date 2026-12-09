@@ -1,6 +1,6 @@
 import repeat from "@lib/util/repeat"
-import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 import { Table } from "@modules/common/components/ui"
+import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 const SkeletonCartPage = () => {
   return (
@@ -27,7 +27,7 @@ const SkeletonCartPage = () => {
                     <Table.HeaderCell className="!pl-0">
                       <div className="w-10 h-6 bg-gray-200 animate-pulse" />
                     </Table.HeaderCell>
-                    <Table.HeaderCell></Table.HeaderCell>
+                    <Table.HeaderCell />
                     <Table.HeaderCell>
                       <div className="w-16 h-6 bg-gray-200 animate-pulse" />
                     </Table.HeaderCell>
@@ -50,9 +50,10 @@ const SkeletonCartPage = () => {
             </div>
           </div>
           <div className="flex flex-col gap-y-8">
-            <div className="w-full bg-white p-6 flex flex-col gap-y-4">
-              <div className="w-full h-10 bg-gray-200 animate-pulse" />
-              <div className="w-full h-32 bg-gray-200 animate-pulse" />
+            <div className="flex flex-col gap-y-4">
+              <div className="w-32 h-8 bg-gray-200 animate-pulse" />
+              <div className="w-full h-36 bg-gray-200 animate-pulse" />
+              <div className="w-full h-12 bg-gray-200 animate-pulse" />
             </div>
           </div>
         </div>

@@ -29,7 +29,7 @@ const RefinementList = ({
     [searchParams]
   )
 
-  const setQueryParams = (name: string, value: SortOptions) => {
+  const setQueryParams = (name: string, value: string) => {
     const query = createQueryString(name, value)
     router.push(`${pathname}?${query}`)
   }

@@ -1,4 +1,6 @@
+import type { SVGAttributes } from "react"
+
 export type IconProps = {
   color?: string
   size?: string | number
-} & React.SVGAttributes<SVGElement>
+} & SVGAttributes<SVGElement>

@@ -10,18 +10,18 @@ type SortProductsProps = {
   "data-testid"?: string
 }
 
-const sortOptions: { value: SortOptions; label: string }[] = [
+const sortOptions = [
   {
     value: "created_at",
-    label: "Latest Arrivals",
+    label: "Mais recentes",
   },
   {
     value: "price_asc",
-    label: "Price: Low -> High",
+    label: "Preco: Menor para Maior",
   },
   {
     value: "price_desc",
-    label: "Price: High -> Low",
+    label: "Preco: Maior para Menor",
   },
 ]
 
@@ -30,13 +30,13 @@ const SortProducts = ({
   sortBy,
   setQueryParams,
 }: SortProductsProps) => {
-  const handleChange = (value: string) => {
-    setQueryParams("sortBy", value as SortOptions)
+  const handleChange = (value: SortOptions) => {
+    setQueryParams("sortBy", value)
   }
 
   return (
     <FilterRadioGroup
-      title="Sort by"
+      title="Ordenar por"
       items={sortOptions}
       value={sortBy}
       handleChange={handleChange}

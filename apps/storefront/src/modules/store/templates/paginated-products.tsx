@@ -73,7 +73,7 @@ export default async function PaginatedProducts({
   return (
     <>
       <ul
-        className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
+        className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5 w-full"
         data-testid="products-list"
       >
         {products.map((p) => (
@@ -83,20 +83,22 @@ export default async function PaginatedProducts({
         ))}
       </ul>
       {totalPages > 1 && (
-        <div className="flex justify-center w-full mt-12 gap-x-3">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-            <LocalizedClientLink
-              key={p}
-              href={`?page=${p}${sortBy ? `&sortBy=${sortBy}` : ""}`}
-              className={`px-3 py-1 rounded-rounded text-small-regular ${
-                p === page
-                  ? "bg-ui-bg-interactive text-white"
-                  : "text-ui-fg-subtle hover:text-ui-fg-base"
-              }`}
-            >
-              {p}
-            </LocalizedClientLink>
-          ))}
+        <div className="flex justify-center w-full mt-12">
+          <div className="flex gap-2 items-center" data-testid="product-pagination">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <LocalizedClientLink
+                key={p}
+                href={`?page=${p}${sortBy ? `&sortBy=${sortBy}` : ""}`}
+                className={`px-3 py-1.5 text-sm rounded-[var(--ms-radius)] border transition-colors ${
+                  p === page
+                    ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] border-[var(--ms-accent)]"
+                    : "border-[var(--ms-border-subtle)] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)]"
+                }`}
+              >
+                {p}
+              </LocalizedClientLink>
+            ))}
+          </div>
         </div>
       )}
     </>
