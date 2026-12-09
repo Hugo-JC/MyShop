@@ -41,5 +41,18 @@ sdk.client.fetch = async <T>(
     return mockMedusaFetch<T>(input, init)
   }
 
-  return originalFetch(input, init)
+  try {
+    return await originalFetch(input, init)
+  } catch (error) {
+    const err = error as { status?: number; cause?: { code?: string }; message?: string }
+    const isNetworkError =
+      err?.status === undefined &&
+      (err instanceof TypeError ||
+        err?.cause?.code === "ECONNREFUSED" ||
+        err?.message?.includes("fetch failed"))
+    if (isNetworkError) {
+      return mockMedusaFetch<T>(input, init)
+    }
+    throw error
+  }
 }
