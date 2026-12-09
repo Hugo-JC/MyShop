@@ -29,21 +29,20 @@ export default async function ProductPreview({
     product.variants?.find((v) => isVariantInStock(v)) || product.variants?.[0]
 
   return (
-    <LocalizedClientLink
-      href={`/products/${product.handle}`}
-      className="group block h-full"
-    >
+    <div className="group block h-full">
       <div
         data-testid="product-wrapper"
         className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
       >
         <div className="relative">
-          <Thumbnail
-            thumbnail={product.thumbnail}
-            images={product.images}
-            size={wide ? "wide" : "full"}
-            isFeatured={isFeatured}
-          />
+          <LocalizedClientLink href={`/products/${product.handle}`} aria-label={`Ver ${product.title}`} className="block">
+            <Thumbnail
+              thumbnail={product.thumbnail}
+              images={product.images}
+              size={wide ? "wide" : "full"}
+              isFeatured={isFeatured}
+            />
+          </LocalizedClientLink>
           <div className="absolute top-2.5 right-2.5 z-10">
             <FavoriteButton
               productId={product.id}
@@ -57,12 +56,9 @@ export default async function ProductPreview({
             <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
               {eyebrowLabel}
             </span>
-            <Text
-              className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
-              data-testid="product-title"
-            >
+            <LocalizedClientLink href={`/products/${product.handle}`} className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5" data-testid="product-title">
               {product.title}
-            </Text>
+            </LocalizedClientLink>
             <div className="flex items-center gap-x-2 mt-0.5 tabular-nums">
               {cheapestPrice && (
                 <>
@@ -96,6 +92,6 @@ export default async function ProductPreview({
           />
         </div>
       </div>
-    </LocalizedClientLink>
+    </div>
   )
 }

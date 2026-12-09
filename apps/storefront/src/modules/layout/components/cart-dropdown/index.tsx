@@ -2,7 +2,6 @@
 
 import {
   Popover,
-  PopoverButton,
   PopoverPanel,
   Transition,
 } from "@headlessui/react"
@@ -10,7 +9,6 @@ import { retrieveCart } from "@lib/data/cart"
 import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
-import { Button } from "@modules/common/components/ui"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
@@ -109,16 +107,14 @@ const CartDropdown = ({
       onMouseLeave={close}
     >
       <Popover className="relative h-full flex items-center">
-        <PopoverButton className="focus:outline-none">
-          <LocalizedClientLink
+        <LocalizedClientLink
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors tabular-nums whitespace-nowrap"
             href="/cart"
             data-testid="nav-cart-link"
           >
             <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.85} />
             <span>{`Carrinho (${totalItems})`}</span>
-          </LocalizedClientLink>
-        </PopoverButton>
+        </LocalizedClientLink>
         <Transition
           show={cartDropdownOpen}
           as={Fragment}
@@ -223,14 +219,8 @@ const CartDropdown = ({
                       })}
                     </span>
                   </div>
-                    <LocalizedClientLink href="/cart" passHref>
-                    <Button
-                      className="w-full"
-                      size="large"
-                      data-testid="go-to-cart-button"
-                    >
-                      Ir para o carrinho
-                    </Button>
+                  <LocalizedClientLink href="/cart" className="flex w-full items-center justify-center rounded-md bg-[var(--ms-accent)] px-4 py-3 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)]" data-testid="go-to-cart-button">
+                    Ir para o carrinho
                   </LocalizedClientLink>
                 </div>
               </>
@@ -242,11 +232,8 @@ const CartDropdown = ({
                   </div>
                   <span>O seu carrinho esta vazio.</span>
                   <div>
-                    <LocalizedClientLink href="/store">
-                      <>
-                        <span className="sr-only">Explorar todos os produtos</span>
-                        <Button onClick={close}>Explorar produtos</Button>
-                      </>
+                    <LocalizedClientLink href="/store" onClick={close} className="inline-flex items-center justify-center rounded-md bg-[var(--ms-accent)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)]">
+                      Explorar produtos
                     </LocalizedClientLink>
                   </div>
                 </div>
