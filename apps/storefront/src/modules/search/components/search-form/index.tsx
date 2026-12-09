@@ -1,4 +1,9 @@
-import { clx } from "@modules/common/components/ui"
+"use client"
+
+import { MagnifyingGlass } from "@medusajs/icons"
+import { Button } from "@modules/common/components/ui"
+import { useRouter } from "next/navigation"
+import React, { useState } from "react"
 
 type SearchFormProps = {
   countryCode: string
@@ -6,36 +11,41 @@ type SearchFormProps = {
   className?: string
 }
 
-/** Plain GET form so search works without JavaScript and for browser agents. */
-const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) => (
-  <form
-    role="search"
-    method="get"
-    action={`/${countryCode}/search`}
-    className={clx("flex gap-2", className)}
-    {...{
-      toolname: "search_products",
-      tooldescription: "Search the store's products by keyword",
-    }}
-  >
-    <label htmlFor="search-q" className="sr-only">
-      Search products
-    </label>
-    <input
-      id="search-q"
-      type="search"
-      name="q"
-      defaultValue={defaultValue}
-      placeholder="Search products"
-      className="flex-1 h-10 px-4 border rounded-md border-ui-border-base bg-ui-bg-field txt-compact-medium"
-    />
-    <button
-      type="submit"
-      className="h-10 px-4 rounded-md bg-black text-white hover:bg-gray-800"
-    >
-      Search
-    </button>
-  </form>
-)
+const SearchForm: React.FC<SearchFormProps> = ({
+  countryCode,
+  defaultValue = "",
+  className = "",
+}) => {
+  const router = useRouter()
+  const [query, setQuery] = useState(defaultValue)
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = query.trim()
+    router.push(
+      trimmed
+        ? `/${countryCode}/search?q=${encodeURIComponent(trimmed)}`
+        : `/${countryCode}/search`
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className={`flex gap-x-2 ${className}`}>
+      <div className="relative flex-1">
+        <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-ui-fg-muted" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search products..."
+          className="h-10 w-full rounded-rounded border border-ui-border-base bg-white pl-10 pr-3 text-small-regular outline-none focus:border-ui-border-interactive"
+        />
+      </div>
+      <Button type="submit" variant="primary" size="medium">
+        Search
+      </Button>
+    </form>
+  )
+}
 
 export default SearchForm

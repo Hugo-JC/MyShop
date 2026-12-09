@@ -1,65 +1,83 @@
 "use client"
 
 import { addToCart } from "@lib/data/cart"
-import { useIntersection } from "@lib/hooks/use-in-view"
-import { notifyCartUpdated } from "@lib/util/cart-events"
+import { getProductPrice } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
-import { Button } from "@modules/common/components/ui"
+import { Button, clx } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
-import OptionSelect from "@modules/products/components/product-actions/option-select"
-import { isEqual } from "lodash"
-import { useParams, usePathname } from "next/navigation"
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
-import ProductPrice from "../product-price"
-import MobileActions from "./mobile-actions"
-import { useRouter } from "next/navigation"
+import { useSearchParams } from "next/navigation"
+import React, { useEffect, useMemo, useState } from "react"
 
 type ProductActionsProps = {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
+  countryCode: string
   disabled?: boolean
 }
 
 const optionsAsKeymap = (
   variantOptions: HttpTypes.StoreProductVariant["options"]
 ) => {
-  return variantOptions?.reduce((acc: Record<string, string>, varopt) => {
-    if (varopt.option_id) acc[varopt.option_id] = varopt.value
-    return acc
-  }, {})
+  return variantOptions?.reduce(
+    (acc: Record<string, string>, varopt) => {
+      if (varopt.option_id && varopt.value) {
+        acc[varopt.option_id] = varopt.value
+      }
+      return acc
+    },
+    {}
+  )
 }
-
-const getDefaultVariant = (product: HttpTypes.StoreProduct) =>
-  product.variants?.find(isVariantInStock) ?? product.variants?.[0]
 
 export default function ProductActions({
   product,
+  countryCode,
   disabled,
 }: ProductActionsProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  // Preselected on the server so the form posts a valid variant without JavaScript.
-  // The page is statically rendered, so `?v_id=` is applied after hydration.
-  const [options, setOptions] = useState<Record<string, string | undefined>>(
-    () => optionsAsKeymap(getDefaultVariant(product)?.options ?? null) ?? {}
-  )
-  const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
-  const countryCode = useParams().countryCode as string
+  const searchParams = useSearchParams()
+  const preselectedVariantId = searchParams.get("v_id")
 
-  const selectedVariant = useMemo(() => {
-    if (!product.variants || product.variants.length === 0) {
+  const [options, setOptions] = useState<Record<string, string | undefined>>({})
+  const [isAdding, setIsAdding] = useState(false)
+
+  useEffect(() => {
+    if (product.variants?.length === 1) {
+      const variantOptions = optionsAsKeymap(product.variants[0].options)
+      setOptions(variantOptions ?? {})
       return
     }
 
+    if (preselectedVariantId && product.variants?.length) {
+      const match = product.variants.find((v) => v.id === preselectedVariantId)
+      if (match) {
+        setOptions(optionsAsKeymap(match.options) ?? {})
+        return
+      }
+    }
+
+    if (product.variants?.length && product.options?.length) {
+      const firstInStock =
+        product.variants.find((v) => isVariantInStock(v)) || product.variants[0]
+      setOptions(optionsAsKeymap(firstInStock.options) ?? {})
+    }
+  }, [product.variants, product.options, preselectedVariantId])
+
+  const selectedVariant = useMemo(() => {
+    if (!product.variants || product.variants.length === 0) {
+      return undefined
+    }
     return product.variants.find((v) => {
       const variantOptions = optionsAsKeymap(v.options)
-      return isEqual(variantOptions, options)
+      return (
+        Object.keys(options).length > 0 &&
+        Object.entries(options).every(
+          ([key, value]) => variantOptions?.[key] === value
+        )
+      )
     })
   }, [product.variants, options])
 
-  // update the options when a variant is selected
   const setOptionValue = (optionId: string, value: string) => {
     setOptions((prev) => ({
       ...prev,
@@ -67,162 +85,112 @@ export default function ProductActions({
     }))
   }
 
-  //check if the selected options produce a valid variant
-  const isValidVariant = useMemo(() => {
-    return product.variants?.some((v) => {
-      const variantOptions = optionsAsKeymap(v.options)
-      return isEqual(variantOptions, options)
-    })
-  }, [product.variants, options])
-
-  useEffect(() => {
-    const variantId = new URLSearchParams(window.location.search).get("v_id")
-    const variant = product.variants?.find((v) => v.id === variantId)
-    if (variant) {
-      setOptions(optionsAsKeymap(variant.options) ?? {})
-    }
-    setIsUrlVariantApplied(true)
-  }, [product.variants])
-
-  useEffect(() => {
-    if (!isUrlVariantApplied) {
-      return
-    }
-
-    const params = new URLSearchParams(window.location.search)
-    const value = isValidVariant ? selectedVariant?.id : null
-
-    if (params.get("v_id") === value) {
-      return
-    }
-
-    if (value) {
-      params.set("v_id", value)
-    } else {
-      params.delete("v_id")
-    }
-
-    router.replace(pathname + "?" + params.toString())
-  }, [selectedVariant, isValidVariant, isUrlVariantApplied])
-
   const inStock = useMemo(
     () => isVariantInStock(selectedVariant),
     [selectedVariant]
   )
 
-  const actionsRef = useRef<HTMLDivElement>(null)
+  const { cheapestPrice, variantPrice } = getProductPrice({
+    product,
+    variantId: selectedVariant?.id,
+  })
+  const selectedPrice = selectedVariant ? variantPrice : cheapestPrice
 
-  const inView = useIntersection(actionsRef, "0px")
-
-  // add the selected variant to the cart
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
-
+    if (!selectedVariant?.id) return
     setIsAdding(true)
-
-    await addToCart({
-      variantId: selectedVariant.id,
-      quantity: 1,
-      countryCode,
-    })
-    notifyCartUpdated()
-
-    setIsAdding(false)
-  }
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    handleAddToCart()
+    try {
+      await addToCart({
+        variantId: selectedVariant.id,
+        quantity: 1,
+        countryCode,
+      })
+    } finally {
+      setIsAdding(false)
+    }
   }
 
   return (
-    <>
-      <div className="flex flex-col gap-y-2" ref={actionsRef}>
-        <form
-          method="post"
-          action={`/${countryCode}/cart/add`}
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-y-2"
-          {...{
-            toolname: "add_to_cart",
-            tooldescription:
-              "Add the selected product variant to the shopping cart",
-          }}
-        >
-          <input type="hidden" name="product_id" value={product.id} />
-          <input
-            type="hidden"
-            name="variant_id"
-            value={isValidVariant ? selectedVariant?.id ?? "" : ""}
-          />
-          <input type="hidden" name="quantity" value="1" />
-          <div>
-            {(product.variants?.length ?? 0) > 1 && (
-              <div className="flex flex-col gap-y-4">
-                {(product.options || []).map((option) => {
-                  return (
-                    <div key={option.id}>
-                      <OptionSelect
-                        option={option}
-                        current={options[option.id]}
-                        updateOption={setOptionValue}
-                        title={option.title ?? ""}
-                        name={`options[${option.id}]`}
-                        data-testid="product-options"
-                        disabled={!!disabled || isAdding}
-                      />
-                    </div>
-                  )
-                })}
-                <Divider />
+    <div className="flex flex-col gap-y-2">
+      <div>
+        {(product.variants?.length ?? 0) > 1 && (
+          <div className="flex flex-col gap-y-4">
+            {(product.options || []).map((option) => (
+              <div key={option.id} className="flex flex-col gap-y-3">
+                <span className="text-sm">Select {option.title}</span>
+                <div
+                  className="flex flex-wrap justify-between gap-2"
+                  data-testid="product-options"
+                >
+                  {(option.values ?? []).map((v) => {
+                    const active = options[option.id] === v.value
+                    return (
+                      <button
+                        type="button"
+                        key={v.id || v.value}
+                        onClick={() => setOptionValue(option.id, v.value)}
+                        className={clx(
+                          "border-ui-border-base bg-ui-bg-subtle border text-small-regular h-10 rounded-rounded p-2 flex-1 min-w-[60px]",
+                          {
+                            "border-ui-border-interactive": active,
+                            "hover:shadow-elevation-card-rest transition-shadow ease-in-out duration-150":
+                              !active,
+                          }
+                        )}
+                        disabled={!!disabled}
+                        data-testid="option-button"
+                      >
+                        {v.value}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            )}
+            ))}
+            <Divider />
           </div>
+        )}
+      </div>
 
-          <ProductPrice product={product} variant={selectedVariant} />
-
-          {selectedVariant && isValidVariant && (
-            <p
-              className="text-small-regular text-ui-fg-subtle"
-              data-testid="product-availability"
-            >
-              {inStock ? "In stock" : "Out of stock"}
+      {selectedPrice && (
+        <div className="flex flex-col text-ui-fg-base">
+          <span
+            className={clx("text-xl-semi", {
+              "text-ui-fg-interactive": selectedPrice.price_type === "sale",
+            })}
+            data-testid="product-price"
+          >
+            {!selectedVariant && "From "}
+            {selectedPrice.calculated_price}
+          </span>
+          {selectedPrice.price_type === "sale" && (
+            <p className="text-ui-fg-subtle text-small-regular">
+              <span>Original: </span>
+              <span className="line-through">
+                {selectedPrice.original_price}
+              </span>
+              <span className="text-ui-fg-interactive ml-2">
+                -{selectedPrice.percentage_diff}%
+              </span>
             </p>
           )}
+        </div>
+      )}
 
-          <Button
-            type="submit"
-            disabled={
-              !inStock ||
-              !selectedVariant ||
-              !!disabled ||
-              isAdding ||
-              !isValidVariant
-            }
-            variant="primary"
-            className="w-full h-10"
-            isLoading={isAdding}
-            data-testid="add-product-button"
-          >
-            {!selectedVariant
-              ? "Select variant"
-              : !inStock || !isValidVariant
-              ? "Out of stock"
-              : "Add to cart"}
-          </Button>
-        </form>
-        <MobileActions
-          product={product}
-          variant={selectedVariant}
-          options={options}
-          updateOptions={setOptionValue}
-          inStock={inStock}
-          handleAddToCart={handleAddToCart}
-          isAdding={isAdding}
-          show={!inView}
-          optionsDisabled={!!disabled || isAdding}
-        />
-      </div>
-    </>
+      <Button
+        onClick={handleAddToCart}
+        disabled={!inStock || !selectedVariant || !!disabled || isAdding}
+        variant="primary"
+        className="w-full h-10"
+        isLoading={isAdding}
+        data-testid="add-product-button"
+      >
+        {!selectedVariant
+          ? "Select variant"
+          : !inStock
+            ? "Out of stock"
+            : "Add to cart"}
+      </Button>
+    </div>
   )
 }

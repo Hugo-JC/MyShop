@@ -8,6 +8,7 @@ module.exports = {
     "./src/pages/**/*.{js,ts,jsx,tsx}",
     "./src/components/**/*.{js,ts,jsx,tsx}",
     "./src/modules/**/*.{js,ts,jsx,tsx}",
+    "./node_modules/@medusajs/ui/dist/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
     extend: {
@@ -117,13 +118,11 @@ module.exports = {
         },
         "accordion-slide-down": {
           "0%": {
-            "min-height": "0",
-            "max-height": "0",
+            height: "0",
             opacity: "0",
           },
           "100%": {
-            "min-height": "var(--radix-accordion-content-height)",
-            "max-height": "none",
+            height: "var(--radix-accordion-content-height)",
             opacity: "1",
           },
         },
@@ -152,8 +151,8 @@ module.exports = {
         "accordion-close":
           "accordion-slide-up 300ms cubic-bezier(0.87, 0, 0.13, 1) forwards",
         enter: "enter 200ms ease-out",
+        leave: "leave 150ms ease-in",
         "slide-in": "slide-in 1.2s cubic-bezier(.41,.73,.51,1.02)",
-        leave: "leave 150ms ease-in forwards",
       },
     },
   },

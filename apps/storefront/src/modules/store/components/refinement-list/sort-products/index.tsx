@@ -6,11 +6,11 @@ export type SortOptions = "price_asc" | "price_desc" | "created_at"
 
 type SortProductsProps = {
   sortBy: SortOptions
-  setQueryParams: (name: string, value: string) => void
+  setQueryParams: (name: string, value: SortOptions) => void
   "data-testid"?: string
 }
 
-const sortOptions = [
+const sortOptions: { value: SortOptions; label: string }[] = [
   {
     value: "created_at",
     label: "Latest Arrivals",

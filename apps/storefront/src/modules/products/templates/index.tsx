@@ -1,14 +1,10 @@
-import React, { Suspense } from "react"
-
-import VariantImageGallery from "@modules/products/components/image-gallery/variant-image-gallery"
-import ProductActions from "@modules/products/components/product-actions"
-import ProductOnboardingCta from "@modules/products/components/product-onboarding-cta"
-import ProductTabs from "@modules/products/components/product-tabs"
-import RelatedProducts from "@modules/products/components/related-products"
-import ProductInfo from "@modules/products/templates/product-info"
-import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-related-products"
-import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
+import { Heading, Text } from "@modules/common/components/ui"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import Divider from "@modules/common/components/divider"
+import ProductActions from "@modules/products/components/product-actions"
+import Image from "next/image"
+import React, { Suspense } from "react"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
@@ -21,37 +17,89 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
   region,
   countryCode,
 }) => {
-  if (!product || !product.id) {
-    return notFound()
-  }
+  const images =
+    product.images && product.images.length > 0
+      ? product.images
+      : product.thumbnail
+        ? [{ id: "thumb", url: product.thumbnail }]
+        : []
 
   return (
-    <>
-      <div
-        className="content-container  flex flex-col small:flex-row small:items-start py-6 relative"
-        data-testid="product-container"
-      >
-        <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-6">
-          <ProductInfo product={product} />
-          <ProductTabs product={product} />
+    <div
+      className="content-container flex flex-col small:flex-row small:items-start py-6 relative"
+      data-testid="product-container"
+    >
+      <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-6">
+        <div className="flex flex-col gap-y-4 mx-auto w-full">
+          {product.collection && (
+            <LocalizedClientLink
+              href={`/collections/${product.collection.handle}`}
+              className="text-medium text-ui-fg-muted hover:text-ui-fg-subtle"
+            >
+              {product.collection.title}
+            </LocalizedClientLink>
+          )}
+          <Heading
+            level="h1"
+            className="text-3xl leading-10 text-ui-fg-base"
+            data-testid="product-title"
+          >
+            {product.title}
+          </Heading>
+          <Text
+            className="text-medium text-ui-fg-subtle whitespace-pre-line"
+            data-testid="product-description"
+          >
+            {product.description}
+          </Text>
         </div>
-        <div className="block w-full relative">
-          <VariantImageGallery product={product} />
-        </div>
-        <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-12">
-          <ProductOnboardingCta />
-          <ProductActions product={product} region={region} />
+        <Divider />
+        <div className="flex flex-col gap-y-2 text-small-regular text-ui-fg-subtle">
+          {product.material && (
+            <div className="flex justify-between">
+              <span className="font-semibold">Material</span>
+              <span>{product.material}</span>
+            </div>
+          )}
+          {product.weight && (
+            <div className="flex justify-between">
+              <span className="font-semibold">Weight</span>
+              <span>{product.weight} g</span>
+            </div>
+          )}
         </div>
       </div>
-      <div
-        className="content-container my-16 small:my-32"
-        data-testid="related-products-container"
-      >
-        <Suspense fallback={<SkeletonRelatedProducts />}>
-          <RelatedProducts product={product} countryCode={countryCode} />
+
+      <div className="block w-full relative small:mx-16">
+        <div className="flex flex-col flex-1 gap-y-4">
+          {images.map((image, index) => (
+            <div
+              key={image.id || index}
+              className="relative aspect-[29/34] w-full overflow-hidden bg-ui-bg-subtle rounded-rounded"
+            >
+              <Image
+                src={image.url}
+                priority={index <= 2}
+                className="absolute inset-0 rounded-rounded object-cover"
+                alt={`Product image ${index + 1}`}
+                fill
+                sizes="(max-width: 576px) 280px, (max-width: 768px) 360px, (max-width: 992px) 480px, 800px"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-12">
+        <Suspense fallback={<div className="h-40 bg-ui-bg-subtle animate-pulse rounded-rounded" />}>
+          <ProductActions
+            product={product}
+            region={region}
+            countryCode={countryCode}
+          />
         </Suspense>
       </div>
-    </>
+    </div>
   )
 }
 
