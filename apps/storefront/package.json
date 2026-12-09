@@ -8,9 +8,9 @@
     "medusa-storefront"
   ],
   "scripts": {
-    "dev": "next dev -p 8000",
-    "build": "next build",
-    "start": "next start -p 8000",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "build": "NODE_ENV=production next build",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint .",
     "analyze": "ANALYZE=true next build"
   },
@@ -29,7 +29,6 @@
     "instantsearch.js": "4.113.0",
     "lodash": "^4.17.21",
     "next": "16.3.8",
-    "pg": "^8.11.3",
     "qs": "^6.12.1",
     "react": "19.0.5",
     "react-country-flag": "^3.1.0",
@@ -43,7 +42,6 @@
     "@medusajs/types": "2.23.2",
     "@types/lodash": "^4.14.195",
     "@types/node": "^22.20.5",
-    "@types/pg": "^8.11.0",
     "@types/react": "19.0.5",
     "@types/react-dom": "19.0.5",
     "@types/react-instantsearch-dom": "^6.12.3",

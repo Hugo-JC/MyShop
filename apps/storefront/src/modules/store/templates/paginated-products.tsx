@@ -1,8 +1,8 @@
 import { listProductsWithSort } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { OptionValueIds } from "@lib/util/product-option-filters"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ProductPreview from "@modules/products/components/product-preview"
-import { Pagination } from "@modules/store/components/pagination"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 
 const PRODUCT_LIMIT = 12
@@ -33,7 +33,7 @@ export default async function PaginatedProducts({
   optionValueIds?: OptionValueIds
 }) {
   const queryParams: PaginatedProductsParams = {
-    limit: 12,
+    limit: PRODUCT_LIMIT,
   }
 
   if (collectionId) {
@@ -76,20 +76,28 @@ export default async function PaginatedProducts({
         className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
         data-testid="products-list"
       >
-        {products.map((p) => {
-          return (
-            <li key={p.id}>
-              <ProductPreview product={p} region={region} />
-            </li>
-          )
-        })}
+        {products.map((p) => (
+          <li key={p.id}>
+            <ProductPreview product={p} region={region} />
+          </li>
+        ))}
       </ul>
       {totalPages > 1 && (
-        <Pagination
-          data-testid="product-pagination"
-          page={page}
-          totalPages={totalPages}
-        />
+        <div className="flex justify-center w-full mt-12 gap-x-3">
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+            <LocalizedClientLink
+              key={p}
+              href={`?page=${p}${sortBy ? `&sortBy=${sortBy}` : ""}`}
+              className={`px-3 py-1 rounded-rounded text-small-regular ${
+                p === page
+                  ? "bg-ui-bg-interactive text-white"
+                  : "text-ui-fg-subtle hover:text-ui-fg-base"
+              }`}
+            >
+              {p}
+            </LocalizedClientLink>
+          ))}
+        </div>
       )}
     </>
   )

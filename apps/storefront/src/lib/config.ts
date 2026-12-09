@@ -1,4 +1,5 @@
 import { getLocaleHeader } from "@lib/util/get-locale-header"
+import { mockMedusaFetch, shouldUseMockMedusa } from "@lib/mock-medusa"
 import Medusa, { FetchArgs, FetchInput } from "@medusajs/js-sdk"
 
 // Defaults to standard port for Medusa server
@@ -11,7 +12,7 @@ if (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL) {
 export const sdk = new Medusa({
   baseUrl: MEDUSA_BACKEND_URL,
   debug: process.env.NODE_ENV === "development",
-  publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY,
+  publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "pk_mock",
 })
 
 const originalFetch = sdk.client.fetch.bind(sdk.client)
@@ -35,5 +36,23 @@ sdk.client.fetch = async <T>(
     ...init,
     headers: newHeaders,
   }
-  return originalFetch(input, init)
+
+  if (shouldUseMockMedusa()) {
+    return mockMedusaFetch<T>(input, init)
+  }
+
+  try {
+    return await originalFetch(input, init)
+  } catch (error) {
+    const err = error as { status?: number; cause?: { code?: string }; message?: string }
+    const isNetworkError =
+      err?.status === undefined &&
+      (err instanceof TypeError ||
+        err?.cause?.code === "ECONNREFUSED" ||
+        err?.message?.includes("fetch failed"))
+    if (isNetworkError) {
+      return mockMedusaFetch<T>(input, init)
+    }
+    throw error
+  }
 }

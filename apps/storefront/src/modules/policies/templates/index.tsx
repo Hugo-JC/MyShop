@@ -1,50 +1,75 @@
 import { convertToLocale } from "@lib/util/money"
 import { formatDayRange, StorePolicies } from "@lib/util/store-policies"
+import { Heading } from "@modules/common/components/ui"
+import React from "react"
 
-export const formatShippingRate = (rate: number, currencyCode: string) =>
-  rate === 0 ? "Free" : convertToLocale({ amount: rate, currency_code: currencyCode })
-
-export const PolicyPage = ({
+export function PolicyPage({
   title,
   children,
 }: {
   title: string
   children: React.ReactNode
-}) => (
-  <div className="content-container py-12 max-w-3xl" data-testid="policy-page">
-    <h1 className="text-2xl-semi mb-8">{title}</h1>
-    <div className="flex flex-col gap-6 text-base-regular text-ui-fg-base">
-      {children}
+}) {
+  return (
+    <div className="content-container py-12 max-w-3xl">
+      <Heading level="h1" className="text-2xl-semi mb-6">
+        {title}
+      </Heading>
+      <div className="flex flex-col gap-y-4 text-base-regular text-ui-fg-base">
+        {children}
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
-export const PoliciesUnavailable = () => (
-  <p className="text-ui-fg-subtle">
-    Policy details for this region haven&apos;t been published yet.
-  </p>
-)
+export function PlaceholderNotice() {
+  return (
+    <div className="rounded-rounded border border-ui-border-base bg-ui-bg-subtle p-4 text-small-regular text-ui-fg-subtle">
+      This is starter store policy text. Update it with your store&apos;s actual details before launching.
+    </div>
+  )
+}
 
-export const ShippingSummary = ({
+export function PoliciesUnavailable() {
+  return (
+    <p className="text-ui-fg-subtle">
+      Policy details are not currently configured for this region.
+    </p>
+  )
+}
+
+export function ShippingSummary({
   policies,
   currencyCode,
 }: {
   policies: StorePolicies
   currencyCode: string
-}) => (
-  <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-    <dt className="text-ui-fg-subtle">Shipping rate</dt>
-    <dd>{formatShippingRate(policies.shippingRate, currencyCode)}</dd>
-    <dt className="text-ui-fg-subtle">Processing time</dt>
-    <dd>{formatDayRange(policies.handlingDays)} business days</dd>
-    <dt className="text-ui-fg-subtle">Delivery time</dt>
-    <dd>{formatDayRange(policies.transitDays)} business days after dispatch</dd>
-  </dl>
-)
-
-export const PlaceholderNotice = () => (
-  <p className="text-ui-fg-subtle" data-testid="policy-placeholder">
-    This is placeholder content from the Medusa starter. Replace it with your
-    store&apos;s own text before launch.
-  </p>
-)
+}) {
+  return (
+    <div className="rounded-rounded border border-ui-border-base p-4 flex flex-col gap-y-2 text-small-regular">
+      <div className="flex justify-between">
+        <span className="text-ui-fg-subtle">Standard shipping rate</span>
+        <span className="font-medium">
+          {policies.shippingRate === 0
+            ? "Free"
+            : convertToLocale({
+                amount: policies.shippingRate,
+                currency_code: currencyCode,
+              })}
+        </span>
+      </div>
+      <div className="flex justify-between">
+        <span className="text-ui-fg-subtle">Handling time</span>
+        <span className="font-medium">
+          {formatDayRange(policies.handlingDays)} business days
+        </span>
+      </div>
+      <div className="flex justify-between">
+        <span className="text-ui-fg-subtle">Transit time</span>
+        <span className="font-medium">
+          {formatDayRange(policies.transitDays)} business days
+        </span>
+      </div>
+    </div>
+  )
+}

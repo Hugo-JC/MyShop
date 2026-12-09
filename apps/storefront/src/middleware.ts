@@ -1,3 +1,4 @@
+import { MOCK_REGIONS } from "@lib/mock-medusa"
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -13,36 +14,36 @@ const regionMapCache = {
 async function getRegionMap(cacheId: string) {
   const { regionMap, regionMapUpdated } = regionMapCache
 
-  if (!BACKEND_URL) {
-    throw new Error(
-      "Middleware.ts: Error fetching regions. Did you set up regions in your Medusa Admin and define a NEXT_PUBLIC_MEDUSA_BACKEND_URL environment variable."
-    )
-  }
-
   if (
     !regionMap.keys().next().value ||
     regionMapUpdated < Date.now() - 3600 * 1000
   ) {
-    // Fetch regions from Medusa. We can't use the JS client here because middleware is running on Edge and the client needs a Node environment.
-    const response = await fetch(`${BACKEND_URL}/store/regions`, {
-      method: "GET",
-      headers: {
-        "x-publishable-api-key": PUBLISHABLE_API_KEY!,
-      },
-      next: {
-        revalidate: 3600,
-        tags: [`regions-${cacheId}`],
-      },
-      cache: "force-cache",
-    })
+    let regions: HttpTypes.StoreRegion[] = MOCK_REGIONS
 
-    if (!response.ok) {
-      throw new Error(`Backend returned ${response.status}`)
+    if (BACKEND_URL && PUBLISHABLE_API_KEY) {
+      try {
+        const response = await fetch(`${BACKEND_URL}/store/regions`, {
+          method: "GET",
+          headers: {
+            "x-publishable-api-key": PUBLISHABLE_API_KEY,
+          },
+          next: {
+            revalidate: 3600,
+            tags: [`regions-${cacheId}`],
+          },
+          cache: "force-cache",
+        })
+
+        if (response.ok) {
+          const json = await response.json()
+          if (json?.regions?.length) {
+            regions = json.regions
+          }
+        }
+      } catch {
+        regions = MOCK_REGIONS
+      }
     }
-
-    const json = await response.json()
-
-    const { regions } = json
 
     if (!regions?.length) {
       return new Map<string, HttpTypes.StoreRegion>()

@@ -1,39 +1,45 @@
 "use client"
 
-import { acceptTransferRequest, declineTransferRequest } from "@lib/data/orders"
+import {
+  acceptTransferRequest,
+  declineTransferRequest,
+} from "@lib/data/orders"
 import { Button, Text } from "@modules/common/components/ui"
 import { useState } from "react"
 
-type TransferStatus = "pending" | "success" | "error"
+type TransferActionsProps = {
+  id: string
+  token: string
+}
 
-const TransferActions = ({ id, token }: { id: string; token: string }) => {
+const TransferActions = ({ id, token }: TransferActionsProps) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [status, setStatus] = useState<{
-    accept: TransferStatus | null
-    decline: TransferStatus | null
-  } | null>({
-    accept: null,
-    decline: null,
+    accept: "idle" | "pending" | "success" | "error"
+    decline: "idle" | "pending" | "success" | "error"
+  }>({
+    accept: "idle",
+    decline: "idle",
   })
 
   const acceptTransfer = async () => {
-    setStatus({ accept: "pending", decline: null })
+    setStatus({ ...status, accept: "pending" })
     setErrorMessage(null)
 
     const { success, error } = await acceptTransferRequest(id, token)
 
     if (error) setErrorMessage(error)
-    setStatus({ accept: success ? "success" : "error", decline: null })
+    setStatus({ ...status, accept: success ? "success" : "error" })
   }
 
   const declineTransfer = async () => {
-    setStatus({ accept: null, decline: "pending" })
+    setStatus({ ...status, decline: "pending" })
     setErrorMessage(null)
 
     const { success, error } = await declineTransferRequest(id, token)
 
     if (error) setErrorMessage(error)
-    setStatus({ accept: null, decline: success ? "success" : "error" })
+    setStatus({ ...status, decline: success ? "success" : "error" })
   }
 
   return (
@@ -53,7 +59,6 @@ const TransferActions = ({ id, token }: { id: string; token: string }) => {
           <Button
             size="large"
             onClick={acceptTransfer}
-            isLoading={status?.accept === "pending"}
             disabled={
               status?.accept === "pending" || status?.decline === "pending"
             }
@@ -64,7 +69,6 @@ const TransferActions = ({ id, token }: { id: string; token: string }) => {
             size="large"
             variant="secondary"
             onClick={declineTransfer}
-            isLoading={status?.decline === "pending"}
             disabled={
               status?.accept === "pending" || status?.decline === "pending"
             }

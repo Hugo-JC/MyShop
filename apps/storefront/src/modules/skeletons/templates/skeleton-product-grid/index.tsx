@@ -1,5 +1,4 @@
 import repeat from "@lib/util/repeat"
-import SkeletonProductPreview from "@modules/skeletons/components/skeleton-product-preview"
 
 const SkeletonProductGrid = ({
   numberOfProducts = 8,
@@ -13,7 +12,13 @@ const SkeletonProductGrid = ({
     >
       {repeat(numberOfProducts).map((index) => (
         <li key={index}>
-          <SkeletonProductPreview />
+          <div className="animate-pulse">
+            <div className="aspect-[9/16] w-full bg-gray-100 rounded-rounded" />
+            <div className="flex justify-between text-base-regular mt-2">
+              <div className="w-2/5 h-6 bg-gray-100" />
+              <div className="w-1/5 h-6 bg-gray-100" />
+            </div>
+          </div>
         </li>
       ))}
     </ul>

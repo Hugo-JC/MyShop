@@ -1,9 +1,6 @@
-import { Table } from "@modules/common/components/ui"
-
 import repeat from "@lib/util/repeat"
-import SkeletonCartItem from "@modules/skeletons/components/skeleton-cart-item"
-import SkeletonCodeForm from "@modules/skeletons/components/skeleton-code-form"
-import SkeletonOrderSummary from "@modules/skeletons/components/skeleton-order-summary"
+import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
+import { Table } from "@modules/common/components/ui"
 
 const SkeletonCartPage = () => {
   return (
@@ -46,15 +43,17 @@ const SkeletonCartPage = () => {
                 </Table.Header>
                 <Table.Body>
                   {repeat(4).map((index) => (
-                    <SkeletonCartItem key={index} />
+                    <SkeletonLineItem key={index} />
                   ))}
                 </Table.Body>
               </Table>
             </div>
           </div>
           <div className="flex flex-col gap-y-8">
-            <SkeletonOrderSummary />
-            <SkeletonCodeForm />
+            <div className="w-full bg-white p-6 flex flex-col gap-y-4">
+              <div className="w-full h-10 bg-gray-200 animate-pulse" />
+              <div className="w-full h-32 bg-gray-200 animate-pulse" />
+            </div>
           </div>
         </div>
       </div>
