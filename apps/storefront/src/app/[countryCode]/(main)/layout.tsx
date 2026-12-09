@@ -2,9 +2,12 @@ import { Metadata } from "next"
 
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
+import { resolveTenantTheme } from "@lib/data/themes"
 import { getBaseURL } from "@lib/util/env"
 import { StoreCartShippingOption } from "@medusajs/types"
+import AnnouncementBar from "@modules/layout/components/announcement-bar"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
+import ThemeWrapper from "@modules/layout/components/theme-wrapper"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
 import FreeShippingPriceNudge from "@modules/shipping/components/free-shipping-price-nudge"
@@ -14,19 +17,32 @@ export const metadata: Metadata = {
 }
 
 export default async function PageLayout(props: { children: React.ReactNode }) {
-  const customer = await retrieveCustomer()
-  const cart = await retrieveCart()
+  const [customer, cart, tenantTheme] = await Promise.all([
+    retrieveCustomer(),
+    retrieveCart(),
+    resolveTenantTheme(),
+  ])
+
   let shippingOptions: StoreCartShippingOption[] = []
 
   if (cart) {
     const { shipping_options } = await listCartOptions()
-
     shippingOptions = shipping_options
   }
 
   return (
-    <>
-      <Nav />
+    <ThemeWrapper
+      settings={tenantTheme.theme.settings}
+      themeId={tenantTheme.theme.theme_id}
+      themeVersion={tenantTheme.theme.theme_version}
+      storeSlug={tenantTheme.store.slug}
+    >
+      <AnnouncementBar
+        announcement={tenantTheme.theme.settings.announcement}
+        storeSlug={tenantTheme.store.slug}
+        themeId={tenantTheme.theme.theme_id}
+      />
+      <Nav tenantTheme={tenantTheme} />
       {customer && cart && (
         <CartMismatchBanner customer={customer} cart={cart} />
       )}
@@ -38,8 +54,8 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
           shippingOptions={shippingOptions}
         />
       )}
-      {props.children}
-      <Footer />
-    </>
+      <div className="flex-1">{props.children}</div>
+      <Footer tenantTheme={tenantTheme} />
+    </ThemeWrapper>
   )
 }

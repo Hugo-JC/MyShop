@@ -107,10 +107,10 @@ const CartDropdown = ({
       onMouseEnter={openAndCancel}
       onMouseLeave={close}
     >
-      <Popover className="relative h-full">
-        <PopoverButton className="h-full">
+      <Popover className="relative h-full flex items-center">
+        <PopoverButton className="focus:outline-none">
           <LocalizedClientLink
-            className="hover:text-ui-fg-base"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ms-fg-primary)] hover:opacity-90 transition-opacity tabular-nums whitespace-nowrap"
             href="/cart"
             data-testid="nav-cart-link"
           >{`Cart (${totalItems})`}</LocalizedClientLink>

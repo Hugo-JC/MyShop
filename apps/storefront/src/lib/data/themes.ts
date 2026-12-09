@@ -1,0 +1,161 @@
+import { sdk } from "@lib/config"
+import {
+  DEFAULT_SECTIONS,
+  ResolvedTenantTheme,
+  SectionInstance,
+  ThemeManifest,
+  ThemeSettings,
+  ThemeValidationReport,
+} from "@lib/theme-engine/contracts"
+import { getRegisteredTheme } from "@lib/theme-engine/registry"
+import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { cookies, headers } from "next/headers"
+
+export type AdminThemeReleaseDTO = {
+  id: string
+  theme_id: string
+  version: string
+  name: string
+  description: string | null
+  engine_api_version: string
+  release_status: string
+  manifest: ThemeManifest
+  default_settings: ThemeSettings
+  default_sections: SectionInstance[]
+}
+
+export type AdminPublicationDTO = {
+  id: string
+  publication_number: number
+  theme_id: string
+  theme_version: string
+  settings_snapshot: ThemeSettings
+  sections_snapshot: SectionInstance[]
+  validation_report: ThemeValidationReport
+  published_by: string
+  published_at: string
+}
+
+export type AdminMyshopStoreDTO = {
+  id: string
+  name: string
+  slug: string
+  status: "active" | "suspended"
+  primary_domain: string
+  installation: {
+    id: string
+    theme_id: string
+    theme_version: string
+    published_revision: number
+    settings_json: ThemeSettings
+    draft_settings_json: ThemeSettings
+    sections_json: SectionInstance[]
+    draft_sections_json: SectionInstance[]
+    validation_report: ThemeValidationReport | null
+  } | null
+  publications: AdminPublicationDTO[]
+}
+
+export const TENANT_COOKIE_NAME = "_myshop_tenant"
+
+export async function getActiveTenantIdentifier(): Promise<{
+  tenant?: string
+  host?: string
+  preview?: boolean
+}> {
+  try {
+    const cookieStore = await cookies()
+    const tenantCookie = cookieStore.get(TENANT_COOKIE_NAME)?.value
+    const reqHeaders = await headers()
+    const headerTenant = reqHeaders.get("x-myshop-tenant") || undefined
+    const preview = reqHeaders.get("x-myshop-preview") === "draft"
+    const host =
+      reqHeaders.get("x-forwarded-host") || reqHeaders.get("host") || undefined
+    return {
+      tenant: headerTenant || tenantCookie || undefined,
+      host,
+      preview,
+    }
+  } catch {
+    return {}
+  }
+}
+
+export async function resolveTenantTheme(override?: {
+  tenant?: string
+  host?: string
+  preview?: boolean
+}): Promise<ResolvedTenantTheme> {
+  const detected =
+    override?.tenant || override?.host
+      ? override
+      : await getActiveTenantIdentifier()
+
+  const query: Record<string, string> = {}
+  if (detected.tenant) query.tenant = detected.tenant
+  if (detected.host) query.host = detected.host
+  if (override?.preview ?? detected.preview) query.preview = "draft"
+
+  try {
+    const res = await sdk.client.fetch<ResolvedTenantTheme>(
+      "/store/myshop/theme",
+      {
+        method: "GET",
+        query,
+        cache: "no-store",
+      }
+    )
+
+    const registered = getRegisteredTheme(
+      res.theme.theme_id,
+      res.theme.theme_version
+    )
+    if (!registered) {
+      throw new Error(
+        `Tema '${res.theme.theme_id}@${res.theme.theme_version}' nao registrado no build.`
+      )
+    }
+
+    return res
+  } catch {
+    const skyBlue = getRegisteredTheme("sky-blue", "1.0.0")!
+    return {
+      store: {
+        id: "mstore_aurora",
+        name: "Aurora Cove",
+        slug: "aurora-cove",
+        primary_domain: "aurora-cove.mindshop.local",
+      },
+      theme: {
+        theme_id: "sky-blue",
+        theme_version: "1.0.0",
+        published_revision: 1,
+        manifest: skyBlue.manifest,
+        settings: SKY_BLUE_DEFAULT_SETTINGS,
+        sections: DEFAULT_SECTIONS,
+      },
+    }
+  }
+}
+
+export async function listOfficialThemes(): Promise<AdminThemeReleaseDTO[]> {
+  const res = await sdk.client.fetch<{ themes: AdminThemeReleaseDTO[] }>(
+    "/store/myshop/themes",
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  )
+  return res.themes ?? []
+}
+
+export async function listAdminTenantStores(): Promise<AdminMyshopStoreDTO[]> {
+  const res = await sdk.client.fetch<{ stores: AdminMyshopStoreDTO[] }>(
+    "/admin/myshop/stores",
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  )
+  return res.stores ?? []
+}

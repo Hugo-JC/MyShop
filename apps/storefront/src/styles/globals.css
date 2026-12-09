@@ -2,6 +2,38 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
+@layer base {
+  :root {
+    --ms-bg-canvas: #ffffff;
+    --ms-bg-surface: #ffffff;
+    --ms-bg-subtle: #f8fafc;
+    --ms-border-subtle: #e2e8f0;
+    --ms-fg-primary: #0f172a;
+    --ms-fg-muted: #64748b;
+    --ms-accent: #2563eb;
+    --ms-accent-hover: #1d4ed8;
+    --ms-accent-soft: #eef2ff;
+    --ms-accent-fg: #ffffff;
+    --ms-announcement-bg: #f8fafc;
+    --ms-announcement-fg: #0f172a;
+    --ms-radius: 12px;
+    --ms-font-display: var(--font-plus-jakarta), sans-serif;
+    --ms-font-body: var(--font-dm-sans), sans-serif;
+  }
+
+  body {
+    background-color: var(--ms-bg-canvas);
+    color: var(--ms-fg-primary);
+    font-family: var(--ms-font-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--ms-font-display);
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

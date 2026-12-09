@@ -130,10 +130,11 @@ export default function ProductActions({
                         key={v.id || v.value}
                         onClick={() => setOptionValue(option.id, v.value)}
                         className={clx(
-                          "border-ui-border-base bg-ui-bg-subtle border text-small-regular h-10 rounded-rounded p-2 flex-1 min-w-[60px]",
+                          "border text-xs font-medium h-10 rounded-[var(--ms-radius)] px-3 flex-1 min-w-[60px] transition-colors",
                           {
-                            "border-ui-border-interactive": active,
-                            "hover:shadow-elevation-card-rest transition-shadow ease-in-out duration-150":
+                            "border-[var(--ms-accent)] bg-[var(--ms-accent-soft)] text-[var(--ms-fg-primary)]":
+                              active,
+                            "border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-muted)] hover:border-[var(--ms-fg-muted)]":
                               !active,
                           }
                         )}
@@ -153,10 +154,10 @@ export default function ProductActions({
       </div>
 
       {selectedPrice && (
-        <div className="flex flex-col text-ui-fg-base">
+        <div className="flex flex-col text-[var(--ms-fg-primary)]">
           <span
-            className={clx("text-xl-semi", {
-              "text-ui-fg-interactive": selectedPrice.price_type === "sale",
+            className={clx("text-xl-semi tabular-nums", {
+              "text-[var(--ms-accent)]": selectedPrice.price_type === "sale",
             })}
             data-testid="product-price"
           >
@@ -164,12 +165,12 @@ export default function ProductActions({
             {selectedPrice.calculated_price}
           </span>
           {selectedPrice.price_type === "sale" && (
-            <p className="text-ui-fg-subtle text-small-regular">
+            <p className="text-[var(--ms-fg-muted)] text-small-regular">
               <span>Original: </span>
               <span className="line-through">
                 {selectedPrice.original_price}
               </span>
-              <span className="text-ui-fg-interactive ml-2">
+              <span className="text-[var(--ms-accent)] ml-2">
                 -{selectedPrice.percentage_diff}%
               </span>
             </p>
@@ -181,7 +182,7 @@ export default function ProductActions({
         onClick={handleAddToCart}
         disabled={!inStock || !selectedVariant || !!disabled || isAdding}
         variant="primary"
-        className="w-full h-10"
+        className="w-full h-11 rounded-[var(--ms-radius)] bg-[var(--ms-accent)] hover:bg-[var(--ms-accent-hover)] text-[var(--ms-accent-fg)] border-0 font-semibold"
         isLoading={isAdding}
         data-testid="add-product-button"
       >

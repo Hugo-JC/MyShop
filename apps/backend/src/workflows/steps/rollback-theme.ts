@@ -1,0 +1,92 @@
+import { MedusaError } from "@medusajs/framework/utils"
+import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { MYSHOP_MODULE } from "../../modules/myshop"
+import MyshopModuleService from "../../modules/myshop/service"
+
+type RollbackThemeInput = {
+  store_id: string
+  publication_id: string
+  published_by: string
+}
+
+export const rollbackThemeStep = createStep(
+  "rollback-theme-publication",
+  async (input: RollbackThemeInput, { container }) => {
+    const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
+
+    const publication = await myshopService.retrieveThemePublication(
+      input.publication_id
+    )
+
+    if (publication.store_id !== input.store_id) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Publicacao nao pertence a loja autenticada"
+      )
+    }
+
+    const installations = await myshopService.listThemeInstallations({
+      store_id: input.store_id,
+    })
+    if (installations.length === 0) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Instalacao nao encontrada para a loja '${input.store_id}'`
+      )
+    }
+
+    const current = installations[0]
+    const nextRevision = (current.published_revision || 0) + 1
+
+    const updated = await myshopService.updateThemeInstallations({
+      id: current.id,
+      theme_id: publication.theme_id,
+      theme_version: publication.theme_version,
+      published_revision: nextRevision,
+      settings_json: publication.settings_snapshot,
+      draft_settings_json: publication.settings_snapshot,
+      sections_json: publication.sections_snapshot,
+      draft_sections_json: publication.sections_snapshot,
+      validation_report: publication.validation_report,
+    })
+
+    const newPublication = await myshopService.createThemePublications({
+      store_id: input.store_id,
+      installation_id: current.id,
+      publication_number: nextRevision,
+      theme_id: publication.theme_id,
+      theme_version: publication.theme_version,
+      settings_snapshot: publication.settings_snapshot,
+      sections_snapshot: publication.sections_snapshot,
+      validation_report: publication.validation_report,
+      published_by: input.published_by,
+      published_at: new Date(),
+    })
+
+    return new StepResponse(
+      { installation: updated, publication: newPublication },
+      {
+        installationId: current.id,
+        publicationId: newPublication.id,
+        previousRevision: current.published_revision,
+        previousSettings: current.settings_json,
+        previousSections: current.sections_json,
+        previousThemeId: current.theme_id,
+        previousThemeVersion: current.theme_version,
+      }
+    )
+  },
+  async (rollbackData, { container }) => {
+    if (!rollbackData) return
+    const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
+    await myshopService.deleteThemePublications(rollbackData.publicationId)
+    await myshopService.updateThemeInstallations({
+      id: rollbackData.installationId,
+      theme_id: rollbackData.previousThemeId,
+      theme_version: rollbackData.previousThemeVersion,
+      published_revision: rollbackData.previousRevision,
+      settings_json: rollbackData.previousSettings,
+      sections_json: rollbackData.previousSections,
+    })
+  }
+)

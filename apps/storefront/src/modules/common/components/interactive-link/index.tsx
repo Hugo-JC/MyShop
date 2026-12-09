@@ -1,6 +1,7 @@
 import { ArrowUpRightMini } from "@medusajs/icons"
 import { Text } from "@modules/common/components/ui"
 import LocalizedClientLink from "../localized-client-link"
+
 type InteractiveLinkProps = {
   href: string
   children?: React.ReactNode
@@ -15,15 +16,15 @@ const InteractiveLink = ({
 }: InteractiveLinkProps) => {
   return (
     <LocalizedClientLink
-      className="flex gap-x-1 items-center group"
+      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] px-3.5 py-1 text-xs font-medium text-[var(--ms-fg-primary)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] transition-colors group"
       href={href}
       onClick={onClick}
       {...props}
     >
-      <Text className="text-ui-fg-interactive">{children}</Text>
+      <Text className="text-xs font-medium text-current">{children}</Text>
       <ArrowUpRightMini
-        className="group-hover:rotate-45 ease-in-out duration-150"
-        color="var(--fg-interactive)"
+        className="text-current group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ease-in-out duration-150"
+        color="currentColor"
       />
     </LocalizedClientLink>
   )

@@ -93,6 +93,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  const rawTenant = request.nextUrl.searchParams.get("tenant")?.trim().toLowerCase()
+  const tenantSlug =
+    rawTenant && /^[a-z0-9-]+$/.test(rawTenant) ? rawTenant : undefined
+  const previewParam = request.nextUrl.searchParams.get("preview")?.trim().toLowerCase()
+
+  const requestHeaders = new Headers(request.headers)
+  if (tenantSlug) {
+    requestHeaders.set("x-myshop-tenant", tenantSlug)
+  }
+  if (previewParam === "draft") {
+    requestHeaders.set("x-myshop-preview", "draft")
+  }
+
   const cacheIdCookie = request.cookies.get("_medusa_cache_id")
   const cacheId = cacheIdCookie?.value || crypto.randomUUID()
 
@@ -108,11 +121,26 @@ export async function middleware(request: NextRequest) {
   // crawlers get the storefront content directly from the root URL.
   if (urlHasCountry || request.nextUrl.pathname === "/") {
     const response = urlHasCountry
-      ? NextResponse.next()
-      : NextResponse.rewrite(new URL(`/${country}`, request.url))
+      ? NextResponse.next({
+          request: {
+            headers: requestHeaders,
+          },
+        })
+      : NextResponse.rewrite(new URL(`/${country}`, request.url), {
+          request: {
+            headers: requestHeaders,
+          },
+        })
+
     if (!cacheIdCookie) {
       response.cookies.set("_medusa_cache_id", cacheId, {
         maxAge: 60 * 60 * 24,
+      })
+    }
+    if (tenantSlug) {
+      response.cookies.set("_myshop_tenant", tenantSlug, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
       })
     }
     return response
@@ -124,7 +152,14 @@ export async function middleware(request: NextRequest) {
   const queryString = request.nextUrl.search || ""
   const redirectUrl = `${request.nextUrl.origin}/${country}${redirectPath}${queryString}`
 
-  return NextResponse.redirect(redirectUrl, 307)
+  const redirectRes = NextResponse.redirect(redirectUrl, 307)
+  if (tenantSlug) {
+    redirectRes.cookies.set("_myshop_tenant", tenantSlug, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    })
+  }
+  return redirectRes
 }
 
 export const config = {

@@ -1,8 +1,10 @@
+import { listProducts } from "@lib/data/products"
 import { HttpTypes } from "@medusajs/types"
-import { Heading, Text } from "@modules/common/components/ui"
+import InteractiveLink from "@modules/common/components/interactive-link"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import Divider from "@modules/common/components/divider"
+import { Heading, Text } from "@modules/common/components/ui"
 import ProductActions from "@modules/products/components/product-actions"
+import ProductPreview from "@modules/products/components/product-preview"
 import Image from "next/image"
 import React, { Suspense } from "react"
 
@@ -12,7 +14,7 @@ type ProductTemplateProps = {
   countryCode: string
 }
 
-const ProductTemplate: React.FC<ProductTemplateProps> = ({
+const ProductTemplate: React.FC<ProductTemplateProps> = async ({
   product,
   region,
   countryCode,
@@ -24,81 +26,173 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
         ? [{ id: "thumb", url: product.thumbnail }]
         : []
 
+  const {
+    response: { products: catalogProducts },
+  } = await listProducts({
+    regionId: region.id,
+    queryParams: {
+      limit: 6,
+      fields: "*variants.calculated_price",
+    },
+  })
+
+  const relatedProducts = (catalogProducts ?? [])
+    .filter((p) => p.id !== product.id)
+    .slice(0, 3)
+
   return (
-    <div
-      className="content-container flex flex-col small:flex-row small:items-start py-6 relative"
-      data-testid="product-container"
-    >
-      <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-6">
-        <div className="flex flex-col gap-y-4 mx-auto w-full">
-          {product.collection && (
-            <LocalizedClientLink
-              href={`/collections/${product.collection.handle}`}
-              className="text-medium text-ui-fg-muted hover:text-ui-fg-subtle"
+    <div className="w-full bg-[var(--ms-bg-canvas)]">
+      <div
+        className="content-container flex flex-col small:flex-row small:items-start gap-8 py-8 small:py-12 relative"
+        data-testid="product-container"
+      >
+        {/* Coluna Esquerda Sticky: Colecao, Titulo, Descricao e Acordeoes */}
+        <div className="flex flex-col small:sticky small:top-28 small:max-w-[290px] w-full gap-y-5">
+          <div className="flex flex-col gap-y-2.5 w-full">
+            {product.collection && (
+              <LocalizedClientLink
+                href={`/collections/${product.collection.handle}`}
+                className="text-xs font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-accent)] transition-colors"
+              >
+                {product.collection.title}
+              </LocalizedClientLink>
+            )}
+            <Heading
+              level="h1"
+              className="text-2xl small:text-3xl font-bold tracking-tight leading-tight text-[var(--ms-fg-primary)]"
+              data-testid="product-title"
             >
-              {product.collection.title}
-            </LocalizedClientLink>
-          )}
-          <Heading
-            level="h1"
-            className="text-3xl leading-10 text-ui-fg-base"
-            data-testid="product-title"
-          >
-            {product.title}
-          </Heading>
-          <Text
-            className="text-medium text-ui-fg-subtle whitespace-pre-line"
-            data-testid="product-description"
-          >
-            {product.description}
-          </Text>
+              {product.title}
+            </Heading>
+            <Text
+              className="text-sm leading-relaxed text-[var(--ms-fg-muted)] whitespace-pre-line"
+              data-testid="product-description"
+            >
+              {product.description}
+            </Text>
+          </div>
+
+          <div className="border-t border-[var(--ms-border-subtle)] divide-y divide-[var(--ms-border-subtle)]">
+            <details className="group py-3">
+              <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--ms-fg-primary)]">
+                <span>Informacoes do Produto</span>
+                <span className="text-[var(--ms-fg-muted)] group-open:hidden">+</span>
+                <span className="text-[var(--ms-fg-muted)] hidden group-open:inline">
+                  &minus;
+                </span>
+              </summary>
+              <div className="pt-3 flex flex-col gap-y-2 text-xs text-[var(--ms-fg-muted)]">
+                {product.material && (
+                  <div className="flex justify-between">
+                    <span>Material</span>
+                    <span className="font-medium text-[var(--ms-fg-primary)]">
+                      {product.material}
+                    </span>
+                  </div>
+                )}
+                {product.weight && (
+                  <div className="flex justify-between">
+                    <span>Peso</span>
+                    <span className="font-medium text-[var(--ms-fg-primary)]">
+                      {product.weight} g
+                    </span>
+                  </div>
+                )}
+              </div>
+            </details>
+
+            <details className="group py-3">
+              <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--ms-fg-primary)]">
+                <span>Envios e Devolucoes</span>
+                <span className="text-[var(--ms-fg-muted)] group-open:hidden">+</span>
+                <span className="text-[var(--ms-fg-muted)] hidden group-open:inline">
+                  &minus;
+                </span>
+              </summary>
+              <p className="pt-3 text-xs leading-relaxed text-[var(--ms-fg-muted)]">
+                Entrega estimada em 2 a 3 dias uteis. Devolucoes simples ate 30
+                dias apos a rececao.
+              </p>
+            </details>
+          </div>
         </div>
-        <Divider />
-        <div className="flex flex-col gap-y-2 text-small-regular text-ui-fg-subtle">
-          {product.material && (
-            <div className="flex justify-between">
-              <span className="font-semibold">Material</span>
-              <span>{product.material}</span>
-            </div>
-          )}
-          {product.weight && (
-            <div className="flex justify-between">
-              <span className="font-semibold">Weight</span>
-              <span>{product.weight} g</span>
-            </div>
-          )}
+
+        {/* Coluna Central: Galeria vertical em cartoes arredondados */}
+        <div className="block flex-1 w-full max-w-[520px] mx-auto">
+          <div className="flex flex-col gap-y-5">
+            {images.map((image, index) => (
+              <div
+                key={image.id || index}
+                className="relative aspect-[4/4.5] w-full overflow-hidden bg-[var(--ms-bg-subtle)] border border-[var(--ms-border-subtle)]/70 rounded-[var(--ms-radius)]"
+              >
+                <Image
+                  src={image.url}
+                  priority={index <= 1}
+                  className="absolute inset-0 object-contain p-6"
+                  alt={`${product.title} — imagem ${index + 1}`}
+                  fill
+                  sizes="(max-width: 576px) 320px, (max-width: 992px) 480px, 560px"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Coluna Direita Sticky: Variantes, Preco e Botao de Compra */}
+        <div className="flex flex-col small:sticky small:top-28 small:max-w-[300px] w-full gap-y-6">
+          <Suspense
+            fallback={
+              <div className="h-40 bg-[var(--ms-bg-subtle)] animate-pulse rounded-[var(--ms-radius)]" />
+            }
+          >
+            <ProductActions
+              product={product}
+              region={region}
+              countryCode={countryCode}
+            />
+          </Suspense>
         </div>
       </div>
 
-      <div className="block w-full relative small:mx-16">
-        <div className="flex flex-col flex-1 gap-y-4">
-          {images.map((image, index) => (
-            <div
-              key={image.id || index}
-              className="relative aspect-[29/34] w-full overflow-hidden bg-ui-bg-subtle rounded-rounded"
-            >
-              <Image
-                src={image.url}
-                priority={index <= 2}
-                className="absolute inset-0 rounded-rounded object-cover"
-                alt={`Product image ${index + 1}`}
-                fill
-                sizes="(max-width: 576px) 280px, (max-width: 768px) 360px, (max-width: 992px) 480px, 800px"
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Secao Produtos Relacionados */}
+      {relatedProducts.length > 0 && (
+        <section
+          data-testid="related-products-section"
+          className="content-container pt-14 pb-16 border-t border-[var(--ms-border-subtle)]/70"
+        >
+          <div className="text-center max-w-md mx-auto mb-10 flex flex-col gap-2">
+            <span className="text-xs font-medium text-[var(--ms-fg-muted)]">
+              Produtos relacionados
+            </span>
+            <h2 className="text-xl small:text-2xl font-semibold tracking-tight text-[var(--ms-fg-primary)]">
+              Tambem pode querer explorar estes produtos.
+            </h2>
+          </div>
 
-      <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-12">
-        <Suspense fallback={<div className="h-40 bg-ui-bg-subtle animate-pulse rounded-rounded" />}>
-          <ProductActions
-            product={product}
-            region={region}
-            countryCode={countryCode}
-          />
-        </Suspense>
-      </div>
+          <div className="flex items-center justify-between mb-5">
+            <span className="text-lg font-semibold text-[var(--ms-fg-primary)]">
+              {product.collection?.title || "Catalogo"}
+            </span>
+            <InteractiveLink
+              href={
+                product.collection
+                  ? `/collections/${product.collection.handle}`
+                  : "/store"
+              }
+            >
+              Ver tudo
+            </InteractiveLink>
+          </div>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-5">
+            {relatedProducts.map((rel) => (
+              <li key={rel.id}>
+                <ProductPreview product={rel} region={region} isFeatured />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

@@ -1,0 +1,87 @@
+import { Modules } from "@medusajs/framework/utils"
+import {
+  createWorkflow,
+  transform,
+  when,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import { createRemoteLinkStep } from "@medusajs/medusa/core-flows"
+import { MYSHOP_MODULE } from "../modules/myshop"
+import { createMyshopStoreStep } from "./steps/create-myshop-store"
+import { createStoreDomainStep } from "./steps/create-store-domain"
+import { createThemeInstallationStep } from "./steps/create-theme-installation"
+
+export type ProvisionMyshopStoreInput = {
+  name: string
+  slug: string
+  primary_domain: string
+  theme_id?: string
+  theme_version?: string
+  medusa_store_id?: string
+  sales_channel_id?: string
+}
+
+export const provisionMyshopStoreWorkflow = createWorkflow(
+  "provision-myshop-store",
+  function (input: ProvisionMyshopStoreInput) {
+    const store = createMyshopStoreStep({
+      name: input.name,
+      slug: input.slug,
+      primary_domain: input.primary_domain,
+      medusa_store_id: input.medusa_store_id,
+      sales_channel_id: input.sales_channel_id,
+    })
+
+    const domainInput = transform({ store, input }, (data) => ({
+      store_id: data.store.id,
+      hostname: data.input.primary_domain,
+    }))
+    const domain = createStoreDomainStep(domainInput)
+
+    const installationInput = transform({ store, input }, (data) => ({
+      store_id: data.store.id,
+      store_name: data.store.name,
+      theme_id: data.input.theme_id ?? "sky-blue",
+      theme_version: data.input.theme_version ?? "1.0.0",
+    }))
+    const installation = createThemeInstallationStep(installationInput)
+
+    when(input, (data) => Boolean(data.medusa_store_id)).then(() => {
+      const storeLinkData = transform({ store, input }, (data) => [
+        {
+          [MYSHOP_MODULE]: {
+            myshop_store_id: data.store.id,
+          },
+          [Modules.STORE]: {
+            store_id: data.input.medusa_store_id!,
+          },
+        },
+      ])
+      createRemoteLinkStep(storeLinkData)
+    })
+
+    when(input, (data) => Boolean(data.sales_channel_id)).then(() => {
+      const scLinkData = transform({ store, input }, (data) => [
+        {
+          [MYSHOP_MODULE]: {
+            myshop_store_id: data.store.id,
+          },
+          [Modules.SALES_CHANNEL]: {
+            sales_channel_id: data.input.sales_channel_id!,
+          },
+        },
+      ])
+      createRemoteLinkStep(scLinkData).config({
+        name: "link-myshop-store-sales-channel",
+      })
+    })
+
+    return new WorkflowResponse({
+      store,
+      domain,
+      installation,
+    })
+  }
+)
+
+export default provisionMyshopStoreWorkflow

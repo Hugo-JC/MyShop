@@ -1,4 +1,18 @@
 import { HttpTypes } from "@medusajs/types"
+import type {
+  AdminMyshopStoreDTO,
+  AdminPublicationDTO,
+  AdminThemeReleaseDTO,
+} from "@lib/data/themes"
+import {
+  DEFAULT_SECTIONS,
+  SectionInstance,
+  ThemeSettings,
+} from "@lib/theme-engine/contracts"
+import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { SLATE_MINIMAL_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/slate-minimal"
+import { getRegisteredTheme, THEME_REGISTRY } from "@lib/theme-engine/registry"
+import { validateMindshopTheme } from "@lib/theme-engine/validator"
 
 export const MOCK_DEFAULT_POLICIES = {
   return_window_days: 30,
@@ -422,6 +436,83 @@ type MockStoreState = {
   customers: Map<string, HttpTypes.StoreCustomer & { password?: string }>
   orders: Map<string, HttpTypes.StoreOrder>
   orderCounter: number
+  myshopStores: AdminMyshopStoreDTO[]
+}
+
+function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
+  const skySettings: ThemeSettings = structuredClone(SKY_BLUE_DEFAULT_SETTINGS)
+  const slateSettings: ThemeSettings = structuredClone(
+    SLATE_MINIMAL_DEFAULT_SETTINGS
+  )
+  const sections: SectionInstance[] = structuredClone(DEFAULT_SECTIONS)
+
+  const skyReport = validateMindshopTheme(skySettings, sections).report
+  const slateReport = validateMindshopTheme(slateSettings, sections).report
+
+  return [
+    {
+      id: "mstore_aurora",
+      name: "Aurora Cove",
+      slug: "aurora-cove",
+      status: "active",
+      primary_domain: "aurora-cove.mindshop.local",
+      installation: {
+        id: "tinst_aurora",
+        theme_id: "sky-blue",
+        theme_version: "1.0.0",
+        published_revision: 1,
+        settings_json: skySettings,
+        draft_settings_json: structuredClone(skySettings),
+        sections_json: sections,
+        draft_sections_json: structuredClone(sections),
+        validation_report: skyReport,
+      },
+      publications: [
+        {
+          id: "tpub_aurora_1",
+          publication_number: 1,
+          theme_id: "sky-blue",
+          theme_version: "1.0.0",
+          settings_snapshot: structuredClone(skySettings),
+          sections_snapshot: structuredClone(sections),
+          validation_report: skyReport,
+          published_by: "system-seed",
+          published_at: "2026-02-01T10:00:00.000Z",
+        },
+      ],
+    },
+    {
+      id: "mstore_atelier",
+      name: "Atelier Nord",
+      slug: "atelier-nord",
+      status: "active",
+      primary_domain: "atelier-nord.mindshop.local",
+      installation: {
+        id: "tinst_atelier",
+        theme_id: "slate-minimal",
+        theme_version: "1.0.0",
+        published_revision: 1,
+        settings_json: slateSettings,
+        draft_settings_json: structuredClone(slateSettings),
+        sections_json: structuredClone(sections),
+        draft_sections_json: structuredClone(sections),
+        validation_report: slateReport,
+      },
+      publications: [
+        {
+          id: "tpub_atelier_1",
+          publication_number: 1,
+          theme_id: "slate-minimal",
+          theme_version: "1.0.0",
+          settings_snapshot: structuredClone(slateSettings),
+          sections_snapshot: structuredClone(sections),
+          validation_report: slateReport,
+          published_by: "system-seed",
+          published_at: "2026-02-01T10:05:00.000Z",
+        },
+      ],
+    },
+  ]
 }
 
 const globalForMock = globalThis as unknown as {
@@ -435,9 +526,30 @@ function getMockState(): MockStoreState {
       customers: new Map(),
       orders: new Map(),
       orderCounter: 1001,
+      myshopStores: buildSeedMyshopStores(),
     }
+  } else if (!globalForMock.__mockMedusaState.myshopStores) {
+    globalForMock.__mockMedusaState.myshopStores = buildSeedMyshopStores()
   }
   return globalForMock.__mockMedusaState
+}
+
+function listMockThemeReleases(): AdminThemeReleaseDTO[] {
+  return Object.values(THEME_REGISTRY).map((entry) => ({
+    id: `trel_${entry.manifest.id}_${entry.manifest.version}`,
+    theme_id: entry.manifest.id,
+    version: entry.manifest.version,
+    name: entry.manifest.name,
+    description:
+      entry.manifest.id === "sky-blue"
+        ? "Tema oficial luminoso com azul celeste e contraste WCAG AA validado."
+        : "Tema arquitetonico escuro em ardosia mantendo a estrutura Mindshop.",
+    engine_api_version: entry.manifest.engineApiVersion,
+    release_status: "published",
+    manifest: entry.manifest,
+    default_settings: entry.defaultSettings,
+    default_sections: entry.defaultSections,
+  }))
 }
 
 function recalculateCart(cart: HttpTypes.StoreCart): HttpTypes.StoreCart {
@@ -1176,6 +1288,342 @@ export async function mockMedusaFetch<T>(
     const order = state.orders.get(id)
     if (!order) throw new Error(`Order ${id} not found`)
     return { order } as T
+  }
+
+  // Mindshop Multi-Tenant Themes (Storefront)
+  if (pathname === "/store/myshop/themes" && method === "GET") {
+    return { themes: listMockThemeReleases() } as T
+  }
+
+  if (pathname === "/store/myshop/theme" && method === "GET") {
+    const tenantSlug = query.tenant ? String(query.tenant).toLowerCase() : ""
+    const hostParam = query.host
+      ? String(query.host).split(",")[0].trim().toLowerCase().replace(/:\d+$/, "")
+      : ""
+    const previewMode = String(query.preview || "") === "draft"
+
+    let store = tenantSlug
+      ? state.myshopStores.find((s) => s.slug.toLowerCase() === tenantSlug)
+      : undefined
+
+    if (!store && hostParam) {
+      store = state.myshopStores.find(
+        (s) => s.primary_domain.toLowerCase() === hostParam
+      )
+    }
+
+    if (!store) {
+      store =
+        state.myshopStores.find((s) => s.status === "active") ||
+        state.myshopStores[0]
+    }
+
+    if (!store || !store.installation) {
+      throw new Error("Loja ou tema ativo nao encontrado")
+    }
+
+    const registered = getRegisteredTheme(
+      store.installation.theme_id,
+      store.installation.theme_version
+    )
+
+    return {
+      store: {
+        id: store.id,
+        name: store.name,
+        slug: store.slug,
+        primary_domain: store.primary_domain,
+      },
+      theme: {
+        theme_id: store.installation.theme_id,
+        theme_version: store.installation.theme_version,
+        published_revision: store.installation.published_revision,
+        manifest: registered?.manifest ?? null,
+        settings: previewMode
+          ? store.installation.draft_settings_json
+          : store.installation.settings_json,
+        sections: previewMode
+          ? store.installation.draft_sections_json
+          : store.installation.sections_json,
+      },
+    } as T
+  }
+
+  // Mindshop Multi-Tenant Themes (Admin / Theme Studio)
+  if (pathname === "/admin/myshop/themes" && method === "GET") {
+    return { themes: listMockThemeReleases() } as T
+  }
+
+  if (pathname === "/admin/myshop/themes/validate" && method === "POST") {
+    const result = validateMindshopTheme(body.settings, body.sections)
+    return { valid: result.valid, report: result.report } as T
+  }
+
+  if (pathname === "/admin/myshop/stores" && method === "GET") {
+    return {
+      stores: state.myshopStores,
+      count: state.myshopStores.length,
+    } as T
+  }
+
+  if (pathname === "/admin/myshop/stores" && method === "POST") {
+    const name = String(body.name || "").trim()
+    const rawSlug = String(body.slug || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-|-$/g, "")
+    const primaryDomain =
+      String(body.primary_domain || "").trim().toLowerCase() ||
+      `${rawSlug}.mindshop.local`
+    const themeId = String(body.theme_id || "sky-blue")
+    const themeVersion = String(body.theme_version || "1.0.0")
+
+    if (!name || !rawSlug) {
+      throw new Error("Informe o nome da loja e o identificador (slug).")
+    }
+
+    if (state.myshopStores.some((s) => s.slug === rawSlug)) {
+      throw new Error(`Ja existe uma loja com o slug '${rawSlug}'.`)
+    }
+
+    const registered =
+      getRegisteredTheme(themeId, themeVersion) ??
+      getRegisteredTheme("sky-blue", "1.0.0")!
+
+    const settings: ThemeSettings = structuredClone(registered.defaultSettings)
+    settings.brand.store_name = name
+    settings.footer.copyright_owner = name
+    const sections: SectionInstance[] = structuredClone(
+      registered.defaultSections
+    )
+    const validation = validateMindshopTheme(settings, sections)
+
+    const storeId = `mstore_${Date.now()}`
+    const installationId = `tinst_${Date.now()}`
+    const publication: AdminPublicationDTO = {
+      id: `tpub_${Date.now()}`,
+      publication_number: 1,
+      theme_id: registered.manifest.id,
+      theme_version: registered.manifest.version,
+      settings_snapshot: structuredClone(settings),
+      sections_snapshot: structuredClone(sections),
+      validation_report: validation.report,
+      published_by: "merchant-studio",
+      published_at: new Date().toISOString(),
+    }
+
+    const createdStore: AdminMyshopStoreDTO = {
+      id: storeId,
+      name,
+      slug: rawSlug,
+      status: "active",
+      primary_domain: primaryDomain,
+      installation: {
+        id: installationId,
+        theme_id: registered.manifest.id,
+        theme_version: registered.manifest.version,
+        published_revision: 1,
+        settings_json: settings,
+        draft_settings_json: structuredClone(settings),
+        sections_json: sections,
+        draft_sections_json: structuredClone(sections),
+        validation_report: validation.report,
+      },
+      publications: [publication],
+    }
+
+    state.myshopStores.push(createdStore)
+    return {
+      store: createdStore,
+      installation: createdStore.installation,
+    } as T
+  }
+
+  if (
+    pathname.startsWith("/admin/myshop/stores/") &&
+    pathname.includes("/theme/") &&
+    method === "POST"
+  ) {
+    const parts = pathname.split("/")
+    const storeId = parts[4]
+    const action = parts[6]
+    const store = state.myshopStores.find((s) => s.id === storeId)
+    if (!store || !store.installation) {
+      throw new Error(`Loja '${storeId}' nao encontrada`)
+    }
+
+    if (action === "draft") {
+      const validation = validateMindshopTheme(body.settings, body.sections)
+      if (!validation.valid || !validation.settings || !validation.sections) {
+        throw new Error(
+          validation.report.errors.join(" ") ||
+            "Configuracao rejeitada pelas regras Mindshop"
+        )
+      }
+
+      store.installation = {
+        ...store.installation,
+        draft_settings_json: structuredClone(validation.settings),
+        draft_sections_json: structuredClone(validation.sections),
+        validation_report: validation.report,
+      }
+      return {
+        installation: store.installation,
+        report: validation.report,
+      } as T
+    }
+
+    if (action === "publish") {
+      const validation = validateMindshopTheme(
+        store.installation.draft_settings_json,
+        store.installation.draft_sections_json
+      )
+      if (!validation.valid || !validation.settings || !validation.sections) {
+        throw new Error(
+          validation.report.errors.join(" ") ||
+            "Rascunho invalido para publicacao"
+        )
+      }
+
+      const nextRev = store.installation.published_revision + 1
+      const publication: AdminPublicationDTO = {
+        id: `tpub_${Date.now()}`,
+        publication_number: nextRev,
+        theme_id: store.installation.theme_id,
+        theme_version: store.installation.theme_version,
+        settings_snapshot: structuredClone(validation.settings),
+        sections_snapshot: structuredClone(validation.sections),
+        validation_report: validation.report,
+        published_by: "merchant-studio",
+        published_at: new Date().toISOString(),
+      }
+
+      store.installation = {
+        ...store.installation,
+        published_revision: nextRev,
+        settings_json: structuredClone(validation.settings),
+        sections_json: structuredClone(validation.sections),
+        validation_report: validation.report,
+      }
+      store.publications = [publication, ...store.publications]
+      return {
+        installation: store.installation,
+        publication,
+        report: validation.report,
+      } as T
+    }
+
+    if (action === "switch") {
+      const targetThemeId = String(body.theme_id || "sky-blue")
+      const targetVersion = String(body.theme_version || "1.0.0")
+      const publishImmediately = body.publish_immediately !== false
+      const registered = getRegisteredTheme(targetThemeId, targetVersion)
+      if (!registered) {
+        throw new Error(
+          `Tema '${targetThemeId}@${targetVersion}' nao esta homologado.`
+        )
+      }
+
+      const prevBrand = store.installation.settings_json.brand
+      const nextSettings: ThemeSettings = structuredClone(
+        registered.defaultSettings
+      )
+      nextSettings.brand = {
+        ...nextSettings.brand,
+        store_name: prevBrand.store_name || store.name,
+        logo_url: prevBrand.logo_url ?? null,
+      }
+      nextSettings.footer.copyright_owner =
+        prevBrand.store_name || store.name
+
+      const nextSections: SectionInstance[] = structuredClone(
+        registered.defaultSections
+      )
+      const validation = validateMindshopTheme(nextSettings, nextSections)
+      const nextRev = publishImmediately
+        ? store.installation.published_revision + 1
+        : store.installation.published_revision
+
+      store.installation = {
+        ...store.installation,
+        theme_id: registered.manifest.id,
+        theme_version: registered.manifest.version,
+        published_revision: nextRev,
+        draft_settings_json: structuredClone(nextSettings),
+        draft_sections_json: structuredClone(nextSections),
+        settings_json: publishImmediately
+          ? structuredClone(nextSettings)
+          : store.installation.settings_json,
+        sections_json: publishImmediately
+          ? structuredClone(nextSections)
+          : store.installation.sections_json,
+        validation_report: validation.report,
+      }
+
+      if (publishImmediately) {
+        const publication: AdminPublicationDTO = {
+          id: `tpub_${Date.now()}`,
+          publication_number: nextRev,
+          theme_id: registered.manifest.id,
+          theme_version: registered.manifest.version,
+          settings_snapshot: structuredClone(nextSettings),
+          sections_snapshot: structuredClone(nextSections),
+          validation_report: validation.report,
+          published_by: "theme-switch",
+          published_at: new Date().toISOString(),
+        }
+        store.publications = [publication, ...store.publications]
+      }
+
+      return { installation: store.installation } as T
+    }
+
+    if (action === "rollback") {
+      const pubId = String(body.publication_id || "")
+      const targetPub = store.publications.find((p) => p.id === pubId)
+      if (!targetPub) {
+        throw new Error("Snapshot de publicacao nao encontrado.")
+      }
+
+      const nextRev = store.installation.published_revision + 1
+      const restoredSettings = structuredClone(targetPub.settings_snapshot)
+      const restoredSections = structuredClone(targetPub.sections_snapshot)
+      const validation = validateMindshopTheme(
+        restoredSettings,
+        restoredSections
+      )
+
+      store.installation = {
+        ...store.installation,
+        theme_id: targetPub.theme_id,
+        theme_version: targetPub.theme_version,
+        published_revision: nextRev,
+        settings_json: restoredSettings,
+        draft_settings_json: structuredClone(restoredSettings),
+        sections_json: restoredSections,
+        draft_sections_json: structuredClone(restoredSections),
+        validation_report: validation.report,
+      }
+
+      const newPub: AdminPublicationDTO = {
+        id: `tpub_${Date.now()}`,
+        publication_number: nextRev,
+        theme_id: targetPub.theme_id,
+        theme_version: targetPub.theme_version,
+        settings_snapshot: structuredClone(restoredSettings),
+        sections_snapshot: structuredClone(restoredSections),
+        validation_report: validation.report,
+        published_by: `rollback->#${targetPub.publication_number}`,
+        published_at: new Date().toISOString(),
+      }
+      store.publications = [newPub, ...store.publications]
+
+      return {
+        installation: store.installation,
+        publication: newPub,
+      } as T
+    }
   }
 
   return {} as T

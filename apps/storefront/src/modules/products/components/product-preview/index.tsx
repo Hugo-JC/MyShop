@@ -17,37 +17,53 @@ export default async function ProductPreview({
     product,
   })
 
+  const eyebrowLabel =
+    product.categories?.[0]?.name || product.collection?.title || "Catalogo"
+
   return (
     <LocalizedClientLink
       href={`/products/${product.handle}`}
-      className="group"
+      className="group block"
     >
-      <div data-testid="product-wrapper">
+      <div
+        data-testid="product-wrapper"
+        className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-accent)]/45 group-hover:shadow-sm"
+      >
         <Thumbnail
           thumbnail={product.thumbnail}
           images={product.images}
           size="full"
           isFeatured={isFeatured}
         />
-        <div className="flex txt-compact-medium mt-4 justify-between">
-          <Text className="text-ui-fg-subtle" data-testid="product-title">
-            {product.title}
-          </Text>
-          <div className="flex items-center gap-x-2">
+        <div className="flex items-end gap-3 mt-4 px-0.5 justify-between">
+          <div className="min-w-0">
+            <span className="block text-[11px] font-medium text-[var(--ms-fg-muted)] truncate">
+              {eyebrowLabel}
+            </span>
+            <Text
+              className="text-sm font-semibold text-[var(--ms-fg-primary)] truncate mt-0.5"
+              data-testid="product-title"
+            >
+              {product.title}
+            </Text>
+          </div>
+          <div className="flex items-center gap-x-2 shrink-0 tabular-nums">
             {cheapestPrice && (
               <>
                 {cheapestPrice.price_type === "sale" && (
                   <Text
-                    className="line-through text-ui-fg-muted"
+                    className="line-through text-xs text-[var(--ms-fg-muted)]"
                     data-testid="original-price"
                   >
                     {cheapestPrice.original_price}
                   </Text>
                 )}
                 <Text
-                  className={clx("text-ui-fg-muted", {
-                    "text-ui-fg-interactive":
+                  className={clx("text-sm font-semibold", {
+                    "text-[var(--ms-accent)]":
                       cheapestPrice.price_type === "sale",
+                    "text-[var(--ms-fg-primary)]":
+                      cheapestPrice.price_type !== "sale",
                   })}
                   data-testid="price"
                 >
