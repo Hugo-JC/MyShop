@@ -8,7 +8,7 @@ import {
   ThemeValidationReport,
 } from "@lib/theme-engine/contracts"
 import { getRegisteredTheme } from "@lib/theme-engine/registry"
-import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { cookies, headers } from "next/headers"
 
 export type AdminThemeReleaseDTO = {
@@ -118,20 +118,20 @@ export async function resolveTenantTheme(override?: {
 
     return res
   } catch {
-    const skyBlue = getRegisteredTheme("sky-blue", "1.0.0")!
+    const obsidianNoir = getRegisteredTheme("obsidian-noir", "1.0.0")!
     return {
       store: {
-        id: "mstore_aurora",
-        name: "Aurora Cove",
-        slug: "aurora-cove",
-        primary_domain: "aurora-cove.mindshop.local",
+        id: "mstore_myshop",
+        name: "MyShop",
+        slug: "myshop",
+        primary_domain: "myshop.mindshop.local",
       },
       theme: {
-        theme_id: "sky-blue",
+        theme_id: "obsidian-noir",
         theme_version: "1.0.0",
         published_revision: 1,
-        manifest: skyBlue.manifest,
-        settings: SKY_BLUE_DEFAULT_SETTINGS,
+        manifest: obsidianNoir.manifest,
+        settings: OBSIDIAN_NOIR_DEFAULT_SETTINGS,
         sections: DEFAULT_SECTIONS,
       },
     }

@@ -6,18 +6,18 @@
   :root {
     --ms-bg-canvas: #ffffff;
     --ms-bg-surface: #ffffff;
-    --ms-bg-subtle: #f8fafc;
-    --ms-border-subtle: #e2e8f0;
-    --ms-fg-primary: #0f172a;
-    --ms-fg-muted: #64748b;
-    --ms-accent: #2563eb;
-    --ms-accent-hover: #1d4ed8;
-    --ms-accent-soft: #eef2ff;
+    --ms-bg-subtle: #f4f4f5;
+    --ms-border-subtle: #e4e4e7;
+    --ms-fg-primary: #09090b;
+    --ms-fg-muted: #52525b;
+    --ms-accent: #09090b;
+    --ms-accent-hover: #27272a;
+    --ms-accent-soft: #f4f4f5;
     --ms-accent-fg: #ffffff;
-    --ms-announcement-bg: #f8fafc;
-    --ms-announcement-fg: #0f172a;
-    --ms-radius: 12px;
-    --ms-font-display: var(--font-plus-jakarta), sans-serif;
+    --ms-announcement-bg: #09090b;
+    --ms-announcement-fg: #ffffff;
+    --ms-radius: 8px;
+    --ms-font-display: var(--font-outfit), sans-serif;
     --ms-font-body: var(--font-dm-sans), sans-serif;
   }
 
@@ -31,6 +31,31 @@
   h2,
   h3 {
     font-family: var(--ms-font-display);
+  }
+}
+
+@keyframes ms-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ms-heart-pop {
+  animation: ms-heart-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-heart-pop {
+    animation: none;
   }
 }
 

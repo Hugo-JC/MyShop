@@ -4,6 +4,7 @@ import {
   ThemeManifest,
   ThemeSettings,
 } from "./contracts"
+import { OBSIDIAN_NOIR_THEME_PRESET } from "./themes/obsidian-noir"
 import { SKY_BLUE_THEME_PRESET } from "./themes/sky-blue"
 import { SLATE_MINIMAL_THEME_PRESET } from "./themes/slate-minimal"
 
@@ -14,6 +15,7 @@ export type RegisteredThemeEntry = {
 }
 
 const MODULAR_THEMES: RegisteredThemeEntry[] = [
+  OBSIDIAN_NOIR_THEME_PRESET,
   SKY_BLUE_THEME_PRESET,
   SLATE_MINIMAL_THEME_PRESET,
 ]

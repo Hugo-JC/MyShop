@@ -1,6 +1,7 @@
 import { ThemeSettings } from "@lib/theme-engine/contracts"
-import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { ArrowRight } from "lucide-react"
 
 type HeroProps = {
   hero?: ThemeSettings["hero"]
@@ -8,35 +9,31 @@ type HeroProps = {
 }
 
 const Hero = ({
-  hero = SKY_BLUE_DEFAULT_SETTINGS.hero,
-  storeName = SKY_BLUE_DEFAULT_SETTINGS.brand.store_name,
+  hero = OBSIDIAN_NOIR_DEFAULT_SETTINGS.hero,
+  storeName = OBSIDIAN_NOIR_DEFAULT_SETTINGS.brand.store_name,
 }: HeroProps) => {
   if (hero.layout_variant === "ribbon_card") {
     return (
       <section
         data-testid="mindshop-hero-ribbon"
-        className="w-full bg-[var(--ms-bg-canvas)] pt-4 pb-2"
+        className="w-full bg-[var(--ms-bg-canvas)] pt-2 pb-4"
       >
         <div className="content-container">
-          <div className="relative overflow-hidden rounded-[20px] sm:rounded-[24px] min-h-[360px] sm:min-h-[430px] lg:min-h-[470px] border border-[var(--ms-border-subtle)]/80 bg-[var(--ms-bg-surface)] flex items-center justify-center shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <div className="relative overflow-hidden rounded-[24px] min-h-[400px] sm:min-h-[460px] lg:min-h-[510px] bg-white flex items-center justify-center">
             <img
               src={hero.image_url || "/images/hero_sky_blue_wave.jpg"}
               alt={`${storeName} — ${hero.headline}`}
               referrerPolicy="no-referrer"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-white/50 via-white/30 to-transparent pointer-events-none"
-            />
-            <div className="relative z-10 px-6 py-12 flex flex-col items-center text-center max-w-2xl mx-auto gap-6">
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08] text-[var(--ms-accent)] text-balance">
+            <div className="relative z-10 px-6 py-12 flex flex-col items-center text-center max-w-xl mx-auto gap-5">
+              <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] text-[var(--ms-accent)] text-balance">
                 {hero.headline}
               </h1>
               <LocalizedClientLink
                 href={hero.cta_href || "/store"}
                 data-testid="hero-cta-button"
-                className="inline-flex items-center justify-center rounded-full bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] px-7 py-2.5 text-sm font-semibold shadow-sm transition-colors duration-200"
+                className="mt-1 inline-flex items-center justify-center rounded-full bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] px-7 py-2.5 text-xs sm:text-sm font-medium shadow-sm transition-colors duration-200"
               >
                 {hero.cta_label}
               </LocalizedClientLink>
@@ -100,37 +97,44 @@ const Hero = ({
   return (
     <section
       data-testid="mindshop-hero-full"
-      className="relative w-full min-h-[500px] small:min-h-[600px] lg:h-[74vh] max-h-[760px] overflow-hidden border-b border-[var(--ms-border-subtle)] bg-slate-900"
+      className="relative w-full min-h-[480px] sm:min-h-[560px] lg:min-h-[620px] overflow-hidden bg-[#000000] text-white"
     >
       <img
-        src={hero.image_url || "/images/hero_sky_blue_campaign_1796807809786.jpg"}
+        src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
         alt={`${storeName} — ${hero.headline}`}
         referrerPolicy="no-referrer"
-        className="absolute inset-0 h-full w-full object-cover object-center"
+        className="absolute inset-0 h-full w-full object-cover object-right md:object-center"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-slate-950/15"
+        className="absolute inset-0 bg-gradient-to-r from-[#09090B]/95 via-[#09090B]/70 to-[#09090B]/15 sm:via-[#09090B]/55 sm:to-transparent"
       />
 
-      <div className="relative z-10 content-container h-full flex flex-col justify-end pb-12 pt-24 small:pb-16">
-        <div className="max-w-2xl flex flex-col items-start gap-4">
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">
+      <div className="relative z-10 content-container min-h-[480px] sm:min-h-[560px] lg:min-h-[620px] flex flex-col justify-center py-16 sm:py-20">
+        <div className="max-w-xl flex flex-col items-start gap-5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-300">
             {hero.eyebrow}
           </span>
-          <h1 className="text-3xl small:text-5xl font-semibold tracking-tight leading-[1.08] text-white text-balance">
+          <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.06] text-white text-balance">
             {hero.headline}
           </h1>
-          <p className="text-base small:text-lg leading-relaxed text-slate-100/90 max-w-xl">
+          <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-zinc-300 max-w-lg">
             {hero.subheadline}
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center gap-3.5">
             <LocalizedClientLink
               href={hero.cta_href || "/store"}
               data-testid="hero-cta-button"
-              className="inline-flex items-center justify-center px-7 py-3.5 text-sm font-semibold rounded-[var(--ms-radius)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors duration-200 shadow-md"
+              className="inline-flex items-center gap-2 justify-center px-6 py-3 text-sm font-semibold rounded-[var(--ms-radius)] bg-white text-[#09090B] hover:bg-zinc-200 transition-colors duration-150 shadow-sm"
             >
-              {hero.cta_label}
+              <span>{hero.cta_label}</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={2} />
+            </LocalizedClientLink>
+            <LocalizedClientLink
+              href="/collections/everyday-basics"
+              className="inline-flex items-center justify-center px-5 py-3 text-sm font-medium rounded-[var(--ms-radius)] border border-white/30 text-white hover:bg-white/10 transition-colors duration-150"
+            >
+              Essenciais
             </LocalizedClientLink>
           </div>
         </div>

@@ -116,8 +116,8 @@ export default async function Home(props: {
       />
       <Hero hero={settings.hero} storeName={storeName} />
       <section className="py-10 small:py-12">
-        <div className="content-container mb-2">
-          <h2 className="text-2xl small:text-3xl font-bold tracking-tight text-[var(--ms-fg-primary)]">
+        <div className="content-container mb-4">
+          <h2 className="text-2xl small:text-[32px] font-bold tracking-tight text-[var(--ms-fg-primary)]">
             Explorar por colecao
           </h2>
         </div>
@@ -130,7 +130,11 @@ export default async function Home(props: {
         </ul>
       </section>
       {storySection && (
-        <BrandStory editorial={settings.editorial} storeName={storeName} />
+        <BrandStory
+          editorial={settings.editorial}
+          storeName={storeName}
+          themeId={tenantTheme.theme.theme_id}
+        />
       )}
     </>
   )

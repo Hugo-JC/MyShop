@@ -33,14 +33,18 @@ type StudioWorkbenchProps = {
 }
 
 const ACCENT_SWATCHES = [
+  { label: "Obsidian Noir", hex: "#09090B", hover: "#27272A", fg: "#FFFFFF" },
   { label: "Sky Blue Cobalto", hex: "#2563EB", hover: "#1D4ED8", fg: "#FFFFFF" },
   { label: "Azul Oceano", hex: "#0284C7", hover: "#0369A1", fg: "#FFFFFF" },
   { label: "Ciano Escuro", hex: "#0E7490", hover: "#155E75", fg: "#FFFFFF" },
-  { label: "Indigo Urbano", hex: "#4338CA", hover: "#3730A3", fg: "#FFFFFF" },
   { label: "Teste Invalido (Baixo Contraste)", hex: "#BAE6FD", hover: "#7DD3FC", fg: "#FFFFFF" },
 ]
 
 const HERO_IMAGE_OPTIONS = [
+  {
+    label: "MyShop Cartoon Monocromatico",
+    url: "/images/hero_myshop_abstract_cartoon.jpg",
+  },
   {
     label: "Sky Blue Onda Luminosa",
     url: "/images/hero_sky_blue_wave.jpg",
@@ -147,7 +151,7 @@ export default function StudioWorkbench({
           name: newStoreForm.name,
           slug: newStoreForm.slug,
           primary_domain: newStoreForm.primary_domain,
-          theme_id: "sky-blue",
+          theme_id: "obsidian-noir",
           theme_version: "1.0.0",
         })
         await refreshAllStores(res.store.id)
@@ -155,7 +159,7 @@ export default function StudioWorkbench({
         setNewStoreOpen(false)
         setFeedback({
           type: "success",
-          message: `Loja "${res.store.name}" criada com tema padrao Sky Blue.`,
+          message: `Loja "${res.store.name}" criada com tema padrao Obsidian Noir.`,
         })
         router.refresh()
       } catch (err) {
@@ -300,9 +304,9 @@ export default function StudioWorkbench({
             Estudio de Temas e Validacao
           </h1>
           <p className="text-sm text-[var(--ms-fg-muted)] mt-1 max-w-2xl">
-            Personalize cada loja mantendo o esqueleto canonico da plataforma
-            (faixa superior, cabecalho em 3 zonas, hero focal, vitrine e
-            assinatura Mindshop).
+            Ambiente de pre-visualizacao e testes rapidos. Em producao, a troca
+            e publicacao oficial de temas ocorre exclusivamente no painel Medusa
+            Admin (/app/themes), preservando o esqueleto Mindshop.
           </p>
         </div>
 
@@ -431,7 +435,7 @@ export default function StudioWorkbench({
             disabled={isPending}
             className="px-4 py-2 text-sm font-semibold rounded-[var(--ms-radius)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] disabled:opacity-50"
           >
-            Criar com Sky Blue
+            Criar com Obsidian Noir
           </button>
         </form>
       )}

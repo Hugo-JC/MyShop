@@ -23,14 +23,14 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
     accent_hover: "#1D4ED8",
     accent_soft: "#EEF2FF",
     accent_foreground: "#FFFFFF",
-    announcement_bg: "#F8FAFC",
+    announcement_bg: "#FFFFFF",
     announcement_fg: "#0F172A",
     border_radius_px: 12,
     font_pair: "plus-jakarta-dm",
   },
   announcement: {
     enabled: true,
-    text: "Bem-vindo a nossa loja · Envio gratuito acima de 75 EUR",
+    text: "Bem-vindo a nossa loja",
     href: "/store",
   },
   header: {

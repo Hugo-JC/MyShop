@@ -1,8 +1,9 @@
 import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { ResolvedTenantTheme } from "@lib/theme-engine/contracts"
-import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import MyShopLogo from "@modules/common/components/myshop-logo"
 import { Text, clx } from "@modules/common/components/ui"
 import NewsletterForm from "@modules/layout/components/newsletter-form"
 
@@ -19,25 +20,29 @@ export default async function Footer({
     }),
   ])
 
-  const settings = tenantTheme?.theme.settings ?? SKY_BLUE_DEFAULT_SETTINGS
+  const settings = tenantTheme?.theme.settings ?? OBSIDIAN_NOIR_DEFAULT_SETTINGS
   const storeName =
-    settings.brand.store_name || tenantTheme?.store.name || "Aurora Cove"
+    settings.brand.store_name || tenantTheme?.store.name || "MyShop"
   const copyrightOwner = settings.footer.copyright_owner || storeName
 
   return (
     <footer
       data-testid="mindshop-footer"
-      className="border-t border-[var(--ms-border-subtle)] bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)] w-full mt-auto"
+      className="border-t border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-muted)] w-full mt-auto"
     >
       <div className="content-container flex flex-col w-full">
-        {/* Topo do rodape: Marca + Newsletter em pilula */}
+        {/* Topo do rodape: Marca MyShop + Newsletter */}
         <div className="flex flex-col gap-y-6 small:flex-row small:items-center justify-between pt-14 pb-10 border-b border-[var(--ms-border-subtle)]/70">
-          <div className="flex flex-col gap-1.5 max-w-sm">
+          <div className="flex flex-col gap-2 max-w-sm">
             <LocalizedClientLink
               href="/"
-              className="text-xl font-bold tracking-tight text-[var(--ms-fg-primary)] hover:opacity-80"
+              className="inline-flex items-center hover:opacity-85 transition-opacity w-fit"
             >
-              {storeName}
+              <MyShopLogo
+                storeName={storeName}
+                logoUrl={settings.brand.logo_url}
+                size="sm"
+              />
             </LocalizedClientLink>
             {settings.brand.tagline && (
               <p className="text-xs leading-relaxed text-[var(--ms-fg-muted)]">
@@ -79,7 +84,7 @@ export default async function Footer({
                     >
                       <LocalizedClientLink
                         className={clx(
-                          "hover:text-[var(--ms-accent)] transition-colors",
+                          "hover:text-[var(--ms-fg-primary)] transition-colors",
                           children && "font-medium"
                         )}
                         href={`/categories/${c.handle}`}
@@ -92,7 +97,7 @@ export default async function Footer({
                           {children.map((child) => (
                             <li key={child.id}>
                               <LocalizedClientLink
-                                className="hover:text-[var(--ms-accent)] transition-colors"
+                                className="hover:text-[var(--ms-fg-primary)] transition-colors"
                                 href={`/categories/${child.handle}`}
                                 data-testid="category-link"
                               >
@@ -118,7 +123,7 @@ export default async function Footer({
                 {collections.slice(0, 6).map((c) => (
                   <li key={c.id}>
                     <LocalizedClientLink
-                      className="hover:text-[var(--ms-accent)] transition-colors"
+                      className="hover:text-[var(--ms-fg-primary)] transition-colors"
                       href={`/collections/${c.handle}`}
                     >
                       {c.title}
@@ -136,7 +141,7 @@ export default async function Footer({
             <ul className="grid grid-cols-1 gap-y-2 text-xs text-[var(--ms-fg-muted)]">
               <li>
                 <LocalizedClientLink
-                  className="hover:text-[var(--ms-accent)] transition-colors"
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
                   href="/shipping"
                 >
                   Envios e prazos
@@ -144,7 +149,7 @@ export default async function Footer({
               </li>
               <li>
                 <LocalizedClientLink
-                  className="hover:text-[var(--ms-accent)] transition-colors"
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
                   href="/returns"
                 >
                   Trocas e devolucoes
@@ -152,7 +157,7 @@ export default async function Footer({
               </li>
               <li>
                 <LocalizedClientLink
-                  className="hover:text-[var(--ms-accent)] transition-colors"
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
                   href="/contact"
                 >
                   Contacto
@@ -163,32 +168,40 @@ export default async function Footer({
 
           <div className="flex flex-col gap-y-2.5">
             <span className="text-xs font-semibold text-[var(--ms-fg-primary)]">
-              Mindshop
+              Plataforma
             </span>
             <ul className="grid grid-cols-1 gap-y-2 text-xs text-[var(--ms-fg-muted)]">
               <li>
                 <LocalizedClientLink
-                  className="font-medium text-[var(--ms-accent)] hover:underline"
+                  className="font-medium text-[var(--ms-fg-primary)] hover:underline"
                   href="/theme-studio"
                   data-testid="footer-studio-link"
                 >
-                  Estudio de Temas
+                  Estudio de Temas (Preview)
                 </LocalizedClientLink>
               </li>
               <li>
                 <LocalizedClientLink
-                  className="hover:text-[var(--ms-accent)] transition-colors"
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
+                  href="/?tenant=myshop"
+                >
+                  MyShop (Obsidian Noir)
+                </LocalizedClientLink>
+              </li>
+              <li>
+                <LocalizedClientLink
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
                   href="/?tenant=aurora-cove"
                 >
-                  Demo Aurora Cove (Sky Blue)
+                  Aurora Cove (Sky Blue)
                 </LocalizedClientLink>
               </li>
               <li>
                 <LocalizedClientLink
-                  className="hover:text-[var(--ms-accent)] transition-colors"
+                  className="hover:text-[var(--ms-fg-primary)] transition-colors"
                   href="/?tenant=atelier-nord"
                 >
-                  Demo Atelier Nord (Slate)
+                  Atelier Nord (Slate)
                 </LocalizedClientLink>
               </li>
             </ul>

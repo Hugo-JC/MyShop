@@ -16,6 +16,7 @@ import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
+import { ShoppingBag } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { Fragment, useEffect, useRef, useState } from "react"
 
@@ -110,10 +111,13 @@ const CartDropdown = ({
       <Popover className="relative h-full flex items-center">
         <PopoverButton className="focus:outline-none">
           <LocalizedClientLink
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ms-fg-primary)] hover:opacity-90 transition-opacity tabular-nums whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors tabular-nums whitespace-nowrap"
             href="/cart"
             data-testid="nav-cart-link"
-          >{`Cart (${totalItems})`}</LocalizedClientLink>
+          >
+            <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.85} />
+            <span>{`Carrinho (${totalItems})`}</span>
+          </LocalizedClientLink>
         </PopoverButton>
         <Transition
           show={cartDropdownOpen}
@@ -219,13 +223,13 @@ const CartDropdown = ({
                       })}
                     </span>
                   </div>
-                  <LocalizedClientLink href="/cart" passHref>
+                    <LocalizedClientLink href="/cart" passHref>
                     <Button
                       className="w-full"
                       size="large"
                       data-testid="go-to-cart-button"
                     >
-                      Go to cart
+                      Ir para o carrinho
                     </Button>
                   </LocalizedClientLink>
                 </div>
@@ -236,12 +240,12 @@ const CartDropdown = ({
                   <div className="bg-gray-900 text-small-regular flex items-center justify-center w-6 h-6 rounded-full text-white">
                     <span>0</span>
                   </div>
-                  <span>Your shopping bag is empty.</span>
+                  <span>O seu carrinho esta vazio.</span>
                   <div>
                     <LocalizedClientLink href="/store">
                       <>
-                        <span className="sr-only">Go to all products page</span>
-                        <Button onClick={close}>Explore products</Button>
+                        <span className="sr-only">Explorar todos os produtos</span>
+                        <Button onClick={close}>Explorar produtos</Button>
                       </>
                     </LocalizedClientLink>
                   </div>

@@ -1,16 +1,17 @@
 import { listProducts } from "@lib/data/products"
 import { HttpTypes } from "@medusajs/types"
-import { Text } from "@modules/common/components/ui"
-
 import InteractiveLink from "@modules/common/components/interactive-link"
+import { Text } from "@modules/common/components/ui"
 import ProductPreview from "@modules/products/components/product-preview"
 
 export default async function ProductRail({
   collection,
   region,
+  layout = "grid-3",
 }: {
   collection: HttpTypes.StoreCollection
   region: HttpTypes.StoreRegion
+  layout?: "grid-3" | "grid-2" | "spotlight"
 }) {
   const {
     response: { products: pricedProducts },
@@ -26,20 +27,53 @@ export default async function ProductRail({
     return null
   }
 
+  if (layout === "spotlight") {
+    const spotlightProduct = pricedProducts[0]
+    return (
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between mb-4 gap-4">
+          <Text className="text-xl font-bold tracking-tight text-[var(--ms-fg-primary)]">
+            {collection.title}
+          </Text>
+          <InteractiveLink href={`/collections/${collection.handle}`}>
+            Ver tudo
+          </InteractiveLink>
+        </div>
+        <ProductPreview
+          product={spotlightProduct}
+          region={region}
+          isFeatured
+          wide
+        />
+      </div>
+    )
+  }
+
+  const limit = layout === "grid-2" ? 2 : 3
+  const gridClasses =
+    layout === "grid-2"
+      ? "grid grid-cols-1 sm:grid-cols-2 gap-6"
+      : "grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6"
+
   return (
-    <div className="content-container py-6 small:py-8">
-      <div className="flex items-center justify-between mb-5 gap-4">
-        <Text className="text-xl font-semibold tracking-tight text-[var(--ms-fg-primary)]">
+    <div className="content-container py-5 small:py-7">
+      <div className="flex items-center justify-between mb-4 gap-4">
+        <Text className="text-xl font-bold tracking-tight text-[var(--ms-fg-primary)]">
           {collection.title}
         </Text>
         <InteractiveLink href={`/collections/${collection.handle}`}>
           Ver tudo
         </InteractiveLink>
       </div>
-      <ul className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-5">
-        {pricedProducts.slice(0, 3).map((product) => (
+      <ul className={gridClasses}>
+        {pricedProducts.slice(0, limit).map((product) => (
           <li key={product.id}>
-            <ProductPreview product={product} region={region} isFeatured />
+            <ProductPreview
+              product={product}
+              region={region}
+              isFeatured
+              wide={layout === "grid-2"}
+            />
           </li>
         ))}
       </ul>

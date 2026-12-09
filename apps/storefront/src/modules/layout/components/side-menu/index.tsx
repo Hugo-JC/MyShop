@@ -1,153 +1,205 @@
 "use client"
 
-import { Popover, PopoverPanel, Transition } from "@headlessui/react"
+import { Locale } from "@lib/data/locales"
 import useToggleState from "@lib/hooks/use-toggle-state"
-import { ArrowRightMini, XMark } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import MyShopLogo from "@modules/common/components/myshop-logo"
 import { Text, clx } from "@modules/common/components/ui"
-import { Fragment } from "react"
+import { ChevronRight, Menu, X } from "lucide-react"
+import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import CountrySelect from "../country-select"
 import LanguageSelect from "../language-select"
-import { Locale } from "@lib/data/locales"
 
-
-const SideMenuItems = {
-  Home: "/",
-  Store: "/store",
-  "Estudio de Temas": "/theme-studio",
-  Account: "/account",
-  Cart: "/cart",
-}
+const SideMenuItems: { label: string; href: string }[] = [
+  { label: "Inicio", href: "/" },
+  { label: "Loja", href: "/store" },
+  { label: "Essenciais", href: "/collections/everyday-basics" },
+  { label: "Inverno", href: "/collections/winter-layers" },
+  { label: "Conta", href: "/account" },
+  { label: "Carrinho", href: "/cart" },
+  { label: "Estudio de Temas (Teste)", href: "/theme-studio" },
+]
 
 type SideMenuProps = {
   regions: HttpTypes.StoreRegion[] | null
   locales: Locale[] | null
   currentLocale: string | null
   storeName?: string
+  logoUrl?: string | null
 }
 
 const SideMenu = ({
   regions,
   locales,
   currentLocale,
-  storeName = "Aurora Cove",
+  storeName = "MyShop",
+  logoUrl,
 }: SideMenuProps) => {
+  const [isOpen, setIsOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const countryToggleState = useToggleState()
   const languageToggleState = useToggleState()
 
-  return (
-    <div className="h-full">
-      <div className="flex items-center h-full">
-        <Popover className="h-full flex">
-          {({ open, close }) => (
-            <>
-              <div className="relative flex h-full">
-                <Popover.Button
-                  data-testid="nav-menu-button"
-                  className="relative h-full flex items-center transition-all ease-out duration-200 focus:outline-none hover:text-ui-fg-base"
-                >
-                  Menu
-                </Popover.Button>
-              </div>
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
-              {open && (
-                <div
-                  className="fixed inset-0 z-[50] bg-black/0 pointer-events-auto"
-                  onClick={close}
-                  data-testid="side-menu-backdrop"
+  useEffect(() => {
+    if (!isOpen) return
+
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener("keydown", onKeyDown)
+    }
+  }, [isOpen])
+
+  const close = () => setIsOpen(false)
+
+  const drawer =
+    mounted &&
+    createPortal(
+      <div
+        aria-hidden={!isOpen}
+        className={clx(
+          "fixed inset-0 z-[100] transition-opacity duration-200 ease-out",
+          isOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
+        )}
+      >
+        <div
+          className="fixed inset-0 bg-black/65"
+          onClick={close}
+          data-testid="side-menu-backdrop"
+        />
+
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu de navegacao"
+          data-testid="nav-menu-popup"
+          className={clx(
+            "fixed top-0 left-0 bottom-0 z-[101] w-[min(86vw,360px)] bg-[#09090B] text-white border-r border-zinc-800 shadow-2xl flex flex-col justify-between p-6 transition-transform duration-200 ease-out",
+            isOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <LocalizedClientLink
+              href="/"
+              onClick={close}
+              className="hover:opacity-85 transition-opacity"
+            >
+              <MyShopLogo
+                storeName={storeName}
+                logoUrl={logoUrl}
+                inverted
+                size="sm"
+              />
+            </LocalizedClientLink>
+            <button
+              type="button"
+              data-testid="close-menu-button"
+              onClick={close}
+              aria-label="Fechar menu"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <X className="w-5 h-5" strokeWidth={1.85} />
+            </button>
+          </div>
+
+          <nav aria-label="Navegacao mobile" className="my-6 flex-1 overflow-y-auto">
+            <ul className="flex flex-col gap-2">
+              {SideMenuItems.map((item) => (
+                <li key={item.href}>
+                  <LocalizedClientLink
+                    href={item.href}
+                    className="flex items-center justify-between py-2.5 px-2 rounded-md text-xl font-semibold tracking-tight text-zinc-100 hover:bg-zinc-900 hover:text-white transition-colors"
+                    onClick={close}
+                    data-testid={`${item.label.toLowerCase()}-link`}
+                  >
+                    <span>{item.label}</span>
+                    <ChevronRight
+                      className="w-4 h-4 text-zinc-500"
+                      strokeWidth={1.75}
+                    />
+                  </LocalizedClientLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="flex flex-col gap-y-4 border-t border-zinc-800 pt-5 text-zinc-300">
+            {!!locales?.length && (
+              <div
+                className="flex justify-between items-center"
+                onMouseEnter={languageToggleState.open}
+                onMouseLeave={languageToggleState.close}
+              >
+                <LanguageSelect
+                  toggleState={languageToggleState}
+                  locales={locales}
+                  currentLocale={currentLocale}
+                />
+                <ChevronRight
+                  className={clx(
+                    "w-4 h-4 transition-transform duration-150",
+                    languageToggleState.state ? "-rotate-90" : ""
+                  )}
+                />
+              </div>
+            )}
+            <div
+              className="flex justify-between items-center"
+              onMouseEnter={countryToggleState.open}
+              onMouseLeave={countryToggleState.close}
+            >
+              {regions && (
+                <CountrySelect
+                  toggleState={countryToggleState}
+                  regions={regions}
                 />
               )}
+              <ChevronRight
+                className={clx(
+                  "w-4 h-4 transition-transform duration-150",
+                  countryToggleState.state ? "-rotate-90" : ""
+                )}
+              />
+            </div>
+            <Text className="text-xs text-zinc-400">
+              &copy; {new Date().getFullYear()} {storeName}. Powered by Mindshop.
+            </Text>
+          </div>
+        </aside>
+      </div>,
+      document.body
+    )
 
-              <Transition
-                show={open}
-                as={Fragment}
-                enter="transition ease-out duration-150"
-                enterFrom="opacity-0"
-                enterTo="opacity-100 backdrop-blur-2xl"
-                leave="transition ease-in duration-150"
-                leaveFrom="opacity-100 backdrop-blur-2xl"
-                leaveTo="opacity-0"
-              >
-                <PopoverPanel className="flex flex-col absolute w-full pr-4 sm:pr-0 sm:w-1/3 2xl:w-1/4 sm:min-w-min h-[calc(100vh-1rem)] z-[51] inset-x-0 text-sm text-ui-fg-on-color m-2 backdrop-blur-2xl">
-                  <div
-                    data-testid="nav-menu-popup"
-                    className="flex flex-col h-full bg-[rgba(3,7,18,0.5)] rounded-rounded justify-between p-6"
-                  >
-                    <div className="flex justify-end" id="xmark">
-                      <button
-                        data-testid="close-menu-button"
-                        onClick={close}
-                        aria-label="Close menu"
-                      >
-                        <XMark />
-                      </button>
-                    </div>
-                    <ul className="flex flex-col gap-6 items-start justify-start">
-                      {Object.entries(SideMenuItems).map(([name, href]) => {
-                        return (
-                          <li key={name}>
-                            <LocalizedClientLink
-                              href={href}
-                              className="text-3xl leading-10 hover:text-ui-fg-disabled"
-                              onClick={close}
-                              data-testid={`${name.toLowerCase()}-link`}
-                            >
-                              {name}
-                            </LocalizedClientLink>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    <div className="flex flex-col gap-y-6">
-                      {!!locales?.length && (
-                        <div
-                          className="flex justify-between"
-                          onMouseEnter={languageToggleState.open}
-                          onMouseLeave={languageToggleState.close}
-                        >
-                          <LanguageSelect
-                            toggleState={languageToggleState}
-                            locales={locales}
-                            currentLocale={currentLocale}
-                          />
-                          <ArrowRightMini
-                            className={clx(
-                              "transition-transform duration-150",
-                              languageToggleState.state ? "-rotate-90" : ""
-                            )}
-                          />
-                        </div>
-                      )}
-                      <div
-                        className="flex justify-between"
-                        onMouseEnter={countryToggleState.open}
-                        onMouseLeave={countryToggleState.close}
-                      >
-                        {regions && (
-                          <CountrySelect
-                            toggleState={countryToggleState}
-                            regions={regions}
-                          />
-                        )}
-                        <ArrowRightMini
-                          className={clx(
-                            "transition-transform duration-150",
-                            countryToggleState.state ? "-rotate-90" : ""
-                          )}
-                        />
-                      </div>
-                      <Text className="flex justify-between txt-compact-small">
-                        © {new Date().getFullYear()} {storeName}. Powered by Mindshop.
-                      </Text>
-                    </div>
-                  </div>
-                </PopoverPanel>
-              </Transition>
-            </>
-          )}
-        </Popover>
-      </div>
+  return (
+    <div className="h-full flex items-center">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        data-testid="nav-menu-button"
+        aria-label="Abrir menu"
+        aria-expanded={isOpen}
+        className="h-9 w-9 -ml-1.5 inline-flex items-center justify-center rounded-md text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)]"
+      >
+        <Menu className="w-5 h-5" strokeWidth={1.85} />
+      </button>
+      {drawer}
     </div>
   )
 }

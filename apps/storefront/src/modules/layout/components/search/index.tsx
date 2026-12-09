@@ -1,6 +1,6 @@
 "use client"
 
-import { MagnifyingGlass } from "@medusajs/icons"
+import { Search as SearchIcon } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -50,7 +50,7 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   return (
     <>
       <div className="flex items-center gap-x-3 border-b border-ui-border-base px-4">
-        <MagnifyingGlass className="shrink-0 text-ui-fg-muted" />
+        <SearchIcon className="w-4 h-4 shrink-0 text-ui-fg-muted" strokeWidth={1.75} />
         <input
           type="search"
           value={inputValue}
@@ -129,10 +129,10 @@ const Search = () => {
           open()
         }}
         aria-label="Search products"
-        className="flex items-center hover:text-ui-fg-base"
+        className="flex items-center text-[var(--ms-fg-primary)] hover:text-[var(--ms-accent)] transition-colors"
         data-testid="nav-search-button"
       >
-        <MagnifyingGlass />
+        <SearchIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </Link>
 
       <SearchDrawer isOpen={isOpen} close={close}>

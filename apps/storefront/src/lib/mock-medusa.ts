@@ -9,6 +9,7 @@ import {
   SectionInstance,
   ThemeSettings,
 } from "@lib/theme-engine/contracts"
+import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
 import { SLATE_MINIMAL_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/slate-minimal"
 import { getRegisteredTheme, THEME_REGISTRY } from "@lib/theme-engine/registry"
@@ -57,6 +58,14 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
 
 export const MOCK_COLLECTIONS: HttpTypes.StoreCollection[] = [
   {
+    id: "pcol_basics",
+    title: "Everyday Basics",
+    handle: "everyday-basics",
+    created_at: "2026-01-03T00:00:00.000Z",
+    updated_at: "2026-01-03T00:00:00.000Z",
+    products: [],
+  } as unknown as HttpTypes.StoreCollection,
+  {
     id: "pcol_summer",
     title: "Summer Essentials",
     handle: "summer-essentials",
@@ -70,14 +79,6 @@ export const MOCK_COLLECTIONS: HttpTypes.StoreCollection[] = [
     handle: "winter-layers",
     created_at: "2026-01-02T00:00:00.000Z",
     updated_at: "2026-01-02T00:00:00.000Z",
-    products: [],
-  } as unknown as HttpTypes.StoreCollection,
-  {
-    id: "pcol_basics",
-    title: "Everyday Basics",
-    handle: "everyday-basics",
-    created_at: "2026-01-03T00:00:00.000Z",
-    updated_at: "2026-01-03T00:00:00.000Z",
     products: [],
   } as unknown as HttpTypes.StoreCollection,
 ]
@@ -261,6 +262,26 @@ const SEED_PRODUCTS: SeedProductInput[] = [
     weight: 390,
     createdAt: "2026-01-05T00:00:00.000Z",
   },
+  {
+    id: "prod_studio_hoodie",
+    title: "Essential Studio Fleece",
+    handle: "essential-studio-fleece",
+    description:
+      "Relaxed brushed cotton pullover engineered for daily comfort and clean layering.",
+    thumbnail:
+      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+    images: [
+      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-back.png",
+    ],
+    collectionId: "pcol_basics",
+    categoryId: "pcat_sweatshirts",
+    eurPrice: 28,
+    usdPrice: 32,
+    sizes: ["S", "M", "L", "XL"],
+    weight: 540,
+    createdAt: "2026-01-04T00:00:00.000Z",
+  },
 ]
 
 function buildProduct(
@@ -440,16 +461,51 @@ type MockStoreState = {
 }
 
 function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
+  const obsidianSettings: ThemeSettings = structuredClone(
+    OBSIDIAN_NOIR_DEFAULT_SETTINGS
+  )
   const skySettings: ThemeSettings = structuredClone(SKY_BLUE_DEFAULT_SETTINGS)
   const slateSettings: ThemeSettings = structuredClone(
     SLATE_MINIMAL_DEFAULT_SETTINGS
   )
   const sections: SectionInstance[] = structuredClone(DEFAULT_SECTIONS)
 
+  const obsidianReport = validateMindshopTheme(obsidianSettings, sections).report
   const skyReport = validateMindshopTheme(skySettings, sections).report
   const slateReport = validateMindshopTheme(slateSettings, sections).report
 
   return [
+    {
+      id: "mstore_myshop",
+      name: "MyShop",
+      slug: "myshop",
+      status: "active",
+      primary_domain: "myshop.mindshop.local",
+      installation: {
+        id: "tinst_myshop",
+        theme_id: "obsidian-noir",
+        theme_version: "1.0.0",
+        published_revision: 1,
+        settings_json: obsidianSettings,
+        draft_settings_json: structuredClone(obsidianSettings),
+        sections_json: structuredClone(sections),
+        draft_sections_json: structuredClone(sections),
+        validation_report: obsidianReport,
+      },
+      publications: [
+        {
+          id: "tpub_myshop_1",
+          publication_number: 1,
+          theme_id: "obsidian-noir",
+          theme_version: "1.0.0",
+          settings_snapshot: structuredClone(obsidianSettings),
+          sections_snapshot: structuredClone(sections),
+          validation_report: obsidianReport,
+          published_by: "system-seed",
+          published_at: "2026-02-01T09:55:00.000Z",
+        },
+      ],
+    },
     {
       id: "mstore_aurora",
       name: "Aurora Cove",
@@ -541,9 +597,11 @@ function listMockThemeReleases(): AdminThemeReleaseDTO[] {
     version: entry.manifest.version,
     name: entry.manifest.name,
     description:
-      entry.manifest.id === "sky-blue"
-        ? "Tema oficial luminoso com azul celeste e contraste WCAG AA validado."
-        : "Tema arquitetonico escuro em ardosia mantendo a estrutura Mindshop.",
+      entry.manifest.id === "obsidian-noir"
+        ? "Tema insignia em preto profundo e branco puro com hero em largura total."
+        : entry.manifest.id === "sky-blue"
+          ? "Tema oficial luminoso com azul celeste e contraste WCAG AA validado."
+          : "Tema arquitetonico escuro em ardosia mantendo a estrutura Mindshop.",
     engine_api_version: entry.manifest.engineApiVersion,
     release_status: "published",
     manifest: entry.manifest,
@@ -1376,7 +1434,7 @@ export async function mockMedusaFetch<T>(
     const primaryDomain =
       String(body.primary_domain || "").trim().toLowerCase() ||
       `${rawSlug}.mindshop.local`
-    const themeId = String(body.theme_id || "sky-blue")
+    const themeId = String(body.theme_id || "obsidian-noir")
     const themeVersion = String(body.theme_version || "1.0.0")
 
     if (!name || !rawSlug) {
@@ -1389,7 +1447,7 @@ export async function mockMedusaFetch<T>(
 
     const registered =
       getRegisteredTheme(themeId, themeVersion) ??
-      getRegisteredTheme("sky-blue", "1.0.0")!
+      getRegisteredTheme("obsidian-noir", "1.0.0")!
 
     const settings: ThemeSettings = structuredClone(registered.defaultSettings)
     settings.brand.store_name = name
@@ -1515,7 +1573,7 @@ export async function mockMedusaFetch<T>(
     }
 
     if (action === "switch") {
-      const targetThemeId = String(body.theme_id || "sky-blue")
+      const targetThemeId = String(body.theme_id || "obsidian-noir")
       const targetVersion = String(body.theme_version || "1.0.0")
       const publishImmediately = body.publish_immediately !== false
       const registered = getRegisteredTheme(targetThemeId, targetVersion)

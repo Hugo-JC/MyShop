@@ -174,7 +174,7 @@ const ThemesStudioPage = () => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
-      toast.success("Loja criada com tema padrao Sky Blue")
+      toast.success("Loja criada com tema padrao Obsidian Noir")
       setCreateOpen(false)
       setNewStore({ name: "", slug: "", primary_domain: "" })
     },
@@ -347,8 +347,8 @@ const ThemesStudioPage = () => {
                     {activeStore.primary_domain}
                   </Text>
                 </div>
-                <Badge color="blue">
-                  {activeStore.installation?.theme_id || "sky-blue"}@
+                <Badge color="grey">
+                  {activeStore.installation?.theme_id || "obsidian-noir"}@
                   {activeStore.installation?.theme_version || "1.0.0"}
                 </Badge>
               </div>
@@ -491,12 +491,12 @@ const ThemesStudioPage = () => {
                 onClick={() =>
                   createStoreMutation.mutate({
                     ...newStore,
-                    theme_id: "sky-blue",
+                    theme_id: "obsidian-noir",
                     theme_version: "1.0.0",
                   })
                 }
               >
-                Criar Loja com Sky Blue
+                Criar Loja com Obsidian Noir
               </Button>
             </div>
           </FocusModal.Header>

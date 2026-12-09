@@ -2,6 +2,7 @@ import { LoaderOptions } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   DEFAULT_SECTIONS,
+  OBSIDIAN_NOIR_DEFAULT_SETTINGS,
   OFFICIAL_THEME_PRESETS,
   SKY_BLUE_DEFAULT_SETTINGS,
   SLATE_MINIMAL_DEFAULT_SETTINGS,
@@ -15,8 +16,11 @@ export default async function seedThemesLoader({ container }: LoaderOptions) {
   const myshopService = container.resolve<MyshopModuleService>("myshop")
 
   const existingReleases = await myshopService.listThemeReleases()
-  if (existingReleases.length === 0) {
-    for (const preset of OFFICIAL_THEME_PRESETS) {
+  const existingReleaseKeys = new Set(
+    existingReleases.map((r) => `${r.theme_id}@${r.version}`)
+  )
+  for (const preset of OFFICIAL_THEME_PRESETS) {
+    if (!existingReleaseKeys.has(`${preset.theme_id}@${preset.version}`)) {
       await myshopService.createThemeReleases({
         theme_id: preset.theme_id,
         version: preset.version,
@@ -30,13 +34,62 @@ export default async function seedThemesLoader({ container }: LoaderOptions) {
         default_sections: wrapSections(preset.default_sections),
       })
     }
+  }
+  if (existingReleases.length === 0) {
     logger.info(
-      "[myshop] Seeded official theme releases (sky-blue@1.0.0, slate-minimal@1.0.0)"
+      "[myshop] Seeded official theme releases (obsidian-noir@1.0.0, sky-blue@1.0.0, slate-minimal@1.0.0)"
     )
   }
 
   const existingStores = await myshopService.listMyshopStores()
   if (existingStores.length === 0) {
+    const myshopStore = await myshopService.createMyshopStores({
+      name: "MyShop",
+      slug: "myshop",
+      status: "active",
+      primary_domain: "myshop.mindshop.local",
+    })
+    await myshopService.createStoreDomains({
+      store_id: myshopStore.id,
+      hostname: "myshop.mindshop.local",
+      is_primary: true,
+      verification_status: "verified",
+    })
+    const myshopValidation = validateMindshopTheme(
+      OBSIDIAN_NOIR_DEFAULT_SETTINGS,
+      DEFAULT_SECTIONS
+    )
+    const myshopInstallation = await myshopService.createThemeInstallations({
+      store_id: myshopStore.id,
+      theme_id: "obsidian-noir",
+      theme_version: "1.0.0",
+      status: "active",
+      schema_version: "1.0.0",
+      published_revision: 1,
+      settings_json:
+        OBSIDIAN_NOIR_DEFAULT_SETTINGS as unknown as Record<string, unknown>,
+      draft_settings_json:
+        OBSIDIAN_NOIR_DEFAULT_SETTINGS as unknown as Record<string, unknown>,
+      sections_json: wrapSections(DEFAULT_SECTIONS),
+      draft_sections_json: wrapSections(DEFAULT_SECTIONS),
+      validation_report:
+        myshopValidation.report as unknown as Record<string, unknown>,
+    })
+    await myshopService.createThemePublications({
+      store_id: myshopStore.id,
+      installation_id: myshopInstallation.id,
+      publication_number: 1,
+      theme_id: "obsidian-noir",
+      theme_version: "1.0.0",
+      settings_snapshot:
+        OBSIDIAN_NOIR_DEFAULT_SETTINGS as unknown as Record<string, unknown>,
+      sections_snapshot: wrapSections(DEFAULT_SECTIONS),
+      validation_report:
+        myshopValidation.report as unknown as Record<string, unknown>,
+      published_by: "system",
+      published_at: new Date(),
+    })
+
     const aurora = await myshopService.createMyshopStores({
       name: "Aurora Cove",
       slug: "aurora-cove",
@@ -132,7 +185,7 @@ export default async function seedThemesLoader({ container }: LoaderOptions) {
     })
 
     logger.info(
-      "[myshop] Seeded multi-tenant demo stores (aurora-cove, atelier-nord)"
+      "[myshop] Seeded multi-tenant demo stores (myshop, aurora-cove, atelier-nord)"
     )
   }
 }

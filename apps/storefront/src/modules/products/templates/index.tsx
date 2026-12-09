@@ -5,6 +5,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { Heading, Text } from "@modules/common/components/ui"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductPreview from "@modules/products/components/product-preview"
+import { Minus, Plus } from "lucide-react"
 import Image from "next/image"
 import React, { Suspense } from "react"
 
@@ -73,13 +74,17 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
           </div>
 
           <div className="border-t border-[var(--ms-border-subtle)] divide-y divide-[var(--ms-border-subtle)]">
-            <details className="group py-3">
+            <details className="group py-3.5">
               <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--ms-fg-primary)]">
                 <span>Informacoes do Produto</span>
-                <span className="text-[var(--ms-fg-muted)] group-open:hidden">+</span>
-                <span className="text-[var(--ms-fg-muted)] hidden group-open:inline">
-                  &minus;
-                </span>
+                <Plus
+                  className="w-4 h-4 text-[var(--ms-fg-muted)] group-open:hidden"
+                  strokeWidth={1.75}
+                />
+                <Minus
+                  className="w-4 h-4 text-[var(--ms-fg-muted)] hidden group-open:inline"
+                  strokeWidth={1.75}
+                />
               </summary>
               <div className="pt-3 flex flex-col gap-y-2 text-xs text-[var(--ms-fg-muted)]">
                 {product.material && (
@@ -101,13 +106,17 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
               </div>
             </details>
 
-            <details className="group py-3">
+            <details className="group py-3.5">
               <summary className="flex items-center justify-between cursor-pointer list-none text-xs font-medium text-[var(--ms-fg-primary)]">
                 <span>Envios e Devolucoes</span>
-                <span className="text-[var(--ms-fg-muted)] group-open:hidden">+</span>
-                <span className="text-[var(--ms-fg-muted)] hidden group-open:inline">
-                  &minus;
-                </span>
+                <Plus
+                  className="w-4 h-4 text-[var(--ms-fg-muted)] group-open:hidden"
+                  strokeWidth={1.75}
+                />
+                <Minus
+                  className="w-4 h-4 text-[var(--ms-fg-muted)] hidden group-open:inline"
+                  strokeWidth={1.75}
+                />
               </summary>
               <p className="pt-3 text-xs leading-relaxed text-[var(--ms-fg-muted)]">
                 Entrega estimada em 2 a 3 dias uteis. Devolucoes simples ate 30

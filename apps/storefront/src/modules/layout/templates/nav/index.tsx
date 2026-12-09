@@ -4,12 +4,15 @@ import { listLocales } from "@lib/data/locales"
 import { getLocale } from "@lib/data/locale-actions"
 import { listRegions } from "@lib/data/regions"
 import { ResolvedTenantTheme } from "@lib/theme-engine/contracts"
-import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
+import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import MyShopLogo from "@modules/common/components/myshop-logo"
 import CartButton from "@modules/layout/components/cart-button"
 import Search from "@modules/layout/components/search"
 import SideMenu from "@modules/layout/components/side-menu"
+import WishlistNavLink from "@modules/layout/components/wishlist-nav-link"
+import { ShoppingBag, User } from "lucide-react"
 
 export default async function Nav({
   tenantTheme,
@@ -22,16 +25,16 @@ export default async function Nav({
     getLocale(),
   ])
 
-  const settings = tenantTheme?.theme.settings ?? SKY_BLUE_DEFAULT_SETTINGS
+  const settings = tenantTheme?.theme.settings ?? OBSIDIAN_NOIR_DEFAULT_SETTINGS
   const storeName =
-    settings.brand.store_name || tenantTheme?.store.name || "Aurora Cove"
+    settings.brand.store_name || tenantTheme?.store.name || "MyShop"
   const navLinks = settings.header.nav_links.slice(0, 5)
 
   return (
     <div className="sticky top-0 inset-x-0 z-50 group">
-      <header className="relative h-16 mx-auto border-b border-[var(--ms-border-subtle)]/70 bg-[var(--ms-bg-surface)]/95 backdrop-blur-md transition-colors duration-200">
+      <header className="relative h-16 mx-auto bg-[var(--ms-bg-surface)] border-b border-[var(--ms-border-subtle)] transition-colors duration-200">
         <nav className="content-container flex items-center justify-between gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
-          {/* Zona 1: Menu mobile + Identidade da loja */}
+          {/* Zona 1: Menu mobile icon + Logo MyShop */}
           <div className="flex items-center gap-3 flex-1 basis-0 h-full min-w-0">
             <div className="h-full small:hidden flex items-center">
               <SideMenu
@@ -39,25 +42,19 @@ export default async function Nav({
                 locales={locales}
                 currentLocale={currentLocale}
                 storeName={storeName}
+                logoUrl={settings.brand.logo_url}
               />
             </div>
 
             <LocalizedClientLink
               href="/"
-              className="flex items-center gap-2 text-[var(--ms-fg-primary)] hover:opacity-80 transition-opacity truncate"
+              className="inline-flex items-center hover:opacity-85 transition-opacity min-w-0"
               data-testid="nav-store-link"
             >
-              {settings.brand.logo_url ? (
-                <img
-                  src={settings.brand.logo_url}
-                  alt={storeName}
-                  referrerPolicy="no-referrer"
-                  className="h-7 w-auto object-contain"
-                />
-              ) : null}
-              <span className="font-bold text-lg tracking-tight truncate">
-                {storeName}
-              </span>
+              <MyShopLogo
+                storeName={storeName}
+                logoUrl={settings.brand.logo_url}
+              />
             </LocalizedClientLink>
           </div>
 
@@ -70,7 +67,7 @@ export default async function Nav({
               <li key={`${link.label}-${link.href}`} className="shrink-0">
                 <LocalizedClientLink
                   href={link.href}
-                  className="text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-accent)] transition-colors duration-150 whitespace-nowrap"
+                  className="text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap"
                 >
                   {link.label}
                 </LocalizedClientLink>
@@ -78,26 +75,29 @@ export default async function Nav({
             ))}
           </ul>
 
-          {/* Zona 3: Acoes essenciais (Busca + Conta + Carrinho em pilula) */}
-          <div className="flex items-center gap-x-4 h-full flex-1 basis-0 justify-end">
+          {/* Zona 3: Acoes essenciais com icones Lucide */}
+          <div className="flex items-center gap-x-2.5 sm:gap-x-3.5 h-full flex-1 basis-0 justify-end">
             {settings.header.show_search && <Search />}
+            <WishlistNavLink />
             <div className="hidden small:flex items-center h-full">
               <LocalizedClientLink
-                className="text-[13px] font-medium text-[var(--ms-fg-primary)] hover:text-[var(--ms-accent)] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ms-fg-primary)] hover:opacity-75 transition-opacity whitespace-nowrap px-1.5 py-1 rounded-md"
                 href="/account"
                 data-testid="nav-account-link"
               >
-                Conta
+                <User className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                <span>Conta</span>
               </LocalizedClientLink>
             </div>
             <Suspense
               fallback={
                 <LocalizedClientLink
-                  className="inline-flex items-center rounded-full bg-[var(--ms-accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ms-fg-primary)] tabular-nums whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] px-3.5 py-1.5 text-xs font-semibold tabular-nums whitespace-nowrap"
                   href="/cart"
                   data-testid="nav-cart-link"
                 >
-                  Cart (0)
+                  <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.85} />
+                  <span>Carrinho (0)</span>
                 </LocalizedClientLink>
               }
             >

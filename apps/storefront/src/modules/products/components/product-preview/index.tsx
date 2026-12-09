@@ -1,16 +1,21 @@
-import { Text, clx } from "@modules/common/components/ui"
 import { getProductPrice } from "@lib/util/get-product-price"
+import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { Text, clx } from "@modules/common/components/ui"
+import FavoriteButton from "../favorite-button"
+import QuickCartButton from "../quick-cart-button"
 import Thumbnail from "../thumbnail"
 
 export default async function ProductPreview({
   product,
   isFeatured,
+  wide,
   region: _region,
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
+  wide?: boolean
   region: HttpTypes.StoreRegion
 }) {
   const { cheapestPrice } = getProductPrice({
@@ -20,58 +25,75 @@ export default async function ProductPreview({
   const eyebrowLabel =
     product.categories?.[0]?.name || product.collection?.title || "Catalogo"
 
+  const quickVariant =
+    product.variants?.find((v) => isVariantInStock(v)) || product.variants?.[0]
+
   return (
     <LocalizedClientLink
       href={`/products/${product.handle}`}
-      className="group block"
+      className="group block h-full"
     >
       <div
         data-testid="product-wrapper"
-        className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-accent)]/45 group-hover:shadow-sm"
+        className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
       >
-        <Thumbnail
-          thumbnail={product.thumbnail}
-          images={product.images}
-          size="full"
-          isFeatured={isFeatured}
-        />
-        <div className="flex items-end gap-3 mt-4 px-0.5 justify-between">
-          <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-[var(--ms-fg-muted)] truncate">
+        <div className="relative">
+          <Thumbnail
+            thumbnail={product.thumbnail}
+            images={product.images}
+            size={wide ? "wide" : "full"}
+            isFeatured={isFeatured}
+          />
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <FavoriteButton
+              productId={product.id}
+              productTitle={product.title}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-end gap-3 mt-4 justify-between">
+          <div className="min-w-0 flex flex-col">
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
               {eyebrowLabel}
             </span>
             <Text
-              className="text-sm font-semibold text-[var(--ms-fg-primary)] truncate mt-0.5"
+              className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
               data-testid="product-title"
             >
               {product.title}
             </Text>
-          </div>
-          <div className="flex items-center gap-x-2 shrink-0 tabular-nums">
-            {cheapestPrice && (
-              <>
-                {cheapestPrice.price_type === "sale" && (
+            <div className="flex items-center gap-x-2 mt-0.5 tabular-nums">
+              {cheapestPrice && (
+                <>
+                  {cheapestPrice.price_type === "sale" && (
+                    <Text
+                      className="line-through text-xs text-[var(--ms-fg-muted)]"
+                      data-testid="original-price"
+                    >
+                      {cheapestPrice.original_price}
+                    </Text>
+                  )}
                   <Text
-                    className="line-through text-xs text-[var(--ms-fg-muted)]"
-                    data-testid="original-price"
+                    className={clx("text-sm font-semibold", {
+                      "text-[var(--ms-accent)]":
+                        cheapestPrice.price_type === "sale",
+                      "text-[var(--ms-fg-primary)]":
+                        cheapestPrice.price_type !== "sale",
+                    })}
+                    data-testid="price"
                   >
-                    {cheapestPrice.original_price}
+                    {cheapestPrice.calculated_price}
                   </Text>
-                )}
-                <Text
-                  className={clx("text-sm font-semibold", {
-                    "text-[var(--ms-accent)]":
-                      cheapestPrice.price_type === "sale",
-                    "text-[var(--ms-fg-primary)]":
-                      cheapestPrice.price_type !== "sale",
-                  })}
-                  data-testid="price"
-                >
-                  {cheapestPrice.calculated_price}
-                </Text>
-              </>
-            )}
+                </>
+              )}
+            </div>
           </div>
+
+          <QuickCartButton
+            variantId={quickVariant?.id}
+            productTitle={product.title}
+          />
         </div>
       </div>
     </LocalizedClientLink>

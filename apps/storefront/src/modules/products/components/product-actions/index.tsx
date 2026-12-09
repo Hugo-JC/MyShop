@@ -182,7 +182,7 @@ export default function ProductActions({
         onClick={handleAddToCart}
         disabled={!inStock || !selectedVariant || !!disabled || isAdding}
         variant="primary"
-        className="w-full h-11 rounded-[var(--ms-radius)] bg-[var(--ms-accent)] hover:bg-[var(--ms-accent-hover)] text-[var(--ms-accent-fg)] border-0 font-semibold"
+        className="w-full h-11 rounded-lg bg-[var(--ms-fg-primary)] hover:opacity-90 text-[var(--ms-bg-canvas)] border-0 font-medium text-sm transition-opacity"
         isLoading={isAdding}
         data-testid="add-product-button"
       >
