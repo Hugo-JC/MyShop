@@ -24,6 +24,8 @@ const Hero = ({
               src={hero.image_url || "/images/hero_sky_blue_wave.jpg"}
               alt={`${storeName} — ${hero.headline}`}
               referrerPolicy="no-referrer"
+              fetchPriority="high"
+              decoding="async"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
             <div className="relative z-10 px-6 py-12 flex flex-col items-center text-center max-w-xl mx-auto gap-5">
@@ -86,6 +88,8 @@ const Hero = ({
               }
               alt={`${storeName} — ${hero.headline}`}
               referrerPolicy="no-referrer"
+              fetchPriority="high"
+              decoding="async"
               className="w-full aspect-[16/10] object-cover object-center block"
             />
           </div>
@@ -103,6 +107,8 @@ const Hero = ({
         src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
         alt={`${storeName} — ${hero.headline}`}
         referrerPolicy="no-referrer"
+        fetchPriority="high"
+        decoding="async"
         className="absolute inset-0 h-full w-full object-cover object-right md:object-center"
       />
       <div

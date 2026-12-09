@@ -54,15 +54,13 @@ function StoreHitsGrid({ currencyCode }: { currencyCode: string }) {
 
         return (
           <li key={hit.objectID}>
-            <LocalizedClientLink
-              href={`/products/${hit.handle}`}
-              className="group block h-full"
-            >
+            <div className="group block h-full">
               <div
                 data-testid="product-wrapper"
                 className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
               >
                 <div className="relative">
+                  <LocalizedClientLink href={`/products/${hit.handle}`} aria-label={`Ver ${title}`} className="block">
                   <Container className="relative w-full overflow-hidden p-3 bg-[var(--ms-bg-subtle)] rounded-[calc(var(--ms-radius)-2px)] border-0 shadow-none aspect-[4/3]">
                     {hit.thumbnail ? (
                       <Image
@@ -78,6 +76,7 @@ function StoreHitsGrid({ currencyCode }: { currencyCode: string }) {
                       </div>
                     )}
                   </Container>
+                  </LocalizedClientLink>
                   <div className="absolute top-2 right-2 z-10">
                     <FavoriteButton productId={hit.id} productTitle={title} />
                   </div>
@@ -87,9 +86,9 @@ function StoreHitsGrid({ currencyCode }: { currencyCode: string }) {
                   <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] truncate">
                     {category || "Catalogo"}
                   </span>
-                  <Text className="text-sm font-semibold text-[var(--ms-fg-primary)] truncate mt-0.5">
+                  <LocalizedClientLink href={`/products/${hit.handle}`} className="text-sm font-semibold text-[var(--ms-fg-primary)] truncate mt-0.5">
                     {title}
-                  </Text>
+                  </LocalizedClientLink>
                   {typeof price === "number" && (
                     <Text className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-1 tabular-nums">
                       {convertToLocale({
@@ -100,7 +99,7 @@ function StoreHitsGrid({ currencyCode }: { currencyCode: string }) {
                   )}
                 </div>
               </div>
-            </LocalizedClientLink>
+            </div>
           </li>
         )
       })}

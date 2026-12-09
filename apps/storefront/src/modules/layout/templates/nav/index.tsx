@@ -36,7 +36,7 @@ export default async function Nav({
         <nav className="content-container flex items-center justify-between gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
           {/* Zona 1: Menu mobile icon + Logo MyShop */}
           <div className="flex items-center gap-3 flex-1 basis-0 h-full min-w-0">
-            <div className="h-full small:hidden flex items-center">
+            <div className="h-full flex items-center">
               <SideMenu
                 regions={regions}
                 locales={locales}

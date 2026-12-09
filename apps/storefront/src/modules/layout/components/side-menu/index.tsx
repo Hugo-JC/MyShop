@@ -72,6 +72,7 @@ const SideMenu = ({
     createPortal(
       <div
         aria-hidden={!isOpen}
+        inert={!isOpen}
         className={clx(
           "fixed inset-0 z-[100] transition-opacity duration-200 ease-out",
           isOpen
@@ -86,6 +87,7 @@ const SideMenu = ({
         />
 
         <aside
+          id="store-navigation-menu"
           role="dialog"
           aria-modal="true"
           aria-label="Menu de navegacao"
@@ -193,8 +195,9 @@ const SideMenu = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         data-testid="nav-menu-button"
-        aria-label="Abrir menu"
+        aria-label={isOpen ? "Fechar menu" : "Abrir menu"}
         aria-expanded={isOpen}
+        aria-controls="store-navigation-menu"
         className="h-9 w-9 -ml-1.5 inline-flex items-center justify-center rounded-md text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)]"
       >
         <Menu className="w-5 h-5" strokeWidth={1.85} />
