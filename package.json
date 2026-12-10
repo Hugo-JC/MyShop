@@ -11,5 +11,13 @@
     "build": "npm run build --workspace=apps/storefront",
     "start": "npm run start --workspace=apps/storefront",
     "lint": "npm run lint --workspace=apps/storefront"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@types/nprogress": "^0.2.3",
+    "framer-motion": "^15.0.2",
+    "lenis": "^1.3.30",
+    "nprogress": "^0.2.0",
+    "sonner": "^2.0.8"
   }
 }

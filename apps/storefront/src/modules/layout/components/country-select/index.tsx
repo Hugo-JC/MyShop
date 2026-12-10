@@ -10,10 +10,10 @@ import {
 import { Fragment, useEffect, useMemo, useState } from "react"
 import ReactCountryFlag from "react-country-flag"
 
-import { StateType } from "@lib/hooks/use-toggle-state"
-import { useParams, usePathname } from "next/navigation"
 import { updateRegion } from "@lib/data/cart"
+import { StateType } from "@lib/hooks/use-toggle-state"
 import { HttpTypes } from "@medusajs/types"
+import { useParams, usePathname } from "next/navigation"
 
 type CountryOption = {
   country: string
@@ -29,8 +29,14 @@ type CountrySelectProps = {
 const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
   const [current, setCurrent] = useState<CountryOption | undefined>(undefined)
 
-  const { countryCode } = useParams()
-  const currentPath = usePathname().split(`/${countryCode}`)[1]
+  const { countryCode } = useParams<{ countryCode?: string }>()
+  const pathname = usePathname() || "/"
+  const prefix = countryCode ? `/${countryCode}` : ""
+  const currentPath = prefix && pathname.startsWith(prefix)
+    ? pathname.slice(prefix.length)
+    : pathname === "/"
+      ? ""
+      : pathname
 
   const { state, close } = toggleState
 
@@ -52,6 +58,8 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
     if (countryCode) {
       const option = options?.find((o) => o?.country === countryCode)
       setCurrent(option)
+    } else if (options?.length) {
+      setCurrent(options[0])
     }
   }, [options, countryCode])
 
@@ -61,21 +69,17 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
   }
 
   return (
-    <div>
+    <div className="w-full relative">
       <Listbox
-        as="span"
+        as="div"
         onChange={handleChange}
-        defaultValue={
-          countryCode
-            ? options?.find((o) => o?.country === countryCode)
-            : undefined
-        }
+        value={current ?? options?.[0]}
       >
-        <ListboxButton className="py-1 w-full">
-          <div className="txt-compact-small flex items-start gap-x-2">
-            <span>Shipping to:</span>
+        <ListboxButton className="py-1 w-full text-left">
+          <div className="txt-compact-small flex items-center gap-x-2 flex-wrap">
+            <span className="text-zinc-400">Envio para:</span>
             {current && (
-              <span className="txt-compact-small flex items-center gap-x-2">
+              <span className="txt-compact-small flex items-center gap-x-2 text-zinc-100 font-medium">
                 <ReactCountryFlag
                   svg
                   style={{
@@ -89,7 +93,7 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
             )}
           </div>
         </ListboxButton>
-        <div className="flex relative w-full min-w-[320px]">
+        <div className="relative w-full">
           <Transition
             show={state}
             as={Fragment}
@@ -98,7 +102,8 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
             leaveTo="opacity-0"
           >
             <ListboxOptions
-              className="absolute -bottom-[calc(100%-36px)] left-0 xsmall:left-auto xsmall:right-0 max-h-[442px] overflow-y-scroll z-[900] bg-white drop-shadow-md text-small-regular uppercase text-black no-scrollbar rounded-rounded w-full"
+              data-lenis-prevent
+              className="absolute bottom-full mb-2 left-0 max-h-[260px] overflow-y-auto z-[250] bg-white drop-shadow-xl text-xs uppercase text-zinc-900 no-scrollbar rounded-lg w-full border border-zinc-200"
               static
             >
               {options?.map((o, index) => {
@@ -106,7 +111,7 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
                   <ListboxOption
                     key={index}
                     value={o}
-                    className="py-2 hover:bg-gray-200 px-3 cursor-pointer flex items-center gap-x-2"
+                    className="py-2.5 hover:bg-zinc-100 px-3 cursor-pointer flex items-center gap-x-2"
                   >
                     <ReactCountryFlag
                       svg
@@ -115,8 +120,8 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
                         height: "16px",
                       }}
                       countryCode={o?.country ?? ""}
-                    />{" "}
-                    {o?.label}
+                    />
+                    <span>{o?.label}</span>
                   </ListboxOption>
                 )
               })}

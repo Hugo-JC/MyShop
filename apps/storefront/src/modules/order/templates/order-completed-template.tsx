@@ -18,7 +18,7 @@ export default async function OrderCompletedTemplate({
   order,
 }: OrderCompletedTemplateProps) {
   const cookies = await nextCookies()
-  const isOnboarding = cookies.get("_medusa_onboarding")?.value === "true"
+  const isOnboarding = cookies.get("_mystore_onboarding")?.value === "true"
   const payment = order.payment_collections?.[0]?.payments?.[0]
 
   return (

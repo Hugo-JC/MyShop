@@ -70,7 +70,7 @@ const FreeShippingPriceNudge: React.FC<FreeShippingPriceNudgeProps> = ({
       </div>
       <div className="mt-2">
         <LocalizedClientLink
-          href="/store"
+          href="/mystore"
           className="text-xs text-ui-fg-interactive hover:underline"
         >
           Continue shopping

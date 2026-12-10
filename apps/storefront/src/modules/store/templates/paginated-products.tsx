@@ -76,9 +76,9 @@ export default async function PaginatedProducts({
         className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5 w-full"
         data-testid="products-list"
       >
-        {products.map((p) => (
+        {products.map((p, idx) => (
           <li key={p.id}>
-            <ProductPreview product={p} region={region} />
+            <ProductPreview product={p} region={region} priority={idx < 4} />
           </li>
         ))}
       </ul>

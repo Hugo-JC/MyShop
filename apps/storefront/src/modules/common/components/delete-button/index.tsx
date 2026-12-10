@@ -2,6 +2,7 @@ import { deleteLineItem } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { Spinner, Trash } from "@medusajs/icons"
 import { clx } from "@modules/common/components/ui"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 
 const DeleteButton = ({
@@ -14,12 +15,16 @@ const DeleteButton = ({
   className?: string
 }) => {
   const [isDeleting, setIsDeleting] = useState(false)
+  const router = useRouter()
 
   const handleDelete = async (id: string) => {
     setIsDeleting(true)
     await deleteLineItem(id)
-      .then(notifyCartUpdated)
-      .catch((_err) => {
+      .then((cart) => {
+        notifyCartUpdated({ cart: cart ?? undefined })
+        router.refresh()
+      })
+      .catch(() => {
         setIsDeleting(false)
       })
   }
@@ -32,6 +37,7 @@ const DeleteButton = ({
       )}
     >
       <button
+        type="button"
         className="flex gap-x-1 text-ui-fg-subtle hover:text-ui-fg-base cursor-pointer"
         onClick={() => handleDelete(id)}
       >

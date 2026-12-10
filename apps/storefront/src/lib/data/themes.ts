@@ -98,7 +98,7 @@ export async function resolveTenantTheme(override?: {
 
   try {
     const res = await sdk.client.fetch<ResolvedTenantTheme>(
-      "/store/myshop/theme",
+      "/store/mystore/theme",
       {
         method: "GET",
         query,
@@ -124,7 +124,7 @@ export async function resolveTenantTheme(override?: {
         id: "mstore_myshop",
         name: "MyShop",
         slug: "myshop",
-        primary_domain: "myshop.mindshop.local",
+        primary_domain: "myshop.mystore.local",
       },
       theme: {
         theme_id: "obsidian-noir",
@@ -140,7 +140,7 @@ export async function resolveTenantTheme(override?: {
 
 export async function listOfficialThemes(): Promise<AdminThemeReleaseDTO[]> {
   const res = await sdk.client.fetch<{ themes: AdminThemeReleaseDTO[] }>(
-    "/store/myshop/themes",
+    "/store/mystore/themes",
     {
       method: "GET",
       cache: "no-store",
@@ -151,7 +151,7 @@ export async function listOfficialThemes(): Promise<AdminThemeReleaseDTO[]> {
 
 export async function listAdminTenantStores(): Promise<AdminMyshopStoreDTO[]> {
   const res = await sdk.client.fetch<{ stores: AdminMyshopStoreDTO[] }>(
-    "/admin/myshop/stores",
+    "/admin/mystore/stores",
     {
       method: "GET",
       cache: "no-store",

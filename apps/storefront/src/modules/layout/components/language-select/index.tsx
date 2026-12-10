@@ -7,13 +7,13 @@ import {
   ListboxOptions,
   Transition,
 } from "@headlessui/react"
-import { Fragment, useEffect, useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import { Fragment, useEffect, useMemo, useState, useTransition } from "react"
 import ReactCountryFlag from "react-country-flag"
 
-import { StateType } from "@lib/hooks/use-toggle-state"
 import { updateLocale } from "@lib/data/locale-actions"
 import { Locale } from "@lib/data/locales"
+import { StateType } from "@lib/hooks/use-toggle-state"
 
 type LanguageOption = {
   code: string
@@ -42,10 +42,6 @@ type LanguageSelectProps = {
   currentLocale: string | null
 }
 
-/**
- * Gets the localized display name for a language code using Intl API.
- * Falls back to the provided name if Intl is unavailable.
- */
 const getLocalizedLanguageName = (
   code: string,
   fallbackName: string,
@@ -113,24 +109,18 @@ const LanguageSelect = ({
   }
 
   return (
-    <div>
+    <div className="w-full relative">
       <Listbox
-        as="span"
+        as="div"
         onChange={handleChange}
-        defaultValue={
-          currentLocale
-            ? options.find(
-                (o) => o.code.toLowerCase() === currentLocale.toLowerCase()
-              ) ?? DEFAULT_OPTION
-            : DEFAULT_OPTION
-        }
+        value={current ?? DEFAULT_OPTION}
         disabled={isPending}
       >
-        <ListboxButton className="py-1 w-full">
-          <div className="txt-compact-small flex items-start gap-x-2">
-            <span>Language:</span>
+        <ListboxButton className="py-1 w-full text-left">
+          <div className="txt-compact-small flex items-center gap-x-2 flex-wrap">
+            <span className="text-zinc-400">Idioma:</span>
             {current && (
-              <span className="txt-compact-small flex items-center gap-x-2">
+              <span className="txt-compact-small flex items-center gap-x-2 text-zinc-100 font-medium">
                 {current.countryCode && (
                   /* @ts-expect-error ReactCountryFlag types mismatch */
                   <ReactCountryFlag
@@ -147,7 +137,7 @@ const LanguageSelect = ({
             )}
           </div>
         </ListboxButton>
-        <div className="flex relative w-full min-w-[320px]">
+        <div className="relative w-full">
           <Transition
             show={state}
             as={Fragment}
@@ -156,14 +146,15 @@ const LanguageSelect = ({
             leaveTo="opacity-0"
           >
             <ListboxOptions
-              className="absolute -bottom-[calc(100%-36px)] left-0 xsmall:left-auto xsmall:right-0 max-h-[442px] overflow-y-scroll z-[900] bg-white drop-shadow-md text-small-regular uppercase text-black no-scrollbar rounded-rounded w-full"
+              data-lenis-prevent
+              className="absolute bottom-full mb-2 left-0 max-h-[260px] overflow-y-auto z-[250] bg-white drop-shadow-xl text-xs uppercase text-zinc-900 no-scrollbar rounded-lg w-full border border-zinc-200"
               static
             >
               {options.map((o) => (
                 <ListboxOption
                   key={o.code || "default"}
                   value={o}
-                  className="py-2 hover:bg-gray-200 px-3 cursor-pointer flex items-center gap-x-2"
+                  className="py-2.5 hover:bg-zinc-100 px-3 cursor-pointer flex items-center gap-x-2"
                 >
                   {o.countryCode ? (
                     /* @ts-expect-error ReactCountryFlag types mismatch */
@@ -178,7 +169,7 @@ const LanguageSelect = ({
                   ) : (
                     <span style={{ width: "16px", height: "16px" }} />
                   )}
-                  {o.localizedName}
+                  <span>{o.localizedName}</span>
                 </ListboxOption>
               ))}
             </ListboxOptions>

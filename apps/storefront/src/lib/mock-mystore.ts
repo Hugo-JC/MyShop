@@ -142,7 +142,7 @@ type SeedProductInput = {
 const SEED_PRODUCTS: SeedProductInput[] = [
   {
     id: "prod_tshirt",
-    title: "Medusa T-Shirt",
+    title: "MyStore T-Shirt",
     handle: "t-shirt",
     description:
       "Reimagine the feeling of a classic T-shirt. With our cotton T-shirts, everyday essentials no longer have to be ordinary.",
@@ -165,7 +165,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
   },
   {
     id: "prod_sweatshirt",
-    title: "Medusa Sweatshirt",
+    title: "MyStore Sweatshirt",
     handle: "sweatshirt",
     description:
       "Reimagine the feeling of a classic sweatshirt. With our cotton sweatshirt, everyday essentials no longer have to be ordinary.",
@@ -185,7 +185,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
   },
   {
     id: "prod_sweatpants",
-    title: "Medusa Sweatpants",
+    title: "MyStore Sweatpants",
     handle: "sweatpants",
     description:
       "Reimagine the feeling of classic sweatpants. With our cotton sweatpants, everyday essentials no longer have to be ordinary.",
@@ -205,7 +205,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
   },
   {
     id: "prod_shorts",
-    title: "Medusa Shorts",
+    title: "MyStore Shorts",
     handle: "shorts",
     description:
       "Reimagine the feeling of classic shorts. With our cotton shorts, everyday essentials no longer have to be ordinary.",
@@ -225,7 +225,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
   },
   {
     id: "prod_mug",
-    title: "Medusa Coffee Mug",
+    title: "MyStore Coffee Mug",
     handle: "coffee-mug",
     description:
       "Ceramic studio coffee mug finished in matte charcoal with subtle embossed branding.",
@@ -480,7 +480,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       name: "MyShop",
       slug: "myshop",
       status: "active",
-      primary_domain: "myshop.mindshop.local",
+      primary_domain: "myshop.mystore.local",
       installation: {
         id: "tinst_myshop",
         theme_id: "obsidian-noir",
@@ -511,7 +511,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       name: "Aurora Cove",
       slug: "aurora-cove",
       status: "active",
-      primary_domain: "aurora-cove.mindshop.local",
+      primary_domain: "aurora-cove.mystore.local",
       installation: {
         id: "tinst_aurora",
         theme_id: "sky-blue",
@@ -542,7 +542,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       name: "Atelier Nord",
       slug: "atelier-nord",
       status: "active",
-      primary_domain: "atelier-nord.mindshop.local",
+      primary_domain: "atelier-nord.mystore.local",
       installation: {
         id: "tinst_atelier",
         theme_id: "slate-minimal",
@@ -572,22 +572,22 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
 }
 
 const globalForMock = globalThis as unknown as {
-  __mockMedusaState?: MockStoreState
+  __mockMyStoreState?: MockStoreState
 }
 
 function getMockState(): MockStoreState {
-  if (!globalForMock.__mockMedusaState) {
-    globalForMock.__mockMedusaState = {
+  if (!globalForMock.__mockMyStoreState) {
+    globalForMock.__mockMyStoreState = {
       carts: new Map(),
       customers: new Map(),
       orders: new Map(),
       orderCounter: 1001,
       myshopStores: buildSeedMyshopStores(),
     }
-  } else if (!globalForMock.__mockMedusaState.myshopStores) {
-    globalForMock.__mockMedusaState.myshopStores = buildSeedMyshopStores()
+  } else if (!globalForMock.__mockMyStoreState.myshopStores) {
+    globalForMock.__mockMyStoreState.myshopStores = buildSeedMyshopStores()
   }
-  return globalForMock.__mockMedusaState
+  return globalForMock.__mockMyStoreState
 }
 
 function listMockThemeReleases(): AdminThemeReleaseDTO[] {
@@ -688,7 +688,7 @@ function buildSearchHit(seed: SeedProductInput) {
   }
 }
 
-function runMedusaSearchQuery(queryObj: Record<string, unknown>) {
+function runMyStoreSearchQuery(queryObj: Record<string, unknown>) {
   const filters = (queryObj.filters as Record<string, unknown>) || {}
   const pagination = (queryObj.pagination as Record<string, unknown>) || {}
   const qText = String(filters.q ?? "").trim().toLowerCase()
@@ -804,14 +804,14 @@ function runMedusaSearchQuery(queryObj: Record<string, unknown>) {
   }
 }
 
-export function shouldUseMockMedusa(): boolean {
+export function shouldUseMockMyStore(): boolean {
   return (
     !process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
     !process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
   )
 }
 
-export async function mockMedusaFetch<T>(
+export async function mockMyStoreFetch<T>(
   input: unknown,
   init?: {
     method?: string
@@ -821,8 +821,11 @@ export async function mockMedusaFetch<T>(
   }
 ): Promise<T> {
   const rawUrl = typeof input === "string" ? input : String(input)
-  const parsedUrl = new URL(rawUrl, "http://mock.medusa.local")
-  const pathname = parsedUrl.pathname
+  const parsedUrl = new URL(rawUrl, "http://mock.mystore.local")
+  const rawPathname = parsedUrl.pathname
+  const pathname = rawPathname
+    .replace("/store/myshop", "/store/mystore")
+    .replace("/admin/myshop", "/admin/mystore")
   const method = (init?.method || "GET").toUpperCase()
   const query: Record<string, unknown> = { ...(init?.query ?? {}) }
   parsedUrl.searchParams.forEach((value, key) => {
@@ -948,11 +951,11 @@ export async function mockMedusaFetch<T>(
     if (Array.isArray(body.queries)) {
       return {
         results: (body.queries as Record<string, unknown>[]).map((q) =>
-          runMedusaSearchQuery(q)
+          runMyStoreSearchQuery(q)
         ),
       } as T
     }
-    return runMedusaSearchQuery(body) as T
+    return runMyStoreSearchQuery(body) as T
   }
 
   // Shipping options
@@ -1348,12 +1351,12 @@ export async function mockMedusaFetch<T>(
     return { order } as T
   }
 
-  // Mindshop Multi-Tenant Themes (Storefront)
-  if (pathname === "/store/myshop/themes" && method === "GET") {
+  // MyStore Multi-Tenant Themes (Storefront)
+  if (pathname === "/store/mystore/themes" && method === "GET") {
     return { themes: listMockThemeReleases() } as T
   }
 
-  if (pathname === "/store/myshop/theme" && method === "GET") {
+  if (pathname === "/store/mystore/theme" && method === "GET") {
     const tenantSlug = query.tenant ? String(query.tenant).toLowerCase() : ""
     const hostParam = query.host
       ? String(query.host).split(",")[0].trim().toLowerCase().replace(/:\d+$/, "")
@@ -1407,24 +1410,24 @@ export async function mockMedusaFetch<T>(
     } as T
   }
 
-  // Mindshop Multi-Tenant Themes (Admin / Theme Studio)
-  if (pathname === "/admin/myshop/themes" && method === "GET") {
+  // MyStore Multi-Tenant Themes (Admin / Theme Studio)
+  if (pathname === "/admin/mystore/themes" && method === "GET") {
     return { themes: listMockThemeReleases() } as T
   }
 
-  if (pathname === "/admin/myshop/themes/validate" && method === "POST") {
+  if (pathname === "/admin/mystore/themes/validate" && method === "POST") {
     const result = validateMindshopTheme(body.settings, body.sections)
     return { valid: result.valid, report: result.report } as T
   }
 
-  if (pathname === "/admin/myshop/stores" && method === "GET") {
+  if (pathname === "/admin/mystore/stores" && method === "GET") {
     return {
       stores: state.myshopStores,
       count: state.myshopStores.length,
     } as T
   }
 
-  if (pathname === "/admin/myshop/stores" && method === "POST") {
+  if (pathname === "/admin/mystore/stores" && method === "POST") {
     const name = String(body.name || "").trim()
     const rawSlug = String(body.slug || "")
       .trim()
@@ -1433,7 +1436,7 @@ export async function mockMedusaFetch<T>(
       .replace(/^-|-$/g, "")
     const primaryDomain =
       String(body.primary_domain || "").trim().toLowerCase() ||
-      `${rawSlug}.mindshop.local`
+      `${rawSlug}.mystore.local`
     const themeId = String(body.theme_id || "obsidian-noir")
     const themeVersion = String(body.theme_version || "1.0.0")
 
@@ -1499,7 +1502,7 @@ export async function mockMedusaFetch<T>(
   }
 
   if (
-    pathname.startsWith("/admin/myshop/stores/") &&
+    pathname.startsWith("/admin/mystore/stores/") &&
     pathname.includes("/theme/") &&
     method === "POST"
   ) {

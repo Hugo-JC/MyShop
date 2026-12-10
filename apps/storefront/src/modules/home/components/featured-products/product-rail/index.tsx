@@ -44,6 +44,7 @@ export default async function ProductRail({
           region={region}
           isFeatured
           wide
+          priority
         />
       </div>
     )
@@ -66,13 +67,14 @@ export default async function ProductRail({
         </InteractiveLink>
       </div>
       <ul className={gridClasses}>
-        {pricedProducts.slice(0, limit).map((product) => (
+        {pricedProducts.slice(0, limit).map((product, idx) => (
           <li key={product.id}>
             <ProductPreview
               product={product}
               region={region}
               isFeatured
               wide={layout === "grid-2"}
+              priority={idx < 3}
             />
           </li>
         ))}

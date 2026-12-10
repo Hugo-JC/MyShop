@@ -7,6 +7,7 @@ import {
   Plus_Jakarta_Sans,
   Source_Serif_4,
 } from "next/font/google"
+import AppProviders from "@modules/common/components/app-providers"
 import "styles/globals.css"
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -57,9 +58,20 @@ export default function RootLayout(props: { children: React.ReactNode }) {
     >
       <head>
         <link rel="ucp" href="/.well-known/ucp" />
+        <link
+          rel="preconnect"
+          href="https://medusa-public-images.s3.eu-west-1.amazonaws.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="dns-prefetch"
+          href="https://medusa-public-images.s3.eu-west-1.amazonaws.com"
+        />
       </head>
       <body className="antialiased">
-        <main className="relative">{props.children}</main>
+        <AppProviders>
+          <main className="relative">{props.children}</main>
+        </AppProviders>
       </body>
     </html>
   )

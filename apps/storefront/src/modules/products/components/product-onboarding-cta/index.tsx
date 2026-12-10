@@ -4,7 +4,7 @@ import { cookies as nextCookies } from "next/headers"
 async function ProductOnboardingCta() {
   const cookies = await nextCookies()
 
-  const isOnboarding = cookies.get("_medusa_onboarding")?.value === "true"
+  const isOnboarding = cookies.get("_mystore_onboarding")?.value === "true"
 
   if (!isOnboarding) {
     return null

@@ -18,9 +18,9 @@ import {
 } from "@lib/search-client"
 import { convertToLocale } from "@lib/util/money"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SmartImage from "@modules/common/components/smart-image"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import FavoriteButton from "@modules/products/components/favorite-button"
-import Image from "next/image"
 
 type IndexedProductHit = HitType<{
   id: string
@@ -162,7 +162,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
           className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5"
           data-testid="products-list"
         >
-          {items.map((hit) => {
+          {items.map((hit, idx) => {
             const rawPrice = hit[minAttr]
             const formattedPrice =
               typeof rawPrice === "number"
@@ -171,22 +171,23 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
 
             return (
               <li key={hit.objectID} className="group block h-full">
-                <div
+                <article
                   data-testid="product-wrapper"
                   className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
                 >
                   <div className="relative">
                     <LocalizedClientLink
                       href={`/products/${hit.handle}`}
-                      className="block relative aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--ms-radius)-2px)] bg-[var(--ms-bg-subtle)]"
+                      className="relative z-0 block aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--ms-radius)-2px)] bg-[var(--ms-bg-subtle)]"
                     >
                       {hit.thumbnail ? (
-                        <Image
+                        <SmartImage
                           src={hit.thumbnail}
                           alt={hit.title}
+                          priority={idx < 4}
                           fill
                           sizes="(max-width: 768px) 50vw, 25vw"
-                          className="object-contain p-4"
+                          className="object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
@@ -194,7 +195,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                         </div>
                       )}
                     </LocalizedClientLink>
-                    <div className="absolute top-2.5 right-2.5 z-10">
+                    <div className="absolute top-2 right-2 z-30" data-no-progress>
                       <FavoriteButton
                         productId={hit.id || hit.objectID}
                         productTitle={hit.title}
@@ -224,7 +225,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                       </span>
                     )}
                   </div>
-                </div>
+                </article>
               </li>
             )
           })}

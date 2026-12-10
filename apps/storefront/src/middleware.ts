@@ -1,4 +1,4 @@
-import { MOCK_REGIONS } from "@lib/mock-medusa"
+import { MOCK_REGIONS } from "@lib/mock-mystore"
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -106,7 +106,9 @@ export async function middleware(request: NextRequest) {
     requestHeaders.set("x-myshop-preview", "draft")
   }
 
-  const cacheIdCookie = request.cookies.get("_medusa_cache_id")
+  const cacheIdCookie =
+    request.cookies.get("_mystore_cache_id") ??
+    request.cookies.get("_medusa_cache_id")
   const cacheId = cacheIdCookie?.value || crypto.randomUUID()
 
   const regionMap = await getRegionMap(cacheId)
@@ -133,7 +135,7 @@ export async function middleware(request: NextRequest) {
         })
 
     if (!cacheIdCookie) {
-      response.cookies.set("_medusa_cache_id", cacheId, {
+      response.cookies.set("_mystore_cache_id", cacheId, {
         maxAge: 60 * 60 * 24,
       })
     }

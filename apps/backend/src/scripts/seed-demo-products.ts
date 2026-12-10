@@ -69,7 +69,7 @@ const EXTRA_OPTIONS = [
   { title: 'Sleeve', values: ['Short', 'Long'] },
 ]
 
-/** Real Medusa demo images, so the grid isn't full of placeholders. */
+/** Real MyStore demo images, so the grid isn't full of placeholders. */
 const IMAGES = [
   'https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png',
   'https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-white-front.png',

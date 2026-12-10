@@ -5,8 +5,8 @@ import React from "react"
 import StripeWrapper from "./stripe-wrapper"
 import { HttpTypes } from "@medusajs/types"
 import {
-  getMedusaPaymentsAccount,
-  isMedusaPayments,
+  getMyStorePaymentsAccount,
+  isMyStorePayments,
   isStripeLike,
 } from "@lib/constants"
 
@@ -16,7 +16,7 @@ type PaymentWrapperProps = {
 }
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_KEY
-const medusaPaymentsKey =
+const mystorePaymentsKey =
   process.env.NEXT_PUBLIC_MEDUSA_PAYMENTS_PUBLISHABLE_KEY
 
 // loadStripe should only be called once per configuration, so we cache the promises.
@@ -39,13 +39,11 @@ const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ cart, children }) => {
   )
 
   if (paymentSession && isStripeLike(paymentSession.provider_id)) {
-    // Medusa Payments creates the payment on the account's Stripe connected account,
-    // so Stripe.js needs to be initialized for that account.
-    const key = isMedusaPayments(paymentSession.provider_id)
-      ? medusaPaymentsKey
+    const key = isMyStorePayments(paymentSession.provider_id)
+      ? mystorePaymentsKey
       : stripeKey
     const stripePromise = key
-      ? getStripePromise(key, getMedusaPaymentsAccount(paymentSession))
+      ? getStripePromise(key, getMyStorePaymentsAccount(paymentSession))
       : null
 
     return (

@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'hugosabino88@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role is string && data.role in ['customer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWishlistItem(data) {
+      return data.keys().hasAll(['ownerId', 'productId', 'title', 'handle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'productId', 'variantId', 'title', 'handle', 'thumbnail', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.productId)
+        && (!('variantId' in data) || isValidId(data.variantId))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 160
+        && (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCartItemsList(items) {
+      return items is list
+        && items.size() <= 50
+        && (items.size() == 0 || (
+          items[0] is map
+          && items[0].keys().hasAll(['variantId', 'quantity'])
+          && isValidId(items[0].variantId)
+          && items[0].quantity is int
+          && items[0].quantity >= 1
+          && items[0].quantity <= 99
+        ));
+    }
+
+    function isValidCartSession(data) {
+      return data.keys().hasAll(['cartId', 'ownerId', 'regionId', 'countryCode', 'status', 'itemCount', 'items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['cartId', 'ownerId', 'regionId', 'countryCode', 'status', 'itemCount', 'items', 'createdAt', 'updatedAt'])
+        && isValidId(data.cartId)
+        && isValidId(data.ownerId)
+        && data.regionId is string && data.regionId.size() >= 1 && data.regionId.size() <= 64
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8
+        && data.status is string && data.status in ['active', 'completed', 'abandoned']
+        && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 500
+        && isValidCartItemsList(data.items)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreTheme(data) {
+      return data.keys().hasAll(['storeId', 'slug', 'name', 'themeId', 'themeVersion', 'publishedRevision', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'slug', 'name', 'themeId', 'themeVersion', 'publishedRevision', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.storeId)
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.themeId is string && data.themeId.size() >= 2 && data.themeId.size() <= 64
+        && data.themeVersion is string && data.themeVersion.size() >= 1 && data.themeVersion.size() <= 32
+        && data.publishedRevision is int && data.publishedRevision >= 1
+        && data.status is string && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'customer'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /wishlist/{productId} {
+        allow get: if isValidId(userId) && isValidId(productId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId)
+          && isValidId(productId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWishlistItem(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().productId == productId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(productId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWishlistItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['variantId', 'title', 'handle', 'thumbnail', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(productId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /carts/{cartId} {
+      allow get: if isValidId(cartId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(cartId)
+        && isVerifiedUser()
+        && isValidCartSession(incoming())
+        && incoming().cartId == cartId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(cartId)
+        && isValidCartSession(incoming())
+        && incoming().cartId == existing().cartId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['regionId', 'countryCode', 'status', 'itemCount', 'items', 'updatedAt']))
+        );
+      allow delete: if isValidId(cartId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /stores/{storeSlug} {
+      allow get: if isValidId(storeSlug) && (existing().status == 'active' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(storeSlug)
+        && isAdmin()
+        && isValidStoreTheme(incoming())
+        && incoming().slug == storeSlug
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(storeSlug)
+        && isAdmin()
+        && isValidStoreTheme(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'themeId', 'themeVersion', 'publishedRevision', 'status', 'updatedAt']);
+      allow delete: if isValidId(storeSlug) && isAdmin();
+    }
+  }
+}

@@ -33,11 +33,11 @@ export async function listStudioStateAction(): Promise<{
   themes: AdminThemeReleaseDTO[]
 }> {
   const [storesRes, themesRes] = await Promise.all([
-    sdk.client.fetch<{ stores: AdminMyshopStoreDTO[] }>("/admin/myshop/stores", {
+    sdk.client.fetch<{ stores: AdminMyshopStoreDTO[] }>("/admin/mystore/stores", {
       method: "GET",
       cache: "no-store",
     }),
-    sdk.client.fetch<{ themes: AdminThemeReleaseDTO[] }>("/admin/myshop/themes", {
+    sdk.client.fetch<{ themes: AdminThemeReleaseDTO[] }>("/admin/mystore/themes", {
       method: "GET",
       cache: "no-store",
     }),
@@ -57,7 +57,7 @@ export async function provisionTenantStoreAction(input: {
   theme_version?: string
 }): Promise<{ store: AdminMyshopStoreDTO }> {
   const res = await sdk.client.fetch<{ store: AdminMyshopStoreDTO }>(
-    "/admin/myshop/stores",
+    "/admin/mystore/stores",
     {
       method: "POST",
       body: {
@@ -86,7 +86,7 @@ export async function validateThemeDraftAction(input: {
   sections: SectionInstance[]
 }): Promise<{ valid: boolean; report: ThemeValidationReport }> {
   return sdk.client.fetch<{ valid: boolean; report: ThemeValidationReport }>(
-    "/admin/myshop/themes/validate",
+    "/admin/mystore/themes/validate",
     {
       method: "POST",
       body: input,
@@ -105,7 +105,7 @@ export async function saveThemeDraftAction(input: {
   const res = await sdk.client.fetch<{
     installation: AdminMyshopStoreDTO["installation"]
     report: ThemeValidationReport
-  }>(`/admin/myshop/stores/${input.storeId}/theme/draft`, {
+  }>(`/admin/mystore/stores/${input.storeId}/theme/draft`, {
     method: "POST",
     body: {
       settings: input.settings,
@@ -125,7 +125,7 @@ export async function publishThemeAction(storeId: string): Promise<{
     installation: AdminMyshopStoreDTO["installation"]
     publication: AdminPublicationDTO
     report: ThemeValidationReport
-  }>(`/admin/myshop/stores/${storeId}/theme/publish`, {
+  }>(`/admin/mystore/stores/${storeId}/theme/publish`, {
     method: "POST",
   })
   revalidatePath("/", "layout")
@@ -140,7 +140,7 @@ export async function switchStoreThemeAction(input: {
 }): Promise<{ installation: AdminMyshopStoreDTO["installation"] }> {
   const res = await sdk.client.fetch<{
     installation: AdminMyshopStoreDTO["installation"]
-  }>(`/admin/myshop/stores/${input.storeId}/theme/switch`, {
+  }>(`/admin/mystore/stores/${input.storeId}/theme/switch`, {
     method: "POST",
     body: {
       theme_id: input.theme_id,
@@ -162,7 +162,7 @@ export async function rollbackStoreThemeAction(input: {
   const res = await sdk.client.fetch<{
     installation: AdminMyshopStoreDTO["installation"]
     publication: AdminPublicationDTO
-  }>(`/admin/myshop/stores/${input.storeId}/theme/rollback`, {
+  }>(`/admin/mystore/stores/${input.storeId}/theme/rollback`, {
     method: "POST",
     body: {
       publication_id: input.publication_id,

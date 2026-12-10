@@ -3,10 +3,10 @@ import { HttpTypes } from "@medusajs/types"
 import InteractiveLink from "@modules/common/components/interactive-link"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Heading, Text } from "@modules/common/components/ui"
+import SmartImage from "@modules/common/components/smart-image"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductPreview from "@modules/products/components/product-preview"
 import { Minus, Plus } from "lucide-react"
-import Image from "next/image"
 import React, { Suspense } from "react"
 
 type ProductTemplateProps = {
@@ -134,7 +134,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
                 key={image.id || index}
                 className="relative aspect-[4/4.5] w-full overflow-hidden bg-[var(--ms-bg-subtle)] border border-[var(--ms-border-subtle)]/70 rounded-[var(--ms-radius)]"
               >
-                <Image
+                <SmartImage
                   src={image.url}
                   priority={index <= 1}
                   className="absolute inset-0 object-contain p-6"
@@ -186,7 +186,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
               href={
                 product.collection
                   ? `/collections/${product.collection.handle}`
-                  : "/store"
+                  : "/mystore"
               }
             >
               Ver tudo

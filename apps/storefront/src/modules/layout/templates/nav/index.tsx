@@ -92,12 +92,26 @@ export default async function Nav({
             <Suspense
               fallback={
                 <LocalizedClientLink
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] px-3.5 py-1.5 text-xs font-semibold tabular-nums whitespace-nowrap"
+                  className="relative inline-flex items-center gap-2 h-10 px-2.5 sm:px-3 rounded-md text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
                   href="/cart"
+                  aria-label="Carrinho (vazio)"
                   data-testid="nav-cart-link"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.85} />
-                  <span>Carrinho (0)</span>
+                  <span className="relative inline-flex items-center justify-center">
+                    <ShoppingBag
+                      className="w-[18px] h-[18px]"
+                      strokeWidth={1.85}
+                    />
+                    <span
+                      data-testid="nav-cart-count"
+                      className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)] border border-[var(--ms-border-subtle)] text-[10px] font-bold leading-[18px] text-center tabular-nums"
+                    >
+                      0
+                    </span>
+                  </span>
+                  <span className="hidden sm:inline text-[13px] font-medium">
+                    Carrinho
+                  </span>
                 </LocalizedClientLink>
               }
             >

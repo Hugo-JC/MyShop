@@ -3,7 +3,7 @@ import {
   listAdminTenantStores,
   getActiveTenantIdentifier,
 } from "@lib/data/themes"
-import { mockMedusaFetch } from "@lib/mock-medusa"
+import { mockMyStoreFetch } from "@lib/mock-mystore"
 import type {
   AdminMyshopStoreDTO,
   AdminThemeReleaseDTO,
@@ -37,8 +37,8 @@ export default async function ThemeStudioPage(props: {
     ])
   } catch {
     const [mockStoresRes, mockThemesRes] = await Promise.all([
-      mockMedusaFetch<{ stores: AdminMyshopStoreDTO[] }>("/admin/myshop/stores"),
-      mockMedusaFetch<{ themes: AdminThemeReleaseDTO[] }>("/admin/myshop/themes"),
+      mockMyStoreFetch<{ stores: AdminMyshopStoreDTO[] }>("/admin/mystore/stores"),
+      mockMyStoreFetch<{ themes: AdminThemeReleaseDTO[] }>("/admin/mystore/themes"),
     ])
     stores = mockStoresRes.stores ?? []
     themes = mockThemesRes.themes ?? []

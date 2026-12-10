@@ -31,11 +31,11 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "MYSHOP NOIR · Envio expresso em toda a colecao monocromatica",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Loja", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Essenciais", href: "/collections/everyday-basics" },
       { label: "Inverno", href: "/collections/winter-layers" },
       { label: "Envios", href: "/shipping" },
@@ -48,7 +48,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Silhuetas de alto contraste, entrega imediata e identidade visual criada sobre a arquitetura modular MyShop.",
     cta_label: "Explorar Colecao",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_myshop_abstract_cartoon.jpg",
     layout_variant: "full_bleed",
   },

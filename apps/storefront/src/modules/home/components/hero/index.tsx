@@ -1,6 +1,7 @@
 import { ThemeSettings } from "@lib/theme-engine/contracts"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SmartImage from "@modules/common/components/smart-image"
 import { ArrowRight } from "lucide-react"
 
 type HeroProps = {
@@ -20,20 +21,21 @@ const Hero = ({
       >
         <div className="content-container">
           <div className="relative overflow-hidden rounded-[24px] min-h-[400px] sm:min-h-[460px] lg:min-h-[510px] bg-white flex items-center justify-center">
-            <img
+            <SmartImage
               src={hero.image_url || "/images/hero_sky_blue_wave.jpg"}
               alt={`${storeName} — ${hero.headline}`}
-              referrerPolicy="no-referrer"
-              fetchPriority="high"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-center"
+              priority
+              fill
+              sizes="(max-width: 1280px) 100vw, 1280px"
+              quality={85}
+              className="object-cover object-center"
             />
             <div className="relative z-10 px-6 py-12 flex flex-col items-center text-center max-w-xl mx-auto gap-5">
               <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] text-[var(--ms-accent)] text-balance">
                 {hero.headline}
               </h1>
               <LocalizedClientLink
-                href={hero.cta_href || "/store"}
+                href={hero.cta_href || "/mystore"}
                 data-testid="hero-cta-button"
                 className="mt-1 inline-flex items-center justify-center rounded-full bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] px-7 py-2.5 text-xs sm:text-sm font-medium shadow-sm transition-colors duration-200"
               >
@@ -65,14 +67,14 @@ const Hero = ({
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-4">
               <LocalizedClientLink
-                href={hero.cta_href || "/store"}
+                href={hero.cta_href || "/mystore"}
                 data-testid="hero-cta-button"
                 className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold rounded-[var(--ms-radius)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors duration-200 shadow-sm"
               >
                 {hero.cta_label}
               </LocalizedClientLink>
               <LocalizedClientLink
-                href="/store"
+                href="/mystore"
                 className="text-sm font-medium text-[var(--ms-fg-primary)] hover:text-[var(--ms-accent)] underline underline-offset-4 transition-colors"
               >
                 Ver novidades
@@ -80,17 +82,18 @@ const Hero = ({
             </div>
           </div>
 
-          <div className="small:col-span-6 overflow-hidden rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)]">
-            <img
+          <div className="small:col-span-6 relative aspect-[16/10] overflow-hidden rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)]">
+            <SmartImage
               src={
                 hero.image_url ||
                 "/images/hero_slate_minimal_campaign_1796807809547.jpg"
               }
               alt={`${storeName} — ${hero.headline}`}
-              referrerPolicy="no-referrer"
-              fetchPriority="high"
-              decoding="async"
-              className="w-full aspect-[16/10] object-cover object-center block"
+              priority
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              quality={85}
+              className="object-cover object-center"
             />
           </div>
         </div>
@@ -103,13 +106,14 @@ const Hero = ({
       data-testid="mindshop-hero-full"
       className="relative w-full min-h-[480px] sm:min-h-[560px] lg:min-h-[620px] overflow-hidden bg-[#000000] text-white"
     >
-      <img
+      <SmartImage
         src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
         alt={`${storeName} — ${hero.headline}`}
-        referrerPolicy="no-referrer"
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover object-right md:object-center"
+        priority
+        fill
+        sizes="100vw"
+        quality={85}
+        className="object-cover object-right md:object-center"
       />
       <div
         aria-hidden="true"
@@ -129,7 +133,7 @@ const Hero = ({
           </p>
           <div className="pt-2 flex flex-wrap items-center gap-3.5">
             <LocalizedClientLink
-              href={hero.cta_href || "/store"}
+              href={hero.cta_href || "/mystore"}
               data-testid="hero-cta-button"
               className="inline-flex items-center gap-2 justify-center px-6 py-3 text-sm font-semibold rounded-[var(--ms-radius)] bg-white text-[#09090B] hover:bg-zinc-200 transition-colors duration-150 shadow-sm"
             >

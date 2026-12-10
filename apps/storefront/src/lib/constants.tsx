@@ -33,19 +33,22 @@ export const paymentInfoMap: Record<
 }
 
 /*
- * Medusa Payments registers one provider per payment account, with the ID
- * `pp_medusa-payments_{account}`, where `{account}` is the Medusa Cloud payment account ID.
+ * MyStore Payments registers one provider per payment account, with the ID
+ * `pp_medusa-payments_{account}` or `pp_mystore-payments_{account}`.
  */
-const MEDUSA_PAYMENTS_PREFIX = "pp_medusa-payments_"
+const MYSTORE_PAYMENTS_PREFIXES = [
+  "pp_mystore-payments_",
+  "pp_medusa-payments_",
+]
 
-const medusaPaymentsInfo = {
+const mystorePaymentsInfo = {
   title: "Credit card",
   icon: <CreditCard />,
 }
 
 /*
- * Adyen registers its provider with the ID `pp_adyen_{id}`, where `{id}` is the ID set in
- * `medusa-config.ts`. Its Drop-in offers cards, Apple Pay, and Google Pay.
+ * Adyen registers its provider with the ID `pp_adyen_{id}`.
+ * Its Drop-in offers cards, Apple Pay, and Google Pay.
  */
 const ADYEN_PREFIX = "pp_adyen_"
 
@@ -59,8 +62,8 @@ export const getPaymentInfo = (providerId?: string) => {
     return undefined
   }
 
-  if (isMedusaPayments(providerId)) {
-    return medusaPaymentsInfo
+  if (isMyStorePayments(providerId)) {
+    return mystorePaymentsInfo
   }
 
   if (isAdyen(providerId)) {
@@ -74,26 +77,25 @@ export const isAdyen = (providerId?: string) => {
   return !!providerId?.startsWith(ADYEN_PREFIX)
 }
 
-export const isMedusaPayments = (providerId?: string) => {
-  return !!providerId?.startsWith(MEDUSA_PAYMENTS_PREFIX)
+export const isMyStorePayments = (providerId?: string) => {
+  return MYSTORE_PAYMENTS_PREFIXES.some((prefix) =>
+    providerId?.startsWith(prefix)
+  )
 }
 
-// Medusa Payments returns the Stripe account that holds the payment, which Stripe.js has to be initialized with.
-// It isn't derived from the provider ID, as non-production environments take payments with a sandbox account.
-export const getMedusaPaymentsAccount = (paymentSession?: {
+export const getMyStorePaymentsAccount = (paymentSession?: {
   provider_id: string
   data?: Record<string, unknown>
 }) => {
   const account = paymentSession?.data?.stripe_account
-  return isMedusaPayments(paymentSession?.provider_id) &&
+  return isMyStorePayments(paymentSession?.provider_id) &&
     typeof account === "string"
     ? account
     : undefined
 }
 
-// This only checks if it is native stripe or medusa payments for card payments, it ignores the other stripe-based providers
 export const isStripeLike = (providerId?: string) => {
-  return providerId?.startsWith("pp_stripe_") || isMedusaPayments(providerId)
+  return providerId?.startsWith("pp_stripe_") || isMyStorePayments(providerId)
 }
 
 export const isPaypal = (providerId?: string) => {

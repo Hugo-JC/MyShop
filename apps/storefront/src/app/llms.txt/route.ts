@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 URLs are prefixed with a two-letter country code that sets currency and pricing, for example \`${base}\`. Available country codes: ${countries.join(", ")}.
 
 ## Shop
-- [All products](${base}/store)
+- [All products](${base}/mystore)
 ${links.join("\n")}
 - Search: ${base}/search?q={query}
 

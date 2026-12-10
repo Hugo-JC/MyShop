@@ -31,11 +31,11 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Nova capsula monocromatica disponivel com entrega expressa",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Catalogo", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Inverno", href: "/collections/winter-layers" },
       { label: "Basicos", href: "/collections/everyday-basics" },
       { label: "Devolucoes", href: "/returns" },
@@ -48,7 +48,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Cortes estruturados e materias-primas densas para compor um guarda-roupa funcional.",
     cta_label: "Ver Catalogo",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_slate_minimal_campaign_1796807809547.jpg",
     layout_variant: "split_showcase",
   },

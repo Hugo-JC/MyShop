@@ -21,6 +21,10 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: var(--ms-font-body);
     background-color: var(--ms-bg-canvas);
@@ -33,6 +37,82 @@
   h4 {
     font-family: var(--ms-font-display);
   }
+}
+
+@keyframes ms-heart-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  40% {
+    transform: scale(1.38);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes ms-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ms-heart-pop {
+  animation: ms-heart-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ms-image-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--ms-bg-subtle) 25%,
+    rgba(255, 255, 255, 0.55) 50%,
+    var(--ms-bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: ms-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ms-heart-pop,
+  .ms-image-shimmer {
+    animation: none;
+  }
+}
+
+/* NProgress route loading bar */
+#nprogress {
+  pointer-events: none;
+}
+
+#nprogress .bar {
+  background: var(--ms-accent, #09090b);
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.5px;
+}
+
+#nprogress .peg {
+  display: block;
+  position: absolute;
+  right: 0;
+  width: 96px;
+  height: 100%;
+  box-shadow: 0 0 10px var(--ms-accent, #09090b), 0 0 5px var(--ms-accent, #09090b);
+  opacity: 0.9;
+  transform: rotate(3deg) translate(0, -4px);
 }
 
 @layer utilities {

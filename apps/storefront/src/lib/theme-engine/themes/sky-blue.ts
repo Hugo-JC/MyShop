@@ -31,11 +31,11 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Bem-vindo a nossa loja",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Loja", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Essenciais", href: "/collections/everyday-basics" },
       { label: "Verao", href: "/collections/summer-essentials" },
       { label: "Envios", href: "/shipping" },
@@ -48,7 +48,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Design limpo, foco total no catalogo e checkout rapido sobre a arquitetura fixa Mindshop.",
     cta_label: "Ver tudo",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_sky_blue_wave.jpg",
     layout_variant: "ribbon_card",
   },

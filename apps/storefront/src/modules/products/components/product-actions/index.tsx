@@ -1,13 +1,18 @@
 "use client"
 
 import { addToCart } from "@lib/data/cart"
+import { notifyCartUpdated } from "@lib/util/cart-events"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
-import { Button, clx } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
-import { useSearchParams } from "next/navigation"
-import React, { useEffect, useMemo, useState } from "react"
+import { clx } from "@modules/common/components/ui"
+import FavoriteButton from "@modules/products/components/favorite-button"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { Check, Loader2, ShoppingBag } from "lucide-react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { toast } from "sonner"
 
 type ProductActionsProps = {
   product: HttpTypes.StoreProduct
@@ -36,10 +41,24 @@ export default function ProductActions({
   disabled,
 }: ProductActionsProps) {
   const searchParams = useSearchParams()
+  const router = useRouter()
+  const prefersReducedMotion = useReducedMotion()
   const preselectedVariantId = searchParams.get("v_id")
 
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
-  const [isAdding, setIsAdding] = useState(false)
+  const [cartStatus, setCartStatus] = useState<"idle" | "adding" | "added">(
+    "idle"
+  )
+  const [burstKey, setBurstKey] = useState(0)
+  const resetTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (product.variants?.length === 1) {
@@ -96,22 +115,45 @@ export default function ProductActions({
   })
   const selectedPrice = selectedVariant ? variantPrice : cheapestPrice
 
+  const isAdding = cartStatus === "adding"
+  const isAdded = cartStatus === "added"
+
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return
-    setIsAdding(true)
+    if (!selectedVariant?.id || isAdding) return
+
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current)
+    }
+
+    setCartStatus("adding")
     try {
-      await addToCart({
+      const updatedCart = await addToCart({
         variantId: selectedVariant.id,
         quantity: 1,
         countryCode,
       })
-    } finally {
-      setIsAdding(false)
+      setCartStatus("added")
+      setBurstKey((prev) => prev + 1)
+      notifyCartUpdated({ cart: updatedCart ?? undefined, delta: 1 })
+      router.refresh()
+      toast.success(`${product.title} adicionado ao carrinho`, {
+        action: {
+          label: "Ver carrinho",
+          onClick: () => router.push(`/${countryCode}/cart`),
+        },
+      })
+      resetTimerRef.current = window.setTimeout(
+        () => setCartStatus("idle"),
+        1800
+      )
+    } catch {
+      setCartStatus("idle")
+      toast.error("Nao foi possivel adicionar ao carrinho")
     }
   }
 
   return (
-    <div className="flex flex-col gap-y-2">
+    <div className="flex flex-col gap-y-3">
       <div>
         {(product.variants?.length ?? 0) > 1 && (
           <div className="flex flex-col gap-y-4">
@@ -178,20 +220,103 @@ export default function ProductActions({
         </div>
       )}
 
-      <Button
+      <motion.button
+        type="button"
         onClick={handleAddToCart}
         disabled={!inStock || !selectedVariant || !!disabled || isAdding}
-        variant="primary"
-        className="w-full h-11 rounded-lg bg-[var(--ms-fg-primary)] hover:opacity-90 text-[var(--ms-bg-canvas)] border-0 font-medium text-sm transition-opacity"
-        isLoading={isAdding}
+        whileTap={
+          prefersReducedMotion || !inStock || !selectedVariant || isAdding
+            ? undefined
+            : { scale: 0.985 }
+        }
+        animate={
+          !prefersReducedMotion && isAdded
+            ? { scale: [1, 1.02, 1] }
+            : { scale: 1 }
+        }
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
         data-testid="add-product-button"
+        data-status={cartStatus}
+        className={`relative overflow-visible w-full h-11 rounded-[var(--ms-radius)] px-4 inline-flex items-center justify-center gap-2 font-medium text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer select-none ${
+          isAdded
+            ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] shadow-sm"
+            : "bg-[var(--ms-fg-primary)] hover:opacity-90 text-[var(--ms-bg-canvas)]"
+        }`}
       >
-        {!selectedVariant
-          ? "Select variant"
-          : !inStock
-            ? "Out of stock"
-            : "Add to cart"}
-      </Button>
+        <AnimatePresence>
+          {!prefersReducedMotion && isAdded && burstKey > 0 && (
+            <motion.span
+              key={`btn-ring-${burstKey}`}
+              aria-hidden="true"
+              initial={{ scale: 0.96, opacity: 0.55 }}
+              animate={{ scale: 1.05, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: "easeOut" }}
+              className="pointer-events-none absolute inset-0 rounded-[var(--ms-radius)] border-2 border-[var(--ms-accent)]"
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {isAdding ? (
+            <motion.span
+              key="adding"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+              className="inline-flex items-center gap-2 whitespace-nowrap"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+              <span>Adicionando...</span>
+            </motion.span>
+          ) : isAdded ? (
+            <motion.span
+              key="added"
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.85 }}
+              animate={
+                prefersReducedMotion
+                  ? { opacity: 1, scale: 1 }
+                  : { opacity: 1, scale: [0.85, 1.08, 1] }
+              }
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-2 whitespace-nowrap"
+            >
+              <Check className="w-4 h-4" strokeWidth={2.25} />
+              <span>Adicionado ao carrinho</span>
+            </motion.span>
+          ) : (
+            <motion.span
+              key="idle"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+              className="inline-flex items-center gap-2 whitespace-nowrap"
+            >
+              <ShoppingBag className="w-4 h-4" strokeWidth={1.85} />
+              <span>
+                {!selectedVariant
+                  ? "Selecione uma opcao"
+                  : !inStock
+                    ? "Sem estoque"
+                    : "Adicionar ao carrinho"}
+              </span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+
+        <span className="sr-only" aria-live="polite">
+          {isAdded ? `${product.title} adicionado ao carrinho` : ""}
+        </span>
+      </motion.button>
+
+      <FavoriteButton
+        productId={product.id}
+        productTitle={product.title}
+        variant="button"
+      />
     </div>
   )
 }

@@ -374,11 +374,11 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "MYSHOP NOIR · Envio expresso em toda a colecao monocromatica",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Loja", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Essenciais", href: "/collections/everyday-basics" },
       { label: "Inverno", href: "/collections/winter-layers" },
       { label: "Envios", href: "/shipping" },
@@ -391,7 +391,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Silhuetas de alto contraste, entrega imediata e identidade visual criada sobre a arquitetura modular MyShop.",
     cta_label: "Explorar Colecao",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_myshop_abstract_cartoon.jpg",
     layout_variant: "full_bleed",
   },
@@ -431,11 +431,11 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Bem-vindo a nossa loja",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Loja", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Essenciais", href: "/collections/everyday-basics" },
       { label: "Verao", href: "/collections/summer-essentials" },
       { label: "Envios", href: "/shipping" },
@@ -448,7 +448,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Design limpo, foco total no catalogo e checkout rapido sobre a arquitetura fixa Mindshop.",
     cta_label: "Ver tudo",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_sky_blue_wave.jpg",
     layout_variant: "ribbon_card",
   },
@@ -488,11 +488,11 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Nova capsula monocromatica disponivel com entrega expressa",
-    href: "/store",
+    href: "/mystore",
   },
   header: {
     nav_links: [
-      { label: "Catalogo", href: "/store" },
+      { label: "MyStore", href: "/mystore" },
       { label: "Inverno", href: "/collections/winter-layers" },
       { label: "Basicos", href: "/collections/everyday-basics" },
       { label: "Devolucoes", href: "/returns" },
@@ -505,7 +505,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
     subheadline:
       "Cortes estruturados e materias-primas densas para compor um guarda-roupa funcional.",
     cta_label: "Ver Catalogo",
-    cta_href: "/store",
+    cta_href: "/mystore",
     image_url: "/images/hero_slate_minimal_campaign_1796807809547.jpg",
     layout_variant: "split_showcase",
   },

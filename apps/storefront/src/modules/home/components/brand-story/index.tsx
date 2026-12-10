@@ -1,5 +1,6 @@
 import { ThemeSettings } from "@lib/theme-engine/contracts"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SmartImage from "@modules/common/components/smart-image"
 
 type BrandStoryProps = {
   editorial: ThemeSettings["editorial"]
@@ -27,17 +28,18 @@ export default function BrandStory({
         <div
           className={
             isNoir
-              ? "small:col-span-6 overflow-hidden rounded-[var(--ms-radius)] border border-zinc-800 bg-black"
-              : "small:col-span-6 overflow-hidden rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)]"
+              ? "small:col-span-6 relative aspect-[4/3] overflow-hidden rounded-[var(--ms-radius)] border border-zinc-800 bg-black"
+              : "small:col-span-6 relative aspect-[4/3] overflow-hidden rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)]"
           }
         >
-          <img
+          <SmartImage
             src={
               editorial.image_url || "/images/hero_myshop_abstract_cartoon.jpg"
             }
             alt={editorial.title}
-            referrerPolicy="no-referrer"
-            className="w-full aspect-[4/3] object-cover object-center block"
+            fill
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover object-center"
           />
         </div>
 
@@ -71,7 +73,7 @@ export default function BrandStory({
           </p>
           <div className="pt-2 flex flex-wrap items-center gap-3.5">
             <LocalizedClientLink
-              href="/store"
+              href="/mystore"
               className={
                 isNoir
                   ? "inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold rounded-[var(--ms-radius)] bg-white text-[#09090B] hover:bg-zinc-200 transition-colors duration-200"
