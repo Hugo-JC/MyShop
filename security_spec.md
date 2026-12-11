@@ -1,6 +1,7 @@
 # Security Specification — MyStore Firestore Rules
 
 ## 1. Data Invariants
+
 1. A `UserProfile` (`/users/{userId}`) can only be read, created, or updated by the verified owner (`request.auth.uid == userId && request.auth.token.email_verified == true`) or an administrator. Self-assigned `role: "admin"` is forbidden on user creation.
 2. A `WishlistItem` (`/users/{userId}/wishlist/{productId}`) cannot exist without its parent `/users/{userId}` document, must match `isValidId(userId)` and `isValidId(productId)`, and must keep `ownerId == request.auth.uid` immutable.
 3. A `CartSession` (`/carts/{cartId}`) is scoped to `ownerId == request.auth.uid`, caps `items` at 50 entries, validates `status` transitions (locking terminal `"completed"` carts for non-admins), and never exposes PII to other users.
@@ -8,6 +9,7 @@
 5. All timestamps (`createdAt`, `updatedAt`) MUST equal `request.time`; `createdAt` and `ownerId`/`uid` are immutable after creation.
 
 ## 2. The "Dirty Dozen" Payloads (All Must Return PERMISSION_DENIED)
+
 1. **Privilege Escalation on Signup**: `POST /users/{uid}` with `role: "admin"` by non-admin.
 2. **Shadow Field Injection**: `POST /users/{uid}` with extra field `isVerified: true`.
 3. **Cross-User PII Read**: Authenticated user A reading `/users/{userB}`.

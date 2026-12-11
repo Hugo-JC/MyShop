@@ -5,6 +5,10 @@ packages:
 # pnpm 11+
 allowBuilds:
   "@medusajs/telemetry": true
+  "@swc/core": set this to true or false
+  esbuild: set this to true or false
+  msgpackr-extract: set this to true or false
+  unrs-resolver: set this to true or false
 
 # pnpm 10.x
 onlyBuiltDependencies:
