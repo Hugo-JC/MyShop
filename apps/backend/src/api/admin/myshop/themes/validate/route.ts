@@ -2,18 +2,13 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { validateMindshopTheme } from "../../../../../lib/theme-guardrails"
-import { ValidateThemeSchema } from "../../middlewares"
+import { ValidateThemeSchema } from "../../../mystore/middlewares"
+import { POST as postMystoreValidate } from "../../../mystore/themes/validate/route"
 
 export async function POST(
   req: AuthenticatedMedusaRequest<ValidateThemeSchema>,
   res: MedusaResponse
 ) {
-  const { settings, sections } = req.validatedBody
-  const result = validateMindshopTheme(settings, sections)
-
-  return res.status(200).json({
-    valid: result.valid,
-    report: result.report,
-  })
+  res.setHeader("Deprecation", "true")
+  return postMystoreValidate(req, res)
 }

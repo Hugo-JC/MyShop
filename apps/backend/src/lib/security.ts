@@ -287,6 +287,95 @@ export function hashGuestToken(rawId: string): string {
   return crypto.createHash("sha256").update(rawId).digest("hex")
 }
 
+export const GUEST_WISHLIST_COOKIE = "_mystore_wl_guest"
+export const LEGACY_GUEST_WISHLIST_COOKIE = "_myshop_wl_guest"
+
+export function readVerifiedGuestId(req: MedusaRequest): string | null {
+  const raw =
+    readCookie(req, GUEST_WISHLIST_COOKIE) ||
+    readCookie(req, LEGACY_GUEST_WISHLIST_COOKIE)
+  return verifyGuestToken(raw)
+}
+
+export function createNewGuestId(): string {
+  return crypto.randomBytes(18).toString("base64url")
+}
+
+export function issueGuestWishlistCookie(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  rawId: string
+): void {
+  const signed = signGuestToken(rawId)
+  setIframeSafeCookie(req, res, GUEST_WISHLIST_COOKIE, signed, 60 * 60 * 24 * 30)
+}
+
+export function clearGuestWishlistCookie(
+  req: MedusaRequest,
+  res: MedusaResponse
+): void {
+  setIframeSafeCookie(req, res, GUEST_WISHLIST_COOKIE, "", 0)
+  setIframeSafeCookie(req, res, LEGACY_GUEST_WISHLIST_COOKIE, "", 0)
+}
+
+export function signPreviewToken(
+  storeId: string,
+  slug: string,
+  ttlSeconds = 900
+): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds
+  const payload = Buffer.from(
+    JSON.stringify({ storeId, slug: slug.toLowerCase(), exp })
+  ).toString("base64url")
+  const sig = crypto
+    .createHmac("sha256", getBackendEnv().PREVIEW_SECRET)
+    .update(payload)
+    .digest("base64url")
+  return `${payload}.${sig}`
+}
+
+export function verifyPreviewToken(
+  token: string | undefined,
+  storeId: string,
+  slug: string
+): boolean {
+  if (!token || !token.includes(".")) {
+    return false
+  }
+  const [payload, sig] = token.split(".")
+  if (!payload || !sig) {
+    return false
+  }
+  const expectedSig = crypto
+    .createHmac("sha256", getBackendEnv().PREVIEW_SECRET)
+    .update(payload)
+    .digest("base64url")
+
+  const sigBuf = Buffer.from(sig)
+  const expectedBuf = Buffer.from(expectedSig)
+  if (sigBuf.length !== expectedBuf.length) {
+    return false
+  }
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return false
+  }
+
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as { storeId?: string; slug?: string; exp?: number }
+    if (!decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) {
+      return false
+    }
+    return (
+      decoded.storeId === storeId &&
+      decoded.slug === slug.toLowerCase()
+    )
+  } catch {
+    return false
+  }
+}
+
 export function normalizeSafeHost(raw?: string): string | undefined {
   if (!raw) return undefined
   const host = raw.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "")

@@ -24,6 +24,11 @@ const EnvSchema = z.object({
     .trim()
     .min(8)
     .default("mystore-dev-cookie-secret-change-me"),
+  PREVIEW_SECRET: z
+    .string()
+    .trim()
+    .min(8)
+    .default("mystore-dev-preview-secret-change-me"),
   TRUSTED_HOSTS: z
     .string()
     .trim()
@@ -57,10 +62,11 @@ export function getBackendEnv(): BackendEnv {
     }
     if (
       env.JWT_SECRET.includes("change-me") ||
-      env.COOKIE_SECRET.includes("change-me")
+      env.COOKIE_SECRET.includes("change-me") ||
+      env.PREVIEW_SECRET.includes("change-me")
     ) {
       throw new Error(
-        "JWT_SECRET and COOKIE_SECRET must be rotated before running in production"
+        "JWT_SECRET, COOKIE_SECRET, and PREVIEW_SECRET must be rotated before running in production"
       )
     }
   }

@@ -97,19 +97,35 @@ export async function middleware(request: NextRequest) {
   const tenantSlug =
     rawTenant && /^[a-z0-9-]+$/.test(rawTenant) ? rawTenant : undefined
   const previewParam = request.nextUrl.searchParams.get("preview")?.trim().toLowerCase()
+  const previewTokenParam = request.nextUrl.searchParams.get("preview_token")?.trim()
 
   const requestHeaders = new Headers(request.headers)
   if (tenantSlug) {
-    requestHeaders.set("x-myshop-tenant", tenantSlug)
+    requestHeaders.set("x-mystore-tenant", tenantSlug)
   }
   if (previewParam === "draft") {
-    requestHeaders.set("x-myshop-preview", "draft")
+    requestHeaders.set("x-mystore-preview", "draft")
+  }
+  if (previewTokenParam) {
+    requestHeaders.set("x-mystore-preview-token", previewTokenParam)
   }
 
   const cacheIdCookie =
     request.cookies.get("_mystore_cache_id") ??
     request.cookies.get("_medusa_cache_id")
   const cacheId = cacheIdCookie?.value || crypto.randomUUID()
+
+  const isHttps =
+    request.nextUrl.protocol === "https:" ||
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https" ||
+    process.env.NODE_ENV === "production"
+
+  const cookieFlags = {
+    path: "/",
+    sameSite: (isHttps ? "none" : "lax") as "none" | "lax",
+    secure: isHttps,
+    ...(isHttps ? { partitioned: true } : {}),
+  }
 
   const regionMap = await getRegionMap(cacheId)
   const countryCode = await getCountryCode(request, regionMap)
@@ -136,12 +152,13 @@ export async function middleware(request: NextRequest) {
 
     if (!cacheIdCookie) {
       response.cookies.set("_mystore_cache_id", cacheId, {
+        ...cookieFlags,
         maxAge: 60 * 60 * 24,
       })
     }
     if (tenantSlug) {
-      response.cookies.set("_myshop_tenant", tenantSlug, {
-        path: "/",
+      response.cookies.set("_mystore_tenant", tenantSlug, {
+        ...cookieFlags,
         maxAge: 60 * 60 * 24 * 30,
       })
     }
@@ -155,9 +172,15 @@ export async function middleware(request: NextRequest) {
   const redirectUrl = `${request.nextUrl.origin}/${country}${redirectPath}${queryString}`
 
   const redirectRes = NextResponse.redirect(redirectUrl, 307)
+  if (!cacheIdCookie) {
+    redirectRes.cookies.set("_mystore_cache_id", cacheId, {
+      ...cookieFlags,
+      maxAge: 60 * 60 * 24,
+    })
+  }
   if (tenantSlug) {
-    redirectRes.cookies.set("_myshop_tenant", tenantSlug, {
-      path: "/",
+    redirectRes.cookies.set("_mystore_tenant", tenantSlug, {
+      ...cookieFlags,
       maxAge: 60 * 60 * 24 * 30,
     })
   }

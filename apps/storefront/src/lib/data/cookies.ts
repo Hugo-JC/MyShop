@@ -1,5 +1,63 @@
 import "server-only"
-import { cookies as nextCookies } from "next/headers"
+import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
+
+export const WISHLIST_GUEST_COOKIE = "_mystore_wl_guest"
+export const LEGACY_WISHLIST_GUEST_COOKIE = "_myshop_wl_guest"
+
+export async function isHttpsContext(): Promise<boolean> {
+  try {
+    const reqHeaders = await nextHeaders()
+    const forwardedProto = reqHeaders
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      ?.toLowerCase()
+    if (forwardedProto === "https") return true
+    if (forwardedProto === "http") return false
+
+    const origin = reqHeaders.get("origin") || reqHeaders.get("referer") || ""
+    if (origin.startsWith("https://")) return true
+  } catch {
+    // Ignore when called outside request header context
+  }
+
+  return (
+    Boolean(process.env.NEXT_PUBLIC_BASE_URL?.startsWith("https://")) ||
+    process.env.NODE_ENV === "production"
+  )
+}
+
+export async function getCookieSecurityOptions(overrides?: {
+  httpOnly?: boolean
+  maxAge?: number
+}) {
+  const isHttps = await isHttpsContext()
+  const configuredSameSite = process.env.COOKIE_SAME_SITE
+    ?.trim()
+    .toLowerCase() as "lax" | "strict" | "none" | undefined
+
+  const sameSite: "lax" | "strict" | "none" =
+    configuredSameSite === "none" ||
+    configuredSameSite === "lax" ||
+    configuredSameSite === "strict"
+      ? configuredSameSite === "none" && !isHttps
+        ? "lax"
+        : configuredSameSite
+      : isHttps
+        ? "none"
+        : "lax"
+
+  const secure = sameSite === "none" ? true : isHttps
+
+  return {
+    path: "/",
+    httpOnly: overrides?.httpOnly ?? true,
+    sameSite,
+    secure,
+    ...(secure && sameSite === "none" ? { partitioned: true } : {}),
+    ...(overrides?.maxAge !== undefined ? { maxAge: overrides.maxAge } : {}),
+  }
+}
 
 export const getAuthHeaders = async (): Promise<
   { authorization: string } | Record<string, never>
@@ -16,6 +74,26 @@ export const getAuthHeaders = async (): Promise<
     return { authorization: `Bearer ${token}` }
   } catch {
     return {}
+  }
+}
+
+export const getWishlistGuestCookie = async (): Promise<{
+  name: string
+  value: string
+} | null> => {
+  try {
+    const cookies = await nextCookies()
+    const canonical = cookies.get(WISHLIST_GUEST_COOKIE)?.value
+    if (canonical) {
+      return { name: WISHLIST_GUEST_COOKIE, value: canonical }
+    }
+    const legacy = cookies.get(LEGACY_WISHLIST_GUEST_COOKIE)?.value
+    if (legacy) {
+      return { name: LEGACY_WISHLIST_GUEST_COOKIE, value: legacy }
+    }
+    return null
+  } catch {
+    return null
   }
 }
 
@@ -52,27 +130,20 @@ export const getCacheOptions = async (
   return { tags: [`${cacheTag}`] }
 }
 
-// `sameSite: "lax"` rather than `"strict"`: the customer returns from a
-// redirect-based payment method (iDEAL, Bancontact, ...) via a cross-site
-// top-level navigation.
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_jwt", token, {
-    maxAge: 60 * 60 * 24 * 7,
+  const opts = await getCookieSecurityOptions({
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 7,
   })
+  cookies.set("_mystore_jwt", token, opts)
 }
 
 export const removeAuthToken = async () => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_jwt", "", {
-    maxAge: -1,
-  })
-  cookies.set("_medusa_jwt", "", {
-    maxAge: -1,
-  })
+  const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
+  cookies.set("_mystore_jwt", "", opts)
+  cookies.set("_medusa_jwt", "", opts)
 }
 
 export type PendingCustomer = {
@@ -84,12 +155,11 @@ export type PendingCustomer = {
 
 export const setPendingCustomer = async (customer: PendingCustomer) => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_pending_customer", JSON.stringify(customer), {
-    maxAge: 60 * 60 * 24,
+  const opts = await getCookieSecurityOptions({
     httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24,
   })
+  cookies.set("_mystore_pending_customer", JSON.stringify(customer), opts)
 }
 
 export const getPendingCustomer = async (): Promise<PendingCustomer | null> => {
@@ -111,12 +181,9 @@ export const getPendingCustomer = async (): Promise<PendingCustomer | null> => {
 
 export const removePendingCustomer = async () => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_pending_customer", "", {
-    maxAge: -1,
-  })
-  cookies.set("_medusa_pending_customer", "", {
-    maxAge: -1,
-  })
+  const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
+  cookies.set("_mystore_pending_customer", "", opts)
+  cookies.set("_medusa_pending_customer", "", opts)
 }
 
 export const getCartId = async () => {
@@ -129,20 +196,16 @@ export const getCartId = async () => {
 
 export const setCartId = async (cartId: string) => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_cart_id", cartId, {
-    maxAge: 60 * 60 * 24 * 7,
+  const opts = await getCookieSecurityOptions({
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 7,
   })
+  cookies.set("_mystore_cart_id", cartId, opts)
 }
 
 export const removeCartId = async () => {
   const cookies = await nextCookies()
-  cookies.set("_mystore_cart_id", "", {
-    maxAge: -1,
-  })
-  cookies.set("_medusa_cart_id", "", {
-    maxAge: -1,
-  })
+  const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
+  cookies.set("_mystore_cart_id", "", opts)
+  cookies.set("_medusa_cart_id", "", opts)
 }

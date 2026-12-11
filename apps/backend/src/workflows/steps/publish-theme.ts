@@ -1,5 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
+import { enqueueBackgroundJob } from "../../lib/queue"
 import { validateMindshopTheme, wrapSections } from "../../lib/theme-guardrails"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
@@ -70,6 +72,14 @@ export const publishThemeStep = createStep(
       validation_report: reportRecord,
       published_by: input.published_by,
       published_at: new Date(),
+    })
+
+    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await enqueueBackgroundJob("theme-snapshots", "theme.published", {
+      store_id: input.store_id,
+      publication_id: publication.id,
+      revision: nextRevision,
+      theme_id: current.theme_id,
     })
 
     return new StepResponse(

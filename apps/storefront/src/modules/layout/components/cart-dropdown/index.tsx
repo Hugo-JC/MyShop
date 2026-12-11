@@ -1,6 +1,5 @@
 "use client"
 
-import { Popover, PopoverPanel, Transition } from "@headlessui/react"
 import { retrieveCart } from "@lib/data/cart"
 import { CART_UPDATED_EVENT, CartUpdatedDetail } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
@@ -13,7 +12,7 @@ import Thumbnail from "@modules/products/components/thumbnail"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { ShoppingBag } from "lucide-react"
 import { usePathname } from "next/navigation"
-import { Fragment, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const countItems = (cart?: HttpTypes.StoreCart | null) =>
   cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
@@ -145,7 +144,7 @@ const CartDropdown = ({
       onMouseEnter={openAndCancel}
       onMouseLeave={close}
     >
-      <Popover className="relative h-full flex items-center">
+      <div className="relative h-full flex items-center">
         <LocalizedClientLink
           className="relative inline-flex items-center gap-2 h-10 px-2.5 sm:px-3 rounded-md text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150 whitespace-nowrap shrink-0"
           href="/cart"
@@ -208,21 +207,16 @@ const CartDropdown = ({
           </span>
         </LocalizedClientLink>
 
-        <Transition
-          show={cartDropdownOpen}
-          as={Fragment}
-          enter="transition ease-out duration-200"
-          enterFrom="opacity-0 translate-y-1"
-          enterTo="opacity-100 translate-y-0"
-          leave="transition ease-in duration-150"
-          leaveFrom="opacity-100 translate-y-0"
-          leaveTo="opacity-0 translate-y-1"
-        >
-          <PopoverPanel
-            static
-            className="hidden small:block absolute top-[calc(100%+1px)] right-0 bg-[var(--ms-bg-surface)] border border-[var(--ms-border-subtle)] rounded-b-[var(--ms-radius)] shadow-lg w-[420px] text-[var(--ms-fg-primary)]"
-            data-testid="nav-cart-dropdown"
-          >
+        <AnimatePresence>
+          {cartDropdownOpen && (
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: 6 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="hidden small:block absolute top-[calc(100%+1px)] right-0 bg-[var(--ms-bg-surface)] border border-[var(--ms-border-subtle)] rounded-b-[var(--ms-radius)] shadow-lg w-[420px] text-[var(--ms-fg-primary)]"
+              data-testid="nav-cart-dropdown"
+            >
             <div className="p-4 flex items-center justify-between border-b border-[var(--ms-border-subtle)]">
               <h3 className="text-base font-semibold">Carrinho</h3>
               <span className="text-xs text-[var(--ms-fg-muted)] tabular-nums">
@@ -349,9 +343,10 @@ const CartDropdown = ({
                 </div>
               </div>
             )}
-          </PopoverPanel>
-        </Transition>
-      </Popover>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

@@ -2,21 +2,12 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import publishThemeWorkflow from "../../../../../../../workflows/publish-theme"
+import { POST as postMystorePublish } from "../../../../../mystore/stores/[id]/theme/publish/route"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ) {
-  const { id } = req.params
-  const actorId = req.auth_context?.actor_id || "admin"
-
-  const { result } = await publishThemeWorkflow(req.scope).run({
-    input: {
-      store_id: id,
-      published_by: actorId,
-    },
-  })
-
-  return res.status(200).json(result)
+  res.setHeader("Deprecation", "true")
+  return postMystorePublish(req, res)
 }

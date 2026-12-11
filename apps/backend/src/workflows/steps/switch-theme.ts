@@ -1,5 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
+import { enqueueBackgroundJob } from "../../lib/queue"
 import {
   SectionInstance,
   ThemeSettings,
@@ -106,6 +108,14 @@ export const switchThemeStep = createStep(
           }
         : {}),
       validation_report: reportRecord,
+    })
+
+    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await enqueueBackgroundJob("theme-snapshots", "theme.switched", {
+      store_id: input.store_id,
+      theme_id: release.theme_id,
+      theme_version: release.version,
+      publish_immediately: Boolean(input.publish_immediately),
     })
 
     return new StepResponse(updated, previousState)

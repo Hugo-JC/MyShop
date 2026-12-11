@@ -1,5 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
 import {
   SectionInstance,
   ThemeSettings,
@@ -48,6 +49,8 @@ export const saveThemeDraftStep = createStep(
       validation_report:
         input.report as unknown as Record<string, unknown>,
     })
+
+    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
 
     return new StepResponse(updated, previousDraft)
   },

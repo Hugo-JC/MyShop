@@ -1,26 +1,20 @@
 "use client"
 
-import {
-  Dialog,
-  DialogPanel,
-  DialogTitle,
-  Transition,
-  TransitionChild,
-} from "@headlessui/react"
 import { Locale } from "@lib/data/locales"
+import { useWishlistIds } from "@lib/data/wishlist-client"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MyShopLogo from "@modules/common/components/myshop-logo"
 import { Text, clx } from "@modules/common/components/ui"
-import {
-  FAVORITES_UPDATED_EVENT,
-  readFavoriteIds,
-} from "@modules/layout/components/wishlist-nav-link"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { ChevronRight, Heart, Menu, X } from "lucide-react"
-import { Fragment, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
 import CountrySelect from "../country-select"
 import LanguageSelect from "../language-select"
+
+const emptySubscribe = () => () => {}
 
 const SideMenuItems: { label: string; href: string; showFavCount?: boolean }[] = [
   { label: "Inicio", href: "/" },
@@ -49,34 +43,52 @@ const SideMenu = ({
   logoUrl,
 }: SideMenuProps) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [favCount, setFavCount] = useState(0)
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
+  const { favoriteIds } = useWishlistIds()
+  const favCount = favoriteIds.length
+  const prefersReducedMotion = useReducedMotion()
   const countryToggleState = useToggleState()
   const languageToggleState = useToggleState()
 
-  useEffect(() => {
-    const sync = () => setFavCount(readFavoriteIds().length)
-    sync()
-    window.addEventListener(FAVORITES_UPDATED_EVENT, sync)
-    window.addEventListener("storage", sync)
-    return () => {
-      window.removeEventListener(FAVORITES_UPDATED_EVENT, sync)
-      window.removeEventListener("storage", sync)
-    }
-  }, [])
+  const closeCountry = countryToggleState.close
+  const closeLanguage = languageToggleState.close
 
   const open = () => setIsOpen(true)
-  const close = () => {
-    countryToggleState.close()
-    languageToggleState.close()
+  const close = useCallback(() => {
+    closeCountry()
+    closeLanguage()
     setIsOpen(false)
-  }
+  }, [closeCountry, closeLanguage])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close()
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener("keydown", onKeyDown)
+    }
+  }, [isOpen, close])
 
   return (
     <div className="h-full flex items-center">
       <button
         type="button"
         data-no-progress
-        onClick={open}
+        onClick={() => (isOpen ? close() : open())}
         data-testid="nav-menu-button"
         aria-label={isOpen ? "Fechar menu" : "Abrir menu"}
         aria-expanded={isOpen}
@@ -86,46 +98,39 @@ const SideMenu = ({
         <Menu className="w-5 h-5" strokeWidth={1.85} />
       </button>
 
-      <Transition show={isOpen} as={Fragment}>
-        <Dialog
-          as="div"
-          id="store-navigation-menu"
-          className="relative z-[200]"
-          onClose={close}
-        >
-          <TransitionChild
-            as={Fragment}
-            enter="ease-out duration-200"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-150"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div
-              className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
-              data-testid="side-menu-backdrop"
-            />
-          </TransitionChild>
-
-          <div className="fixed inset-0 overflow-hidden">
-            <div className="pointer-events-none fixed inset-y-0 left-0 flex max-w-full pr-10">
-              <TransitionChild
-                as={Fragment}
-                enter="transform transition ease-out duration-250"
-                enterFrom="-translate-x-full"
-                enterTo="translate-x-0"
-                leave="transform transition ease-in duration-200"
-                leaveFrom="translate-x-0"
-                leaveTo="-translate-x-full"
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {isOpen && (
+              <div
+                id="store-navigation-menu"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="side-menu-title"
+                className="fixed inset-0 z-[250] flex"
               >
-                <DialogPanel
+                <motion.div
+                  aria-hidden="true"
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={close}
+                  className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
+                  data-testid="side-menu-backdrop"
+                />
+
+                <motion.aside
+                  initial={prefersReducedMotion ? false : { x: "-100%" }}
+                  animate={{ x: 0 }}
+                  exit={prefersReducedMotion ? undefined : { x: "-100%" }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                   data-testid="nav-menu-popup"
                   data-lenis-prevent
-                  className="pointer-events-auto w-[min(86vw,360px)] h-full bg-[#09090B] text-white border-r border-zinc-800 shadow-2xl flex flex-col justify-between p-6"
+                  className="relative z-10 w-[min(86vw,360px)] h-full bg-[#09090B] text-white border-r border-zinc-800 shadow-2xl flex flex-col justify-between p-6"
                 >
                   <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-                    <DialogTitle as="div">
+                    <div id="side-menu-title">
                       <LocalizedClientLink
                         href="/"
                         onClick={close}
@@ -138,14 +143,14 @@ const SideMenu = ({
                           size="sm"
                         />
                       </LocalizedClientLink>
-                    </DialogTitle>
+                    </div>
                     <button
                       type="button"
                       data-no-progress
                       data-testid="close-menu-button"
                       onClick={close}
                       aria-label="Fechar menu"
-                      className="h-10 w-10 inline-flex items-center justify-center rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <X className="w-5 h-5" strokeWidth={1.85} />
                     </button>
@@ -230,12 +235,12 @@ const SideMenu = ({
                       &copy; {new Date().getFullYear()} {storeName}. Powered by MyStore.
                     </Text>
                   </div>
-                </DialogPanel>
-              </TransitionChild>
-            </div>
-          </div>
-        </Dialog>
-      </Transition>
+                </motion.aside>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   )
 }

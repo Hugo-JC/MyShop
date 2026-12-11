@@ -7,39 +7,20 @@ import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SmartImage from "@modules/common/components/smart-image"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
-import {
-  FAVORITES_UPDATED_EVENT,
-  readFavoriteIds,
-} from "@modules/layout/components/wishlist-nav-link"
+import { useWishlistIds } from "@lib/data/wishlist-client"
 import FavoriteButton from "@modules/products/components/favorite-button"
 import { ProductGridSkeleton } from "@modules/products/components/product-skeleton"
 import QuickCartButton from "@modules/products/components/quick-cart-button"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowRight, Heart } from "lucide-react"
-import { useEffect, useState } from "react"
 
 export default function FavoritesTemplate({
   region,
 }: {
   region: HttpTypes.StoreRegion
 }) {
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([])
-  const [hydrated, setHydrated] = useState(false)
-
-  useEffect(() => {
-    const sync = () => {
-      setFavoriteIds(readFavoriteIds())
-      setHydrated(true)
-    }
-    sync()
-    window.addEventListener(FAVORITES_UPDATED_EVENT, sync)
-    window.addEventListener("storage", sync)
-    return () => {
-      window.removeEventListener(FAVORITES_UPDATED_EVENT, sync)
-      window.removeEventListener("storage", sync)
-    }
-  }, [])
+  const { favoriteIds, hydrated } = useWishlistIds()
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["favorites", region.id, favoriteIds],
@@ -155,7 +136,10 @@ export default function FavoritesTemplate({
                           </div>
                         )}
                       </LocalizedClientLink>
-                      <div className="absolute top-2 right-2 z-30" data-no-progress>
+                      <div
+                        className="absolute top-2.5 right-2.5 z-30 isolate pointer-events-auto"
+                        data-no-progress
+                      >
                         <FavoriteButton
                           productId={product.id}
                           productTitle={product.title}

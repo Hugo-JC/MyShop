@@ -1,5 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
+import { enqueueBackgroundJob } from "../../lib/queue"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -61,6 +63,14 @@ export const rollbackThemeStep = createStep(
       validation_report: publication.validation_report,
       published_by: input.published_by,
       published_at: new Date(),
+    })
+
+    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await enqueueBackgroundJob("theme-snapshots", "theme.rolled_back", {
+      store_id: input.store_id,
+      restored_publication_id: input.publication_id,
+      new_publication_id: newPublication.id,
+      revision: nextRevision,
     })
 
     return new StepResponse(

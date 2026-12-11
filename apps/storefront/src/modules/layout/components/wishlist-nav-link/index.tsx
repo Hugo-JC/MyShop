@@ -1,43 +1,27 @@
 "use client"
 
+import {
+  FAVORITES_STORAGE_KEY,
+  FAVORITES_UPDATED_EVENT,
+  LEGACY_FAVORITES_STORAGE_KEY,
+  readFavoriteIds,
+  useWishlistIds,
+} from "@lib/data/wishlist-client"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { Heart } from "lucide-react"
-import { useEffect, useState } from "react"
 
-export const FAVORITES_STORAGE_KEY = "mystore_favorites_v1"
-export const LEGACY_FAVORITES_STORAGE_KEY = "myshop_favorites_v1"
-export const FAVORITES_UPDATED_EVENT = "mystore:favorites-updated"
-
-export function readFavoriteIds(): string[] {
-  if (typeof window === "undefined") return []
-  try {
-    const raw =
-      window.localStorage.getItem(FAVORITES_STORAGE_KEY) ||
-      window.localStorage.getItem(LEGACY_FAVORITES_STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === "string")
-      : []
-  } catch {
-    return []
-  }
+export {
+  FAVORITES_STORAGE_KEY,
+  FAVORITES_UPDATED_EVENT,
+  LEGACY_FAVORITES_STORAGE_KEY,
+  readFavoriteIds,
 }
 
 export default function WishlistNavLink() {
-  const [count, setCount] = useState(0)
+  const { favoriteIds } = useWishlistIds()
+  const count = favoriteIds.length
   const prefersReducedMotion = useReducedMotion()
-
-  useEffect(() => {
-    const sync = () => setCount(readFavoriteIds().length)
-    sync()
-    window.addEventListener(FAVORITES_UPDATED_EVENT, sync)
-    window.addEventListener("storage", sync)
-    return () => {
-      window.removeEventListener(FAVORITES_UPDATED_EVENT, sync)
-      window.removeEventListener("storage", sync)
-    }
-  }, [])
 
   return (
     <LocalizedClientLink

@@ -1,16 +1,8 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MYSHOP_MODULE } from "../../../../modules/myshop"
-import MyshopModuleService from "../../../../modules/myshop/service"
+import { GET as getMystoreThemes } from "../../mystore/themes/route"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-
-  const releases = await myshopService.listThemeReleases({
-    release_status: "published",
-  })
-
-  return res.status(200).json({
-    themes: releases,
-    count: releases.length,
-  })
+  res.setHeader("Deprecation", "true")
+  res.setHeader("Link", '</store/mystore/themes>; rel="successor-version"')
+  return getMystoreThemes(req, res)
 }
