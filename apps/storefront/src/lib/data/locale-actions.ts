@@ -3,7 +3,12 @@
 import { sdk } from "@lib/config"
 import { revalidateTag } from "next/cache"
 import { cookies as nextCookies } from "next/headers"
-import { getAuthHeaders, getCacheTag, getCartId } from "./cookies"
+import {
+  getAuthHeaders,
+  getCacheTag,
+  getCartId,
+  getCookieSecurityOptions,
+} from "./cookies"
 
 const LOCALE_COOKIE_NAME = "_mystore_locale"
 const LEGACY_LOCALE_COOKIE_NAME = "_medusa_locale"
@@ -29,12 +34,11 @@ export const getLocale = async (): Promise<string | null> => {
  */
 export const setLocaleCookie = async (locale: string) => {
   const cookies = await nextCookies()
-  cookies.set(LOCALE_COOKIE_NAME, locale, {
-    maxAge: 60 * 60 * 24 * 365, // 1 year
+  const opts = await getCookieSecurityOptions({
     httpOnly: false, // Allow client-side access
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 365, // 1 year
   })
+  cookies.set(LOCALE_COOKIE_NAME, locale, opts)
 }
 
 /**

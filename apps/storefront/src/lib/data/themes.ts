@@ -56,25 +56,37 @@ export type AdminMyshopStoreDTO = {
   publications: AdminPublicationDTO[]
 }
 
-export const TENANT_COOKIE_NAME = "_myshop_tenant"
+export const TENANT_COOKIE_NAME = "_mystore_tenant"
+export const LEGACY_TENANT_COOKIE_NAME = "_myshop_tenant"
 
 export async function getActiveTenantIdentifier(): Promise<{
   tenant?: string
   host?: string
   preview?: boolean
+  previewToken?: string
 }> {
   try {
     const cookieStore = await cookies()
-    const tenantCookie = cookieStore.get(TENANT_COOKIE_NAME)?.value
+    const tenantCookie =
+      cookieStore.get(TENANT_COOKIE_NAME)?.value ??
+      cookieStore.get(LEGACY_TENANT_COOKIE_NAME)?.value
     const reqHeaders = await headers()
-    const headerTenant = reqHeaders.get("x-myshop-tenant") || undefined
-    const preview = reqHeaders.get("x-myshop-preview") === "draft"
+    const headerTenant =
+      reqHeaders.get("x-mystore-tenant") ||
+      reqHeaders.get("x-myshop-tenant") ||
+      undefined
+    const preview =
+      (reqHeaders.get("x-mystore-preview") ||
+        reqHeaders.get("x-myshop-preview")) === "draft"
+    const previewToken =
+      reqHeaders.get("x-mystore-preview-token") || undefined
     const host =
       reqHeaders.get("x-forwarded-host") || reqHeaders.get("host") || undefined
     return {
       tenant: headerTenant || tenantCookie || undefined,
       host,
       preview,
+      previewToken,
     }
   } catch {
     return {}
@@ -85,6 +97,7 @@ export async function resolveTenantTheme(override?: {
   tenant?: string
   host?: string
   preview?: boolean
+  previewToken?: string
 }): Promise<ResolvedTenantTheme> {
   const detected =
     override?.tenant || override?.host
@@ -95,6 +108,9 @@ export async function resolveTenantTheme(override?: {
   if (detected.tenant) query.tenant = detected.tenant
   if (detected.host) query.host = detected.host
   if (override?.preview ?? detected.preview) query.preview = "draft"
+  if (override?.previewToken ?? detected.previewToken) {
+    query.preview_token = (override?.previewToken ?? detected.previewToken)!
+  }
 
   try {
     const res = await sdk.client.fetch<ResolvedTenantTheme>(

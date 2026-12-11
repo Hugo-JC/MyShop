@@ -7,6 +7,7 @@ import type {
   AdminThemeReleaseDTO,
 } from "@lib/data/themes"
 import { TENANT_COOKIE_NAME } from "@lib/data/themes"
+import { getCookieSecurityOptions } from "@lib/data/cookies"
 import type {
   SectionInstance,
   ThemeSettings,
@@ -20,10 +21,11 @@ export async function setActiveTenantCookieAction(
 ): Promise<{ ok: true; tenant: string }> {
   const cleanSlug = tenantSlug.trim().toLowerCase()
   const cookieStore = await cookies()
-  cookieStore.set(TENANT_COOKIE_NAME, cleanSlug, {
-    path: "/",
+  const opts = await getCookieSecurityOptions({
+    httpOnly: false,
     maxAge: 60 * 60 * 24 * 30,
   })
+  cookieStore.set(TENANT_COOKIE_NAME, cleanSlug, opts)
   revalidatePath("/", "layout")
   return { ok: true, tenant: cleanSlug }
 }
@@ -72,10 +74,11 @@ export async function provisionTenantStoreAction(input: {
 
   if (res.store?.slug) {
     const cookieStore = await cookies()
-    cookieStore.set(TENANT_COOKIE_NAME, res.store.slug, {
-      path: "/",
+    const opts = await getCookieSecurityOptions({
+      httpOnly: false,
       maxAge: 60 * 60 * 24 * 30,
     })
+    cookieStore.set(TENANT_COOKIE_NAME, res.store.slug, opts)
   }
   revalidatePath("/", "layout")
   return res

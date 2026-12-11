@@ -2,11 +2,18 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { GET as getAdminThemes } from "../../myshop/themes/route"
+import { MYSHOP_MODULE } from "../../../../modules/myshop"
+import MyshopModuleService from "../../../../modules/myshop/service"
 
 export async function GET(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ) {
-  return getAdminThemes(req, res)
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const themes = await myshopService.listThemeReleases()
+
+  return res.status(200).json({
+    themes,
+    count: themes.length,
+  })
 }

@@ -88,10 +88,20 @@ export async function invalidateCachePrefix(prefix: string): Promise<number> {
   const redis = getCacheRedis()
   if (redis) {
     try {
-      const keys = await redis.keys(`${prefix}*`)
-      if (keys.length > 0) {
-        deleted += await redis.del(...keys)
-      }
+      let cursor = "0"
+      do {
+        const [nextCursor, keys] = await redis.scan(
+          cursor,
+          "MATCH",
+          `${prefix}*`,
+          "COUNT",
+          100
+        )
+        cursor = nextCursor
+        if (keys.length > 0) {
+          deleted += await redis.del(...keys)
+        }
+      } while (cursor !== "0")
     } catch {
       // ignore redis errors
     }

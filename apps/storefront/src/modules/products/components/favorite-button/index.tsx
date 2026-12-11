@@ -1,14 +1,13 @@
 "use client"
 
 import {
-  FAVORITES_STORAGE_KEY,
-  FAVORITES_UPDATED_EVENT,
-  readFavoriteIds,
-} from "@modules/layout/components/wishlist-nav-link"
+  toggleWishlistFavorite,
+  useWishlistIds,
+} from "@lib/data/wishlist-client"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { Heart } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
-import React, { useEffect, useState } from "react"
+import React, { useState } from "react"
 import { toast } from "sonner"
 
 type FavoriteButtonProps = {
@@ -24,49 +23,26 @@ export default function FavoriteButton({
   variant = "icon",
   className = "",
 }: FavoriteButtonProps) {
-  const [isFavorite, setIsFavorite] = useState(false)
+  const { favoriteIds } = useWishlistIds()
+  const isFavorite = favoriteIds.includes(productId)
   const [burstKey, setBurstKey] = useState(0)
+  const [isSyncing, setIsSyncing] = useState(false)
   const prefersReducedMotion = useReducedMotion()
   const router = useRouter()
   const params = useParams<{ countryCode?: string }>()
   const countryCode = params?.countryCode || "dk"
 
-  useEffect(() => {
-    const sync = () => {
-      setIsFavorite(readFavoriteIds().includes(productId))
-    }
-    sync()
-    window.addEventListener(FAVORITES_UPDATED_EVENT, sync)
-    window.addEventListener("storage", sync)
-    return () => {
-      window.removeEventListener(FAVORITES_UPDATED_EVENT, sync)
-      window.removeEventListener("storage", sync)
-    }
-  }, [productId])
-
   const stopEventPropagation = (e: React.SyntheticEvent) => {
     e.stopPropagation()
   }
 
-  const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleToggle = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()
     e.stopPropagation()
+    if (isSyncing) return
 
-    const current = readFavoriteIds()
-    const exists = current.includes(productId)
-    const next = exists
-      ? current.filter((id) => id !== productId)
-      : [...current, productId]
-
-    try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next))
-    } catch {
-      // ignore quota/private mode errors
-    }
-
-    const nextActive = !exists
-    setIsFavorite(nextActive)
-    if (nextActive) {
+    const willActivate = !isFavorite
+    if (willActivate) {
       setBurstKey((prev) => prev + 1)
       toast.success(`${productTitle} adicionado aos favoritos`, {
         action: {
@@ -78,7 +54,12 @@ export default function FavoriteButton({
       toast(`${productTitle} removido dos favoritos`)
     }
 
-    window.dispatchEvent(new CustomEvent(FAVORITES_UPDATED_EVENT))
+    setIsSyncing(true)
+    try {
+      await toggleWishlistFavorite(productId)
+    } finally {
+      setIsSyncing(false)
+    }
   }
 
   if (variant === "button") {
@@ -98,7 +79,7 @@ export default function FavoriteButton({
             : `Adicionar ${productTitle} aos favoritos`
         }
         data-testid="favorite-button"
-        className={`relative w-full h-11 rounded-[var(--ms-radius)] border px-4 inline-flex items-center justify-center gap-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
+        className={`relative z-30 pointer-events-auto w-full h-11 rounded-[var(--ms-radius)] border px-4 inline-flex items-center justify-center gap-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
           isFavorite
             ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
             : "border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-primary)] hover:border-[var(--ms-fg-primary)]"
@@ -144,7 +125,7 @@ export default function FavoriteButton({
           : `Marcar ${productTitle} como favorito`
       }
       data-testid="favorite-button"
-      className={`relative h-10 w-10 rounded-full inline-flex items-center justify-center border cursor-pointer select-none transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
+      className={`relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex items-center justify-center border cursor-pointer select-none transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
         isFavorite
           ? "bg-white border-rose-200 text-rose-600 shadow-sm"
           : "bg-white/95 border-zinc-200/90 text-zinc-700 shadow-sm hover:text-[#09090B] hover:border-zinc-400"

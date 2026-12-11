@@ -195,7 +195,10 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                         </div>
                       )}
                     </LocalizedClientLink>
-                    <div className="absolute top-2 right-2 z-30" data-no-progress>
+                    <div
+                      className="absolute top-2.5 right-2.5 z-30 isolate pointer-events-auto"
+                      data-no-progress
+                    >
                       <FavoriteButton
                         productId={hit.id || hit.objectID}
                         productTitle={hit.title}

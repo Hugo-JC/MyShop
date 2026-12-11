@@ -163,7 +163,9 @@ export async function retryFailedJobs(queueName: QueueName): Promise<number> {
   if (queue) {
     try {
       const failed = await queue.getFailed(0, 25)
-      await Promise.all(failed.map((job) => job.retry()))
+      await Promise.all(
+        failed.map((job: { retry: () => Promise<unknown> }) => job.retry())
+      )
       return failed.length
     } catch {
       // fall through

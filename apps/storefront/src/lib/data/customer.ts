@@ -8,16 +8,23 @@ import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import {
   getAuthHeaders,
-  getCacheOptions,
   getCacheTag,
   getCartId,
   getPendingCustomer,
+  getWishlistGuestCookie,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
   setAuthToken,
   setPendingCustomer,
 } from "./cookies"
+
+async function safeRevalidateTag(tagName: string) {
+  const tag = await getCacheTag(tagName)
+  if (tag) {
+    revalidateTag(tag, { expire: 0 })
+  }
+}
 
 export type CustomerAuthState =
   | { state: "error"; error: string }
@@ -50,10 +57,6 @@ export const retrieveCustomer =
       ...authHeaders,
     }
 
-    const next = {
-      ...(await getCacheOptions("customers")),
-    }
-
     return await sdk.client
       .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
         method: "GET",
@@ -61,8 +64,7 @@ export const retrieveCustomer =
           fields: "*orders",
         },
         headers,
-        next,
-        cache: "force-cache",
+        cache: "no-store",
       })
       .then(({ customer }) => customer)
       .catch(() => null)
@@ -78,8 +80,7 @@ export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
     .then(({ customer }) => customer)
     .catch(mystoreError)
 
-  const cacheTag = await getCacheTag("customers")
-  revalidateTag(cacheTag, { expire: 0 })
+  await safeRevalidateTag("customers")
 
   return updateRes
 }
@@ -220,13 +221,28 @@ async function completeLogin(
 
   await setAuthToken(token)
 
-  const customerCacheTag = await getCacheTag("customers")
-  revalidateTag(customerCacheTag, { expire: 0 })
+  await safeRevalidateTag("customers")
 
   try {
     await transferCart()
   } catch (error) {
     return { state: "error", error: String(error) }
+  }
+
+  try {
+    const guestCookie = await getWishlistGuestCookie()
+    const mergeHeaders: Record<string, string> = {
+      authorization: `Bearer ${token}`,
+      ...(guestCookie
+        ? { cookie: `${guestCookie.name}=${guestCookie.value}` }
+        : {}),
+    }
+    await sdk.client.fetch("/store/mystore/wishlist/merge", {
+      method: "POST",
+      headers: mergeHeaders,
+    })
+  } catch {
+    // Non-blocking: guest wishlist merge can reconcile on next request
   }
 
   return { state: "success" }
@@ -251,14 +267,10 @@ export async function signout(countryCode: string) {
   await sdk.auth.logout()
 
   await removeAuthToken()
-
-  const customerCacheTag = await getCacheTag("customers")
-  revalidateTag(customerCacheTag, { expire: 0 })
+  await safeRevalidateTag("customers")
 
   await removeCartId()
-
-  const cartCacheTag = await getCacheTag("carts")
-  revalidateTag(cartCacheTag, { expire: 0 })
+  await safeRevalidateTag("carts")
 
   redirect(`/${countryCode}/account`)
 }
@@ -274,8 +286,7 @@ export async function transferCart() {
 
   await sdk.store.cart.transferCart(cartId, {}, headers)
 
-  const cartCacheTag = await getCacheTag("carts")
-  revalidateTag(cartCacheTag, { expire: 0 })
+  await safeRevalidateTag("carts")
 }
 
 export const addCustomerAddress = async (

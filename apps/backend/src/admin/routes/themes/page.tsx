@@ -101,7 +101,7 @@ type AdminPublication = {
   published_at: string
 }
 
-type AdminMyshopStore = {
+type AdminMystoreStore = {
   id: string
   name: string
   slug: string
@@ -121,6 +121,29 @@ type AdminMyshopStore = {
   publications: AdminPublication[]
 }
 
+type BackendHealthResponse = {
+  cache: {
+    provider: "redis" | "memory"
+    memoryEntries: number
+  }
+  rate_limit: {
+    backend: "redis" | "memory"
+    activeBuckets: number
+    totalRequestsTracked: number
+    totalRateLimitedCount: number
+  }
+  queue: {
+    driver: "bullmq-redis" | "in-process"
+    queues: {
+      name: "theme-snapshots" | "wishlist-analytics" | "cart-recovery"
+      waiting: number
+      active: number
+      completed: number
+      failed: number
+    }[]
+  }
+}
+
 const STOREFRONT_BASE_URL =
   import.meta.env.VITE_STOREFRONT_URL || "http://localhost:3000"
 
@@ -129,6 +152,10 @@ const ThemesStudioPage = () => {
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [previewToken, setPreviewToken] = useState<string | null>(null)
+  const [previewMode, setPreviewMode] = useState<"published" | "draft">(
+    "published"
+  )
   const [newStore, setNewStore] = useState({
     name: "",
     slug: "",
@@ -142,21 +169,32 @@ const ThemesStudioPage = () => {
   const [auditReport, setAuditReport] = useState<ValidationReport | null>(null)
 
   const { data: storesData, isLoading: storesLoading } = useQuery({
-    queryKey: ["myshop-stores"],
+    queryKey: ["mystore-stores"],
     queryFn: () =>
-      sdk.client.fetch<{ stores: AdminMyshopStore[] }>("/admin/myshop/stores"),
+      sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
+        "/admin/mystore/stores"
+      ),
   })
 
   const { data: themesData } = useQuery({
-    queryKey: ["myshop-themes"],
+    queryKey: ["mystore-themes"],
     queryFn: () =>
-      sdk.client.fetch<{ themes: AdminThemeRelease[] }>("/admin/myshop/themes"),
+      sdk.client.fetch<{ themes: AdminThemeRelease[] }>(
+        "/admin/mystore/themes"
+      ),
   })
 
-  const stores: AdminMyshopStore[] = storesData?.stores ?? []
+  const { data: healthData } = useQuery({
+    queryKey: ["mystore-health"],
+    queryFn: () =>
+      sdk.client.fetch<BackendHealthResponse>("/admin/mystore/health"),
+    refetchInterval: 30_000,
+  })
+
+  const stores: AdminMystoreStore[] = storesData?.stores ?? []
   const themes: AdminThemeRelease[] = themesData?.themes ?? []
   const activeStore =
-    stores.find((s: AdminMyshopStore) => s.id === selectedStoreId) ??
+    stores.find((s: AdminMystoreStore) => s.id === selectedStoreId) ??
     stores[0] ??
     null
 
@@ -168,12 +206,12 @@ const ThemesStudioPage = () => {
       theme_id: string
       theme_version: string
     }) =>
-      sdk.client.fetch("/admin/myshop/stores", {
+      sdk.client.fetch("/admin/mystore/stores", {
         method: "POST",
         body: payload,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
       toast.success("Loja criada com tema padrao Obsidian Noir")
       setCreateOpen(false)
       setNewStore({ name: "", slug: "", primary_domain: "" })
@@ -189,17 +227,21 @@ const ThemesStudioPage = () => {
       theme_id: string
       theme_version: string
     }) =>
-      sdk.client.fetch(`/admin/myshop/stores/${payload.storeId}/theme/switch`, {
-        method: "POST",
-        body: {
-          theme_id: payload.theme_id,
-          theme_version: payload.theme_version,
-          publish_immediately: true,
-        },
-      }),
+      sdk.client.fetch(
+        `/admin/mystore/stores/${payload.storeId}/theme/switch`,
+        {
+          method: "POST",
+          body: {
+            theme_id: payload.theme_id,
+            theme_version: payload.theme_version,
+            publish_immediately: true,
+          },
+        }
+      ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
-      toast.success("Tema aplicado mantendo a identidade Mindshop")
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
+      toast.success("Tema aplicado mantendo a identidade MyStore")
     },
     onError: (err: Error) => {
       toast.error(err.message || "Falha ao trocar tema")
@@ -212,7 +254,7 @@ const ThemesStudioPage = () => {
       sections: Record<string, unknown>[]
     }) =>
       sdk.client.fetch<{ valid: boolean; report: ValidationReport }>(
-        "/admin/myshop/themes/validate",
+        "/admin/mystore/themes/validate",
         {
           method: "POST",
           body: payload,
@@ -230,7 +272,7 @@ const ThemesStudioPage = () => {
       sections: Record<string, unknown>[]
     }) =>
       sdk.client.fetch<{ report: ValidationReport }>(
-        `/admin/myshop/stores/${payload.storeId}/theme/draft`,
+        `/admin/mystore/stores/${payload.storeId}/theme/draft`,
         {
           method: "POST",
           body: {
@@ -241,21 +283,24 @@ const ThemesStudioPage = () => {
       ),
     onSuccess: (res: { report: ValidationReport }) => {
       setAuditReport(res.report)
-      queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
       toast.success("Rascunho validado e guardado")
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Rascunho rejeitado pelas regras Mindshop")
+      toast.error(err.message || "Rascunho rejeitado pelas regras MyStore")
     },
   })
 
   const publishMutation = useMutation({
     mutationFn: (storeId: string) =>
-      sdk.client.fetch(`/admin/myshop/stores/${storeId}/theme/publish`, {
+      sdk.client.fetch(`/admin/mystore/stores/${storeId}/theme/publish`, {
         method: "POST",
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
+      setPreviewMode("published")
+      setPreviewToken(null)
       toast.success("Snapshot publicado para a loja")
       setDrawerOpen(false)
     },
@@ -267,14 +312,15 @@ const ThemesStudioPage = () => {
   const rollbackMutation = useMutation({
     mutationFn: (payload: { storeId: string; publication_id: string }) =>
       sdk.client.fetch(
-        `/admin/myshop/stores/${payload.storeId}/theme/rollback`,
+        `/admin/mystore/stores/${payload.storeId}/theme/rollback`,
         {
           method: "POST",
           body: { publication_id: payload.publication_id },
         }
       ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["myshop-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
       toast.success("Versao anterior restaurada com novo snapshot")
     },
     onError: (err: Error) => {
@@ -282,7 +328,25 @@ const ThemesStudioPage = () => {
     },
   })
 
-  const openEditor = (store: AdminMyshopStore) => {
+  const previewTokenMutation = useMutation({
+    mutationFn: (storeId: string) =>
+      sdk.client.fetch<{ preview_token: string }>(
+        `/admin/mystore/stores/${storeId}/preview-token`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: (res: { preview_token: string }) => {
+      setPreviewToken(res.preview_token)
+      setPreviewMode("draft")
+      toast.success("Pre-visualizacao segura de rascunho ativada")
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Nao foi possivel gerar token de preview")
+    },
+  })
+
+  const openEditor = (store: AdminMystoreStore) => {
     if (!store.installation) return
     setDraftSettings(store.installation.draft_settings_json)
     setDraftSections(store.installation.draft_sections_json)
@@ -290,12 +354,18 @@ const ThemesStudioPage = () => {
     setDrawerOpen(true)
   }
 
+  const iframeSrc = activeStore
+    ? previewMode === "draft" && previewToken
+      ? `${STOREFRONT_BASE_URL}/dk?tenant=${activeStore.slug}&preview=draft&preview_token=${encodeURIComponent(previewToken)}`
+      : `${STOREFRONT_BASE_URL}/dk?tenant=${activeStore.slug}`
+    : ""
+
   return (
     <div className="flex flex-col gap-y-4">
       <Container className="divide-y p-0">
         <div className="flex items-center justify-between px-6 py-4">
           <div>
-            <Heading level="h1">Estudio de Temas Mindshop</Heading>
+            <Heading level="h1">Estudio de Temas MyStore</Heading>
             <Text size="small" className="text-ui-fg-subtle">
               Gestao multi-tenant com identidade estrutural protegida e
               validacao WCAG AA.
@@ -305,13 +375,17 @@ const ThemesStudioPage = () => {
             {stores.length > 0 && activeStore && (
               <Select
                 value={activeStore.id}
-                onValueChange={(value) => setSelectedStoreId(value)}
+                onValueChange={(value) => {
+                  setSelectedStoreId(value)
+                  setPreviewMode("published")
+                  setPreviewToken(null)
+                }}
               >
                 <Select.Trigger>
                   <Select.Value placeholder="Selecionar loja" />
                 </Select.Trigger>
                 <Select.Content>
-                  {stores.map((store: AdminMyshopStore) => (
+                  {stores.map((store: AdminMystoreStore) => (
                     <Select.Item key={store.id} value={store.id}>
                       {store.name} ({store.slug})
                     </Select.Item>
@@ -353,7 +427,7 @@ const ThemesStudioPage = () => {
                 </Badge>
               </div>
 
-              <div className="flex items-center gap-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="small"
                   onClick={() => openEditor(activeStore)}
@@ -368,6 +442,23 @@ const ThemesStudioPage = () => {
                   onClick={() => publishMutation.mutate(activeStore.id)}
                 >
                   Publicar Rascunho
+                </Button>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  isLoading={previewTokenMutation.isPending}
+                  onClick={() => {
+                    if (previewMode === "draft") {
+                      setPreviewMode("published")
+                      setPreviewToken(null)
+                    } else {
+                      previewTokenMutation.mutate(activeStore.id)
+                    }
+                  }}
+                >
+                  {previewMode === "draft"
+                    ? "Ver Publicado"
+                    : "Preview Rascunho"}
                 </Button>
               </div>
 
@@ -418,40 +509,69 @@ const ThemesStudioPage = () => {
                 {activeStore.publications
                   .slice(0, 4)
                   .map((pub: AdminPublication) => (
-                  <div
-                    key={pub.id}
-                    className="flex items-center justify-between rounded-md border px-3 py-2"
-                  >
-                    <div>
-                      <Text size="small" weight="plus">
-                        Revisao #{pub.publication_number} - {pub.theme_id}
-                      </Text>
-                      <Text size="small" className="text-ui-fg-subtle">
-                        Por {pub.published_by}
-                      </Text>
-                    </div>
-                    <Button
-                      size="small"
-                      variant="secondary"
-                      disabled={rollbackMutation.isPending}
-                      onClick={() =>
-                        rollbackMutation.mutate({
-                          storeId: activeStore.id,
-                          publication_id: pub.id,
-                        })
-                      }
+                    <div
+                      key={pub.id}
+                      className="flex items-center justify-between rounded-md border px-3 py-2"
                     >
-                      Restaurar
-                    </Button>
-                  </div>
-                ))}
+                      <div>
+                        <Text size="small" weight="plus">
+                          Revisao #{pub.publication_number} - {pub.theme_id}
+                        </Text>
+                        <Text size="small" className="text-ui-fg-subtle">
+                          Por {pub.published_by}
+                        </Text>
+                      </div>
+                      <Button
+                        size="small"
+                        variant="secondary"
+                        disabled={rollbackMutation.isPending}
+                        onClick={() =>
+                          rollbackMutation.mutate({
+                            storeId: activeStore.id,
+                            publication_id: pub.id,
+                          })
+                        }
+                      >
+                        Restaurar
+                      </Button>
+                    </div>
+                  ))}
               </div>
+
+              {healthData && (
+                <div className="flex flex-col gap-y-2 border-t pt-4">
+                  <div className="flex items-center justify-between">
+                    <Text size="small" weight="plus">
+                      Infraestrutura Backend
+                    </Text>
+                    <Badge color="green">
+                      Cache: {healthData.cache.provider} | Filas:{" "}
+                      {healthData.queue.driver}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {healthData.queue.queues.map(
+                      (q: BackendHealthResponse["queue"]["queues"][number]) => (
+                        <div key={q.name} className="rounded-md border p-2">
+                          <Text size="xsmall" weight="plus">
+                            {q.name}
+                          </Text>
+                          <Text size="xsmall" className="text-ui-fg-subtle">
+                            OK: {q.completed} | Falhas: {q.failed}
+                          </Text>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-y-2 lg:col-span-7">
               <div className="flex items-center justify-between">
                 <Text size="small" weight="plus">
-                  Preview ao Vivo por Lojista
+                  Preview ao Vivo por Lojista (
+                  {previewMode === "draft" ? "Rascunho Assinado" : "Publicado"})
                 </Text>
                 <Text size="small" className="text-ui-fg-subtle">
                   Tenant: {activeStore.slug}
@@ -459,9 +579,9 @@ const ThemesStudioPage = () => {
               </div>
               <div className="overflow-hidden rounded-lg border bg-ui-bg-subtle">
                 <iframe
-                  key={`${activeStore.slug}-${activeStore.installation?.published_revision ?? 1}`}
+                  key={`${activeStore.slug}-${activeStore.installation?.published_revision ?? 1}-${previewMode}-${previewToken ?? "pub"}`}
                   title={`Preview ${activeStore.name}`}
-                  src={`${STOREFRONT_BASE_URL}/dk?tenant=${activeStore.slug}`}
+                  src={iframeSrc}
                   className="h-[540px] w-full border-0"
                 />
               </div>
@@ -530,7 +650,7 @@ const ThemesStudioPage = () => {
                   onChange={(e) =>
                     setNewStore({ ...newStore, primary_domain: e.target.value })
                   }
-                  placeholder="mar-azul.mindshop.local"
+                  placeholder="mar-azul.mystore.local"
                 />
               </div>
             </div>
@@ -541,7 +661,7 @@ const ThemesStudioPage = () => {
       <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
         <Drawer.Content>
           <Drawer.Header>
-            <Drawer.Title>Editar Rascunho com Regras Mindshop</Drawer.Title>
+            <Drawer.Title>Editar Rascunho com Regras MyStore</Drawer.Title>
           </Drawer.Header>
           <Drawer.Body className="flex-1 overflow-auto p-6">
             {draftSettings && (
@@ -647,7 +767,7 @@ const ThemesStudioPage = () => {
                   <div className="flex flex-col gap-y-2 rounded-md border p-3">
                     <div className="flex items-center justify-between">
                       <Text size="small" weight="plus">
-                        Auditoria Mindshop
+                        Auditoria MyStore
                       </Text>
                       <Badge color={auditReport.is_valid ? "green" : "red"}>
                         {auditReport.score}%

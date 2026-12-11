@@ -456,6 +456,7 @@ type MockStoreState = {
   carts: Map<string, HttpTypes.StoreCart>
   customers: Map<string, HttpTypes.StoreCustomer & { password?: string }>
   orders: Map<string, HttpTypes.StoreOrder>
+  wishlists: Map<string, string[]>
   orderCounter: number
   myshopStores: AdminMyshopStoreDTO[]
 }
@@ -581,13 +582,52 @@ function getMockState(): MockStoreState {
       carts: new Map(),
       customers: new Map(),
       orders: new Map(),
+      wishlists: new Map(),
       orderCounter: 1001,
       myshopStores: buildSeedMyshopStores(),
     }
-  } else if (!globalForMock.__mockMyStoreState.myshopStores) {
-    globalForMock.__mockMyStoreState.myshopStores = buildSeedMyshopStores()
+  } else {
+    if (!globalForMock.__mockMyStoreState.myshopStores) {
+      globalForMock.__mockMyStoreState.myshopStores = buildSeedMyshopStores()
+    }
+    if (!globalForMock.__mockMyStoreState.wishlists) {
+      globalForMock.__mockMyStoreState.wishlists = new Map()
+    }
   }
   return globalForMock.__mockMyStoreState
+}
+
+function buildMockWishlistPayload(
+  state: MockStoreState,
+  ownerKey: string,
+  ownerType: "customer" | "guest"
+) {
+  const productIds = state.wishlists.get(ownerKey) ?? []
+  const items = productIds.map((productId) => {
+    const seed = SEED_PRODUCTS.find((p) => p.id === productId)
+    return {
+      id: `wli_${ownerKey}_${productId}`,
+      product_id: productId,
+      variant_id: null,
+      metadata: null,
+      product: seed
+        ? {
+            id: seed.id,
+            title: seed.title,
+            handle: seed.handle,
+            thumbnail: seed.thumbnail,
+            subtitle: seed.description,
+          }
+        : null,
+    }
+  })
+  return {
+    wishlist_id: `wl_${ownerKey}`,
+    owner_type: productIds.length > 0 ? ownerType : ownerType,
+    product_ids: productIds,
+    items,
+    count: productIds.length,
+  }
 }
 
 function listMockThemeReleases(): AdminThemeReleaseDTO[] {
@@ -1349,6 +1389,76 @@ export async function mockMyStoreFetch<T>(
     const order = state.orders.get(id)
     if (!order) throw new Error(`Order ${id} not found`)
     return { order } as T
+  }
+
+  // Wishlist (Storefront + Customer)
+  if (
+    pathname === "/store/mystore/wishlist" ||
+    pathname === "/store/customers/me/wishlist" ||
+    pathname.startsWith("/store/mystore/wishlist/items") ||
+    pathname === "/store/mystore/wishlist/merge"
+  ) {
+    const guestHeader = String(
+      init?.headers?.["x-mystore-guest"] ||
+        init?.headers?.["X-Mystore-Guest"] ||
+        "default"
+    )
+    const ownerType: "customer" | "guest" = tokenEmail ? "customer" : "guest"
+    const ownerKey = tokenEmail ? `customer:${tokenEmail}` : `guest:${guestHeader}`
+    const current = state.wishlists.get(ownerKey) ?? []
+
+    if (
+      (pathname === "/store/mystore/wishlist" ||
+        pathname === "/store/customers/me/wishlist") &&
+      method === "GET"
+    ) {
+      return {
+        wishlist: buildMockWishlistPayload(state, ownerKey, ownerType),
+      } as T
+    }
+
+    if (pathname === "/store/mystore/wishlist/items" && method === "POST") {
+      const productId = String(body.product_id || "").trim()
+      if (productId && !current.includes(productId)) {
+        state.wishlists.set(ownerKey, [...current, productId])
+      }
+      return {
+        wishlist: buildMockWishlistPayload(state, ownerKey, ownerType),
+      } as T
+    }
+
+    if (
+      pathname.startsWith("/store/mystore/wishlist/items/") &&
+      method === "DELETE"
+    ) {
+      const productId = decodeURIComponent(pathname.split("/")[5] || "")
+      state.wishlists.set(
+        ownerKey,
+        current.filter((id) => id !== productId)
+      )
+      return {
+        deleted: true,
+        wishlist: buildMockWishlistPayload(state, ownerKey, ownerType),
+      } as T
+    }
+
+    if (pathname === "/store/mystore/wishlist/merge" && method === "POST") {
+      if (tokenEmail) {
+        const guestKey = `guest:${guestHeader}`
+        const guestItems = state.wishlists.get(guestKey) ?? []
+        const merged = Array.from(new Set([...current, ...guestItems]))
+        state.wishlists.set(ownerKey, merged)
+        state.wishlists.delete(guestKey)
+        return {
+          merged_count: guestItems.length,
+          wishlist: buildMockWishlistPayload(state, ownerKey, "customer"),
+        } as T
+      }
+      return {
+        merged_count: 0,
+        wishlist: buildMockWishlistPayload(state, ownerKey, ownerType),
+      } as T
+    }
   }
 
   // MyStore Multi-Tenant Themes (Storefront)
