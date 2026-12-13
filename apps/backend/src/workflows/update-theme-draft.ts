@@ -13,7 +13,7 @@ export type UpdateThemeDraftInput = {
 }
 
 export const updateThemeDraftWorkflow = createWorkflow(
-  "update-myshop-theme-draft",
+  "update-theme-draft",
   function (input: UpdateThemeDraftInput) {
     const validated = validateThemeStep({
       settings: input.settings,

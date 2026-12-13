@@ -15,7 +15,7 @@ type PublishThemeInput = {
 }
 
 export const publishThemeStep = createStep(
-  "publish-theme-installation",
+  "publish-theme",
   async (input: PublishThemeInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 
@@ -30,7 +30,7 @@ export const publishThemeStep = createStep(
     }
     if (store.status !== "active") {
       throw new MedusaError(
-        MedusaError.Types.INVALID_STATE,
+        MedusaError.Types.NOT_ALLOWED,
         `Loja '${input.store_id}' esta suspensa e nao pode publicar alteracoes`
       )
     }

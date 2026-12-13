@@ -24,7 +24,7 @@ type SwitchThemeInput = {
 }
 
 export const switchThemeStep = createStep(
-  "switch-store-theme",
+  "switch-theme",
   async (input: SwitchThemeInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 

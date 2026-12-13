@@ -19,7 +19,7 @@ export type ValidatedThemePayload = {
 }
 
 export const validateThemeStep = createStep(
-  "validate-myshop-theme",
+  "validate-theme",
   async (input: ValidateThemeInput) => {
     const result = validateMindshopTheme(input.settings, input.sections)
 

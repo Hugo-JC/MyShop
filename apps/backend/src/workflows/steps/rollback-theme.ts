@@ -15,7 +15,7 @@ type RollbackThemeInput = {
 }
 
 export const rollbackThemeStep = createStep(
-  "rollback-theme-publication",
+  "rollback-theme",
   async (input: RollbackThemeInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 

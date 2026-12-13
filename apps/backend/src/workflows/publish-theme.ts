@@ -7,7 +7,7 @@ export type PublishThemeInput = {
 }
 
 export const publishThemeWorkflow = createWorkflow(
-  "publish-myshop-theme",
+  "publish-theme",
   function (input: PublishThemeInput) {
     const result = publishThemeStep(input)
     return new WorkflowResponse(result)

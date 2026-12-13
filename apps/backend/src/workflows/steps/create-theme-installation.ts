@@ -1,6 +1,9 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { invalidateCachePrefix } from "../../lib/cache"
+import {
+  bumpCacheNamespaceVersion,
+  invalidateCachePrefix,
+} from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
 import {
   DEFAULT_SECTIONS,
@@ -105,7 +108,10 @@ export const createThemeInstallationStep = createStep(
       published_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await Promise.all([
+      invalidateCachePrefix(`mystore:theme:${input.store_id}`),
+      bumpCacheNamespaceVersion("admin-stores"),
+    ])
     await enqueueBackgroundJob("theme-snapshots", "theme.provisioned", {
       store_id: input.store_id,
       publication_id: publication.id,
@@ -124,5 +130,6 @@ export const createThemeInstallationStep = createStep(
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
     await myshopService.deleteThemePublications(compensation.publicationId)
     await myshopService.deleteThemeInstallations(compensation.installationId)
+    await bumpCacheNamespaceVersion("admin-stores")
   }
 )

@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
 const EnvSchema = z.object({
@@ -51,21 +52,28 @@ export function getBackendEnv(): BackendEnv {
     const issues = parsed.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ")
-    throw new Error(`Invalid backend environment configuration: ${issues}`)
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Invalid backend environment configuration: ${issues}`
+    )
   }
 
   const env = parsed.data
 
   if (env.NODE_ENV === "production") {
     if (!env.DATABASE_URL) {
-      throw new Error("DATABASE_URL is required in production")
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "DATABASE_URL is required in production"
+      )
     }
     if (
       env.JWT_SECRET.includes("change-me") ||
       env.COOKIE_SECRET.includes("change-me") ||
       env.PREVIEW_SECRET.includes("change-me")
     ) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
         "JWT_SECRET, COOKIE_SECRET, and PREVIEW_SECRET must be rotated before running in production"
       )
     }

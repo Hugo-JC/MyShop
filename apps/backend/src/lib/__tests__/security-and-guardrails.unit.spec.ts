@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import {
   DEFAULT_SECTIONS,
   OBSIDIAN_NOIR_DEFAULT_SETTINGS,

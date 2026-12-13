@@ -8,7 +8,7 @@ export type RollbackThemeInput = {
 }
 
 export const rollbackThemeWorkflow = createWorkflow(
-  "rollback-myshop-theme",
+  "rollback-theme",
   function (input: RollbackThemeInput) {
     const result = rollbackThemeStep(input)
     return new WorkflowResponse(result)

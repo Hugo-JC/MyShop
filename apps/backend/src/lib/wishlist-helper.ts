@@ -184,7 +184,7 @@ export async function readHydratedWishlist(
     wishlist_id: wishlistId,
   })
 
-  const uniqueProductIds = Array.from(
+  const uniqueProductIds: string[] = Array.from(
     new Set(items.map((item) => item.product_id))
   )
 

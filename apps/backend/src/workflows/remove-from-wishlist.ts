@@ -15,12 +15,14 @@ export type RemoveFromWishlistWorkflowInput = {
 export const removeFromWishlistWorkflow = createWorkflow(
   "remove-from-wishlist",
   function (input: RemoveFromWishlistWorkflowInput) {
-    const removed = removeWishlistItemStep({
-      customer_id: input.customer_id,
-      guest_token_hash: input.guest_token_hash,
-      product_id: input.product_id,
-      variant_id: input.variant_id ?? null,
-    })
+    const stepInput = transform({ input }, (data) => ({
+      customer_id: data.input.customer_id,
+      guest_token_hash: data.input.guest_token_hash,
+      product_id: data.input.product_id,
+      variant_id: data.input.variant_id ?? null,
+    }))
+
+    const removed = removeWishlistItemStep(stepInput)
 
     return new WorkflowResponse(removed)
   }

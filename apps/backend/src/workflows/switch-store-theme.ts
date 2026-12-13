@@ -10,7 +10,7 @@ export type SwitchStoreThemeInput = {
 }
 
 export const switchStoreThemeWorkflow = createWorkflow(
-  "switch-myshop-store-theme",
+  "switch-store-theme",
   function (input: SwitchStoreThemeInput) {
     const installation = switchThemeStep(input)
     return new WorkflowResponse({ installation })
