@@ -115,7 +115,7 @@ const CartDropdown = ({
   }, [serverCart])
 
   const cartState =
-    overrideCart !== undefined ? overrideCart : (serverCart ?? clientCart)
+    overrideCart !== undefined ? overrideCart : serverCart ?? clientCart
   const totalItems = Math.max(0, countItems(cartState) + optimisticDelta)
   const subtotal = cartState?.subtotal ?? 0
 
@@ -150,7 +150,9 @@ const CartDropdown = ({
           href="/cart"
           aria-label={
             totalItems > 0
-              ? `Carrinho (${totalItems} ${totalItems === 1 ? "item" : "itens"})`
+              ? `Carrinho (${totalItems} ${
+                  totalItems === 1 ? "item" : "itens"
+                })`
               : "Carrinho (vazio)"
           }
           data-testid="nav-cart-link"
@@ -182,11 +184,7 @@ const CartDropdown = ({
             </AnimatePresence>
             <motion.span
               key={`badge-${totalItems}`}
-              initial={
-                prefersReducedMotion
-                  ? false
-                  : { scale: 0.65, y: 2, opacity: 0.65 }
-              }
+              initial={false}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ type: "spring", stiffness: 520, damping: 22 }}
               data-testid="nav-cart-count"
@@ -217,132 +215,132 @@ const CartDropdown = ({
               className="hidden small:block absolute top-[calc(100%+1px)] right-0 bg-[var(--ms-bg-surface)] border border-[var(--ms-border-subtle)] rounded-b-[var(--ms-radius)] shadow-lg w-[420px] text-[var(--ms-fg-primary)]"
               data-testid="nav-cart-dropdown"
             >
-            <div className="p-4 flex items-center justify-between border-b border-[var(--ms-border-subtle)]">
-              <h3 className="text-base font-semibold">Carrinho</h3>
-              <span className="text-xs text-[var(--ms-fg-muted)] tabular-nums">
-                {totalItems} {totalItems === 1 ? "item" : "itens"}
-              </span>
-            </div>
-            {cartState && cartState.items?.length ? (
-              <>
-                <div className="overflow-y-scroll max-h-[402px] px-4 py-4 grid grid-cols-1 gap-y-6 no-scrollbar">
-                  {[...cartState.items]
-                    .sort((a, b) => {
-                      return (a.created_at ?? "") > (b.created_at ?? "")
-                        ? -1
-                        : 1
-                    })
-                    .map((item) => (
-                      <div
-                        className="grid grid-cols-[96px_1fr] gap-x-4"
-                        key={item.id}
-                        data-testid="cart-item"
-                      >
-                        <LocalizedClientLink
-                          href={`/products/${item.product_handle}`}
-                          className="w-24"
+              <div className="p-4 flex items-center justify-between border-b border-[var(--ms-border-subtle)]">
+                <h3 className="text-base font-semibold">Carrinho</h3>
+                <span className="text-xs text-[var(--ms-fg-muted)] tabular-nums">
+                  {totalItems} {totalItems === 1 ? "item" : "itens"}
+                </span>
+              </div>
+              {cartState && cartState.items?.length ? (
+                <>
+                  <div className="overflow-y-scroll max-h-[402px] px-4 py-4 grid grid-cols-1 gap-y-6 no-scrollbar">
+                    {[...cartState.items]
+                      .sort((a, b) => {
+                        return (a.created_at ?? "") > (b.created_at ?? "")
+                          ? -1
+                          : 1
+                      })
+                      .map((item) => (
+                        <div
+                          className="grid grid-cols-[96px_1fr] gap-x-4"
+                          key={item.id}
+                          data-testid="cart-item"
                         >
-                          <Thumbnail
-                            thumbnail={item.thumbnail}
-                            images={item.variant?.product?.images}
-                            size="square"
-                          />
-                        </LocalizedClientLink>
-                        <div className="flex flex-col justify-between flex-1 min-w-0">
-                          <div className="flex flex-col flex-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex flex-col min-w-0">
-                                <h3 className="text-sm font-medium truncate">
-                                  <LocalizedClientLink
-                                    href={`/products/${item.product_handle}`}
-                                    data-testid="product-link"
+                          <LocalizedClientLink
+                            href={`/products/${item.product_handle}`}
+                            className="w-24"
+                          >
+                            <Thumbnail
+                              thumbnail={item.thumbnail}
+                              images={item.variant?.product?.images}
+                              size="square"
+                            />
+                          </LocalizedClientLink>
+                          <div className="flex flex-col justify-between flex-1 min-w-0">
+                            <div className="flex flex-col flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex flex-col min-w-0">
+                                  <h3 className="text-sm font-medium truncate">
+                                    <LocalizedClientLink
+                                      href={`/products/${item.product_handle}`}
+                                      data-testid="product-link"
+                                    >
+                                      {item.title}
+                                    </LocalizedClientLink>
+                                  </h3>
+                                  <LineItemOptions
+                                    variant={item.variant}
+                                    data-testid="cart-item-variant"
+                                    data-value={item.variant}
+                                  />
+                                  <span
+                                    className="text-xs text-[var(--ms-fg-muted)] tabular-nums"
+                                    data-testid="cart-item-quantity"
+                                    data-value={item.quantity}
                                   >
-                                    {item.title}
-                                  </LocalizedClientLink>
-                                </h3>
-                                <LineItemOptions
-                                  variant={item.variant}
-                                  data-testid="cart-item-variant"
-                                  data-value={item.variant}
-                                />
-                                <span
-                                  className="text-xs text-[var(--ms-fg-muted)] tabular-nums"
-                                  data-testid="cart-item-quantity"
-                                  data-value={item.quantity}
-                                >
-                                  Quantidade: {item.quantity}
-                                </span>
-                              </div>
-                              <div className="flex justify-end shrink-0">
-                                <LineItemPrice
-                                  item={item}
-                                  style="tight"
-                                  currencyCode={cartState.currency_code}
-                                />
+                                    Quantidade: {item.quantity}
+                                  </span>
+                                </div>
+                                <div className="flex justify-end shrink-0">
+                                  <LineItemPrice
+                                    item={item}
+                                    style="tight"
+                                    currencyCode={cartState.currency_code}
+                                  />
+                                </div>
                               </div>
                             </div>
+                            <DeleteButton
+                              id={item.id}
+                              className="mt-1"
+                              data-testid="cart-item-remove-button"
+                            >
+                              Remover
+                            </DeleteButton>
                           </div>
-                          <DeleteButton
-                            id={item.id}
-                            className="mt-1"
-                            data-testid="cart-item-remove-button"
-                          >
-                            Remover
-                          </DeleteButton>
                         </div>
-                      </div>
-                    ))}
-                </div>
-                <div className="p-4 border-t border-[var(--ms-border-subtle)] flex flex-col gap-y-4 text-small-regular">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[var(--ms-fg-primary)] font-semibold">
-                      Subtotal{" "}
-                      <span className="font-normal text-[var(--ms-fg-muted)]">
-                        (sem taxas)
+                      ))}
+                  </div>
+                  <div className="p-4 border-t border-[var(--ms-border-subtle)] flex flex-col gap-y-4 text-small-regular">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--ms-fg-primary)] font-semibold">
+                        Subtotal{" "}
+                        <span className="font-normal text-[var(--ms-fg-muted)]">
+                          (sem taxas)
+                        </span>
                       </span>
-                    </span>
-                    <span
-                      className="text-base font-semibold tabular-nums"
-                      data-testid="cart-subtotal"
-                      data-value={subtotal}
-                    >
-                      {convertToLocale({
-                        amount: subtotal,
-                        currency_code: cartState.currency_code,
-                      })}
-                    </span>
-                  </div>
-                  <LocalizedClientLink
-                    href="/cart"
-                    onClick={close}
-                    className="flex w-full items-center justify-center rounded-[var(--ms-radius)] bg-[var(--ms-accent)] px-4 py-3 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors"
-                    data-testid="go-to-cart-button"
-                  >
-                    Ir para o carrinho
-                  </LocalizedClientLink>
-                </div>
-              </>
-            ) : (
-              <div>
-                <div className="flex py-14 flex-col gap-y-4 items-center justify-center">
-                  <div className="bg-[var(--ms-bg-subtle)] text-xs font-semibold flex items-center justify-center w-8 h-8 rounded-full text-[var(--ms-fg-muted)] tabular-nums">
-                    <span>0</span>
-                  </div>
-                  <span className="text-sm text-[var(--ms-fg-muted)]">
-                    O seu carrinho esta vazio.
-                  </span>
-                  <div>
+                      <span
+                        className="text-base font-semibold tabular-nums"
+                        data-testid="cart-subtotal"
+                        data-value={subtotal}
+                      >
+                        {convertToLocale({
+                          amount: subtotal,
+                          currency_code: cartState.currency_code,
+                        })}
+                      </span>
+                    </div>
                     <LocalizedClientLink
-                      href="/mystore"
+                      href="/cart"
                       onClick={close}
-                      className="inline-flex items-center justify-center rounded-[var(--ms-radius)] bg-[var(--ms-accent)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors"
+                      className="flex w-full items-center justify-center rounded-[var(--ms-radius)] bg-[var(--ms-accent)] px-4 py-3 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors"
+                      data-testid="go-to-cart-button"
                     >
-                      Explorar produtos
+                      Ir para o carrinho
                     </LocalizedClientLink>
                   </div>
+                </>
+              ) : (
+                <div>
+                  <div className="flex py-14 flex-col gap-y-4 items-center justify-center">
+                    <div className="bg-[var(--ms-bg-subtle)] text-xs font-semibold flex items-center justify-center w-8 h-8 rounded-full text-[var(--ms-fg-muted)] tabular-nums">
+                      <span>0</span>
+                    </div>
+                    <span className="text-sm text-[var(--ms-fg-muted)]">
+                      O seu carrinho esta vazio.
+                    </span>
+                    <div>
+                      <LocalizedClientLink
+                        href="/mystore"
+                        onClick={close}
+                        className="inline-flex items-center justify-center rounded-[var(--ms-radius)] bg-[var(--ms-accent)] px-4 py-2 text-sm font-semibold text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] transition-colors"
+                      >
+                        Explorar produtos
+                      </LocalizedClientLink>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             </motion.div>
           )}
         </AnimatePresence>

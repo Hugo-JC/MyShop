@@ -95,7 +95,7 @@
 }
 
 #nprogress .bar {
-  background: var(--ms-accent, #09090b);
+  background: #09090b;
   position: fixed;
   z-index: 9999;
   top: 0;
@@ -110,7 +110,7 @@
   right: 0;
   width: 96px;
   height: 100%;
-  box-shadow: 0 0 10px var(--ms-accent, #09090b), 0 0 5px var(--ms-accent, #09090b);
+  box-shadow: 0 0 10px #09090b, 0 0 5px #09090b;
   opacity: 0.9;
   transform: rotate(3deg) translate(0, -4px);
 }

@@ -99,7 +99,8 @@ export async function proxyWishlistRequest(
       forwardHeaders.cookie = `${WISHLIST_GUEST_COOKIE}=${guestCookieValue}`
     }
 
-    const upstream = await fetch(`${BACKEND_URL}${options.path}`, {
+    const backendUrl = BACKEND_URL.replace(/\/+$/, "")
+    const upstream = await fetch(`${backendUrl}${options.path}`, {
       method: options.method,
       headers: forwardHeaders,
       body: options.body ? JSON.stringify(options.body) : undefined,
@@ -130,7 +131,11 @@ export async function proxyWishlistRequest(
         httpOnly: true,
         maxAge: 60 * 60 * 24 * 30,
       })
-      response.cookies.set(WISHLIST_GUEST_COOKIE, newGuestCookieValue, cookieOpts)
+      response.cookies.set(
+        WISHLIST_GUEST_COOKIE,
+        newGuestCookieValue,
+        cookieOpts
+      )
     }
 
     return response

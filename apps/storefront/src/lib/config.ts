@@ -11,7 +11,7 @@ if (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL) {
 
 export const sdk = new Medusa({
   baseUrl: MYSTORE_BACKEND_URL,
-  debug: process.env.NODE_ENV === "development",
+  debug: false,
   publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "pk_mock",
 })
 
@@ -44,7 +44,11 @@ sdk.client.fetch = async <T>(
   try {
     return await originalFetch(input, init)
   } catch (error) {
-    const err = error as { status?: number; cause?: { code?: string }; message?: string }
+    const err = error as {
+      status?: number
+      cause?: { code?: string }
+      message?: string
+    }
     const isNetworkError =
       err?.status === undefined &&
       (err instanceof TypeError ||
