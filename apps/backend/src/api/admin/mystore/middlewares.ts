@@ -1,8 +1,35 @@
 import {
   MiddlewareRoute,
   validateAndTransformBody,
+  validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
+
+export const ListStoresQuerySchema = z.object({
+  status: z.enum(["active", "suspended"]).optional(),
+  slug: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  publications_limit: z.coerce.number().int().min(0).max(20).optional(),
+  include_installation: z.enum(["true", "false"]).optional(),
+})
+export type ListStoresQuerySchema = z.infer<typeof ListStoresQuerySchema>
+
+export const ListStorePublicationsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  include_snapshots: z.enum(["true", "false"]).optional(),
+})
+export type ListStorePublicationsQuerySchema = z.infer<
+  typeof ListStorePublicationsQuerySchema
+>
+
+export const ListThemesQuerySchema = z.object({
+  release_status: z.enum(["draft", "published", "archived"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+})
+export type ListThemesQuerySchema = z.infer<typeof ListThemesQuerySchema>
 
 export const ProvisionStoreSchema = z.object({
   name: z.string().trim().min(2).max(40),
@@ -55,8 +82,25 @@ export type RetryQueueSchema = z.infer<typeof RetryQueueSchema>
 export const adminMystoreMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/admin/mystore/stores",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(ListStoresQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/stores",
     method: "POST",
     middlewares: [validateAndTransformBody(ProvisionStoreSchema)],
+  },
+  {
+    matcher: "/admin/mystore/stores/:id/publications",
+    method: "GET",
+    middlewares: [
+      validateAndTransformQuery(ListStorePublicationsQuerySchema, {}),
+    ],
+  },
+  {
+    matcher: "/admin/mystore/themes",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(ListThemesQuerySchema, {})],
   },
   {
     matcher: "/admin/mystore/themes/validate",

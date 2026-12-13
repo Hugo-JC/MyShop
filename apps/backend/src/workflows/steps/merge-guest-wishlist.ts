@@ -2,6 +2,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { invalidateCachePrefix } from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
+import { invalidateWishlistOwnerCache } from "../../lib/wishlist-helper"
 import { WISHLIST_MODULE } from "../../modules/wishlist"
 import WishlistModuleService from "../../modules/wishlist/service"
 
@@ -102,6 +103,9 @@ export const mergeGuestWishlistStep = createStep(
     await Promise.all([
       invalidateCachePrefix(`mystore:wishlist:${input.customer_wishlist_id}`),
       invalidateCachePrefix(`mystore:wishlist:${guestList.id}`),
+      invalidateWishlistOwnerCache({
+        guestTokenHash: input.guest_token_hash,
+      }),
     ])
 
     await enqueueBackgroundJob("wishlist-analytics", "wishlist.guest_merged", {

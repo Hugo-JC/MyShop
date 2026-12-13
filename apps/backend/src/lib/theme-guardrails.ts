@@ -34,6 +34,26 @@ const safeTextSchema = (maxLen: number) =>
       "Unsafe markup or CSS injection is not allowed"
     )
 
+const isSafeAssetUrl = (val: string): boolean => {
+  if (val.startsWith("/") && !val.startsWith("//")) {
+    return !/[<>]|javascript:|data:|vbscript:/i.test(val)
+  }
+  try {
+    const parsed = new URL(val)
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+  } catch {
+    return false
+  }
+}
+
+const safeAssetUrlSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(maxLen)
+    .refine(isSafeAssetUrl, "Asset URL must be a relative path or http/https URL")
+
 export const NavLinkSchema = z.object({
   label: safeTextSchema(20),
   href: z
@@ -41,13 +61,16 @@ export const NavLinkSchema = z.object({
     .trim()
     .min(1)
     .max(120)
-    .refine((val) => val.startsWith("/"), "Nav link must be a relative path"),
+    .refine(
+      (val) => val.startsWith("/") && !val.startsWith("//"),
+      "Nav link must be a relative path"
+    ),
 })
 
 export const ThemeSettingsSchema = z.object({
   brand: z.object({
     store_name: safeTextSchema(32),
-    logo_url: z.string().trim().max(300).nullable().optional(),
+    logo_url: safeAssetUrlSchema(300).nullable().optional(),
     tagline: safeTextSchema(60).optional(),
   }),
   tokens: z.object({
@@ -73,7 +96,10 @@ export const ThemeSettingsSchema = z.object({
       .string()
       .trim()
       .max(120)
-      .refine((val) => val === "" || val.startsWith("/"), "Invalid link")
+      .refine(
+        (val) => val === "" || (val.startsWith("/") && !val.startsWith("//")),
+        "Invalid link"
+      )
       .optional(),
   }),
   header: z.object({
@@ -90,14 +116,17 @@ export const ThemeSettingsSchema = z.object({
       .trim()
       .min(1)
       .max(120)
-      .refine((val) => val.startsWith("/"), "CTA href must be relative"),
-    image_url: z.string().trim().min(1).max(400),
+      .refine(
+        (val) => val.startsWith("/") && !val.startsWith("//"),
+        "CTA href must be relative"
+      ),
+    image_url: safeAssetUrlSchema(400),
     layout_variant: z.enum(["ribbon_card", "full_bleed", "split_showcase"]),
   }),
   editorial: z.object({
     title: safeTextSchema(64),
     body: safeTextSchema(280),
-    image_url: z.string().trim().min(1).max(400),
+    image_url: safeAssetUrlSchema(400),
   }),
   footer: z.object({
     show_mindshop_signature: z.literal(true),

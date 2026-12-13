@@ -1,8 +1,10 @@
 import {
   MiddlewareRoute,
   validateAndTransformBody,
+  validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import {
+  ListStoresQuerySchema,
   ProvisionStoreSchema,
   RollbackThemeSchema,
   SwitchThemeSchema,
@@ -11,6 +13,7 @@ import {
 } from "../mystore/middlewares"
 
 export {
+  ListStoresQuerySchema,
   ProvisionStoreSchema,
   RollbackThemeSchema,
   SwitchThemeSchema,
@@ -19,6 +22,11 @@ export {
 }
 
 export const adminMyshopMiddlewares: MiddlewareRoute[] = [
+  {
+    matcher: "/admin/myshop/stores",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(ListStoresQuerySchema, {})],
+  },
   {
     matcher: "/admin/myshop/stores",
     method: "POST",

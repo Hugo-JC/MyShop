@@ -1,9 +1,13 @@
 import { AuthenticatedMedusaRequest, MedusaRequest } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { getCachedJson, setCachedJson } from "./cache"
+import { deleteCachedKey, getCachedJson, setCachedJson } from "./cache"
 import { hashGuestToken, readVerifiedGuestId } from "./security"
 import { WISHLIST_MODULE } from "../modules/wishlist"
 import WishlistModuleService from "../modules/wishlist/service"
+
+const OWNER_CACHE_TTL_SECONDS = 120
+const EMPTY_OWNER_CACHE_TTL_SECONDS = 30
+const HYDRATED_WISHLIST_TTL_SECONDS = 60
 
 export type WishlistProductSummary = {
   id: string
@@ -27,6 +31,44 @@ export type HydratedWishlistPayload = {
   product_ids: string[]
   items: HydratedWishlistItem[]
   count: number
+}
+
+type CachedWishlistOwnerMapping = {
+  wishlist_id: string | null
+}
+
+export function buildWishlistOwnerCacheKey(params: {
+  customerId?: string | null
+  guestTokenHash?: string | null
+}): string | null {
+  if (params.customerId) {
+    return `mystore:wishlist-owner:customer:${params.customerId}`
+  }
+  if (params.guestTokenHash) {
+    return `mystore:wishlist-owner:guest:${params.guestTokenHash}`
+  }
+  return null
+}
+
+export async function invalidateWishlistOwnerCache(params: {
+  customerId?: string | null
+  guestTokenHash?: string | null
+  wishlistId?: string | null
+}): Promise<void> {
+  const ownerKey = buildWishlistOwnerCacheKey({
+    customerId: params.customerId,
+    guestTokenHash: params.guestTokenHash,
+  })
+
+  const tasks: Promise<unknown>[] = []
+  if (ownerKey) {
+    tasks.push(deleteCachedKey(ownerKey))
+  }
+  if (params.wishlistId) {
+    tasks.push(deleteCachedKey(`mystore:wishlist:${params.wishlistId}`))
+  }
+
+  await Promise.all(tasks)
 }
 
 export function resolveWishlistOwner(req: MedusaRequest): {
@@ -68,34 +110,78 @@ export async function readHydratedWishlist(
     }
   }
 
-  const wishlistService =
-    req.scope.resolve<WishlistModuleService>(WISHLIST_MODULE)
+  const ownerType = customerId ? "customer" : "guest"
+  const ownerCacheKey = buildWishlistOwnerCacheKey({
+    customerId,
+    guestTokenHash,
+  })
 
-  const lists = customerId
-    ? await wishlistService.listWishlists({ customer_id: customerId })
-    : await wishlistService.listWishlists({
-        guest_token_hash: guestTokenHash!,
-      })
-
-  if (lists.length === 0) {
-    return {
-      wishlist_id: null,
-      owner_type: customerId ? "customer" : "guest",
-      product_ids: [],
-      items: [],
-      count: 0,
+  let wishlistId: string | null = null
+  if (ownerCacheKey) {
+    const mapped = await getCachedJson<CachedWishlistOwnerMapping>(ownerCacheKey)
+    if (mapped) {
+      if (!mapped.wishlist_id) {
+        return {
+          wishlist_id: null,
+          owner_type: ownerType,
+          product_ids: [],
+          items: [],
+          count: 0,
+        }
+      }
+      wishlistId = mapped.wishlist_id
     }
   }
 
-  const wishlist = lists[0]
-  const cacheKey = `mystore:wishlist:${wishlist.id}`
+  const wishlistService =
+    req.scope.resolve<WishlistModuleService>(WISHLIST_MODULE)
+
+  if (!wishlistId) {
+    const lists = customerId
+      ? await wishlistService.listWishlists(
+          { customer_id: customerId },
+          { select: ["id"], take: 1 }
+        )
+      : await wishlistService.listWishlists(
+          { guest_token_hash: guestTokenHash! },
+          { select: ["id"], take: 1 }
+        )
+
+    if (lists.length === 0) {
+      if (ownerCacheKey) {
+        await setCachedJson<CachedWishlistOwnerMapping>(
+          ownerCacheKey,
+          { wishlist_id: null },
+          EMPTY_OWNER_CACHE_TTL_SECONDS
+        )
+      }
+      return {
+        wishlist_id: null,
+        owner_type: ownerType,
+        product_ids: [],
+        items: [],
+        count: 0,
+      }
+    }
+
+    wishlistId = lists[0].id
+    if (ownerCacheKey) {
+      await setCachedJson<CachedWishlistOwnerMapping>(
+        ownerCacheKey,
+        { wishlist_id: wishlistId },
+        OWNER_CACHE_TTL_SECONDS
+      )
+    }
+  }
+
+  const cacheKey = `mystore:wishlist:${wishlistId}`
   const cached = await getCachedJson<HydratedWishlistPayload>(cacheKey)
   if (cached) {
     return cached
   }
 
   const items = await wishlistService.listWishlistItems({
-    wishlist_id: wishlist.id,
+    wishlist_id: wishlistId,
   })
 
   const uniqueProductIds = Array.from(
@@ -131,13 +217,13 @@ export async function readHydratedWishlist(
   }))
 
   const payload: HydratedWishlistPayload = {
-    wishlist_id: wishlist.id,
-    owner_type: customerId ? "customer" : "guest",
+    wishlist_id: wishlistId,
+    owner_type: ownerType,
     product_ids: uniqueProductIds,
     items: hydratedItems,
     count: hydratedItems.length,
   }
 
-  await setCachedJson(cacheKey, payload, 60)
+  await setCachedJson(cacheKey, payload, HYDRATED_WISHLIST_TTL_SECONDS)
   return payload
 }

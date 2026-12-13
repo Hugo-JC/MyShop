@@ -1,9 +1,10 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
+import { enqueueBackgroundJob } from "../../lib/queue"
 import {
   DEFAULT_SECTIONS,
   SectionInstance,
-  SKY_BLUE_DEFAULT_SETTINGS,
   ThemeSettings,
   unwrapSections,
   validateMindshopTheme,
@@ -19,6 +20,11 @@ type CreateThemeInstallationInput = {
   theme_version: string
 }
 
+type CreateInstallationCompensation = {
+  installationId: string
+  publicationId: string
+}
+
 export const createThemeInstallationStep = createStep(
   "create-theme-installation",
   async (input: CreateThemeInstallationInput, { container }) => {
@@ -30,9 +36,15 @@ export const createThemeInstallationStep = createStep(
       release_status: "published",
     })
 
-    const baseSettings =
-      (releases[0]?.default_settings as unknown as ThemeSettings) ||
-      SKY_BLUE_DEFAULT_SETTINGS
+    if (releases.length === 0) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Tema '${input.theme_id}@${input.theme_version}' nao encontrado ou nao publicado no Registry`
+      )
+    }
+
+    const release = releases[0]
+    const baseSettings = release.default_settings as unknown as ThemeSettings
 
     const initialSettings: ThemeSettings = {
       ...baseSettings,
@@ -48,39 +60,69 @@ export const createThemeInstallationStep = createStep(
     }
 
     const baseSections =
-      (unwrapSections(releases[0]?.default_sections) as SectionInstance[]) ||
+      (unwrapSections(release.default_sections) as SectionInstance[]) ||
       DEFAULT_SECTIONS
 
     const validation = validateMindshopTheme(initialSettings, baseSections)
-    if (!validation.valid) {
+    if (!validation.valid || !validation.settings || !validation.sections) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
         validation.report.errors.join(" | ")
       )
     }
 
+    const settingsRecord = validation.settings as unknown as Record<
+      string,
+      unknown
+    >
+    const wrappedSections = wrapSections(validation.sections)
+    const reportRecord = validation.report as unknown as Record<string, unknown>
+
     const installation = await myshopService.createThemeInstallations({
       store_id: input.store_id,
-      theme_id: input.theme_id,
-      theme_version: input.theme_version,
+      theme_id: release.theme_id,
+      theme_version: release.version,
       status: "active",
       schema_version: "1.0.0",
       published_revision: 1,
-      settings_json:
-        initialSettings as unknown as Record<string, unknown>,
-      draft_settings_json:
-        initialSettings as unknown as Record<string, unknown>,
-      sections_json: wrapSections(baseSections),
-      draft_sections_json: wrapSections(baseSections),
-      validation_report:
-        validation.report as unknown as Record<string, unknown>,
+      settings_json: settingsRecord,
+      draft_settings_json: settingsRecord,
+      sections_json: wrappedSections,
+      draft_sections_json: wrappedSections,
+      validation_report: reportRecord,
     })
 
-    return new StepResponse(installation, installation.id)
+    const publication = await myshopService.createThemePublications({
+      store_id: input.store_id,
+      installation_id: installation.id,
+      publication_number: 1,
+      theme_id: release.theme_id,
+      theme_version: release.version,
+      settings_snapshot: settingsRecord,
+      sections_snapshot: wrappedSections,
+      validation_report: reportRecord,
+      published_by: "system",
+      published_at: new Date(),
+    })
+
+    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await enqueueBackgroundJob("theme-snapshots", "theme.provisioned", {
+      store_id: input.store_id,
+      publication_id: publication.id,
+      theme_id: release.theme_id,
+      theme_version: release.version,
+    })
+
+    const compensation: CreateInstallationCompensation = {
+      installationId: installation.id,
+      publicationId: publication.id,
+    }
+    return new StepResponse(installation, compensation)
   },
-  async (installationId, { container }) => {
-    if (!installationId) return
+  async (compensation, { container }) => {
+    if (!compensation) return
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
-    await myshopService.deleteThemeInstallations(installationId)
+    await myshopService.deleteThemePublications(compensation.publicationId)
+    await myshopService.deleteThemeInstallations(compensation.installationId)
   }
 )

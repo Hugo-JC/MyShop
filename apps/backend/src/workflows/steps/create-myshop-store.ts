@@ -1,5 +1,9 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import {
+  bumpCacheNamespaceVersion,
+  invalidateCachePrefix,
+} from "../../lib/cache"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -33,11 +37,20 @@ export const createMyshopStoreStep = createStep(
       sales_channel_id: input.sales_channel_id ?? null,
     })
 
+    await Promise.all([
+      bumpCacheNamespaceVersion("admin-stores"),
+      invalidateCachePrefix("mystore:tenant-resolve:"),
+    ])
+
     return new StepResponse(store, store.id)
   },
   async (storeId, { container }) => {
     if (!storeId) return
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
     await myshopService.deleteMyshopStores(storeId)
+    await Promise.all([
+      bumpCacheNamespaceVersion("admin-stores"),
+      invalidateCachePrefix("mystore:tenant-resolve:"),
+    ])
   }
 )

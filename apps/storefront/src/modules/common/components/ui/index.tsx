@@ -59,8 +59,8 @@ Heading.displayName = "Heading"
 
 // Button Component
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "transparent" | "unstyled"
-  size?: "small" | "medium" | "large" | "icon"
+  variant?: "primary" | "secondary" | "transparent"
+  size?: "small" | "medium" | "large"
   isLoading?: boolean
 }
 
@@ -90,7 +90,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           size === "small" && "h-8 px-3 text-sm",
           size === "medium" && "h-10 px-4",
           size === "large" && "h-12 px-6 text-lg",
-          size === "icon" && "h-11 w-11 p-0",
           className
         )}
         {...props}

@@ -141,36 +141,53 @@ export function toProductPricing(
   );
 }
 
+export const PRICING_BATCH_SIZE = 100
+
+export function chunkIds(ids: string[], size = PRICING_BATCH_SIZE): string[][] {
+  if (ids.length === 0) {
+    return []
+  }
+  const unique = Array.from(new Set(ids))
+  const chunks: string[][] = []
+  for (let i = 0; i < unique.length; i += size) {
+    chunks.push(unique.slice(i, i + size))
+  }
+  return chunks
+}
+
 /**
- * The priced variants of the given products, per currency: one `query.graph`
- * read per currency, however many products there are.
+ * The priced variants of the given products, per currency: chunked `query.graph`
+ * reads per currency so large seed or reindex batches stay bounded.
  */
 export async function loadPricing(
   ids: string[],
-  { container }: SearchTypes.SearchIngestionContext,
+  { container }: SearchTypes.SearchIngestionContext
 ): Promise<Map<string, ProductPricingRows>> {
-  const pricing = new Map<string, ProductPricingRows>();
+  const pricing = new Map<string, ProductPricingRows>()
 
-  if (!ids.length) {
-    return pricing;
+  const idBatches = chunkIds(ids, PRICING_BATCH_SIZE)
+  if (!idBatches.length) {
+    return pricing
   }
 
   await Promise.all(
     PRICE_CURRENCIES.map(async (currency) => {
-      const { data } = await container.query.graph({
-        entity: "product",
-        fields: PRICE_GRAPH_FIELDS,
-        filters: { id: ids },
-        context: pricingContext(currency),
-      });
+      for (const batchIds of idBatches) {
+        const { data } = await container.query.graph({
+          entity: "product",
+          fields: PRICE_GRAPH_FIELDS,
+          filters: { id: batchIds },
+          context: pricingContext(currency),
+        })
 
-      for (const product of data) {
-        const rows = pricing.get(product.id) ?? {};
-        rows[currency] = product.variants as PricedVariant[] | null;
-        pricing.set(product.id, rows);
+        for (const product of data) {
+          const rows = pricing.get(product.id) ?? {}
+          rows[currency] = product.variants as PricedVariant[] | null
+          pricing.set(product.id, rows)
+        }
       }
-    }),
-  );
+    })
+  )
 
-  return pricing;
+  return pricing
 }

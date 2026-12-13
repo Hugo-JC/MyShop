@@ -1,6 +1,9 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { invalidateCachePrefix } from "../../lib/cache"
+import {
+  bumpCacheNamespaceVersion,
+  invalidateCachePrefix,
+} from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
@@ -16,9 +19,16 @@ export const rollbackThemeStep = createStep(
   async (input: RollbackThemeInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 
-    const publication = await myshopService.retrieveThemePublication(
-      input.publication_id
-    )
+    const publication = await myshopService
+      .retrieveThemePublication(input.publication_id)
+      .catch(() => null)
+
+    if (!publication) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Publicacao '${input.publication_id}' nao encontrada`
+      )
+    }
 
     if (publication.store_id !== input.store_id) {
       throw new MedusaError(
@@ -65,7 +75,10 @@ export const rollbackThemeStep = createStep(
       published_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await Promise.all([
+      invalidateCachePrefix(`mystore:theme:${input.store_id}`),
+      bumpCacheNamespaceVersion("admin-stores"),
+    ])
     await enqueueBackgroundJob("theme-snapshots", "theme.rolled_back", {
       store_id: input.store_id,
       restored_publication_id: input.publication_id,
@@ -80,7 +93,10 @@ export const rollbackThemeStep = createStep(
         publicationId: newPublication.id,
         previousRevision: current.published_revision,
         previousSettings: current.settings_json,
+        previousDraftSettings: current.draft_settings_json,
         previousSections: current.sections_json,
+        previousDraftSections: current.draft_sections_json,
+        previousValidationReport: current.validation_report,
         previousThemeId: current.theme_id,
         previousThemeVersion: current.theme_version,
       }
@@ -96,7 +112,10 @@ export const rollbackThemeStep = createStep(
       theme_version: rollbackData.previousThemeVersion,
       published_revision: rollbackData.previousRevision,
       settings_json: rollbackData.previousSettings,
+      draft_settings_json: rollbackData.previousDraftSettings,
       sections_json: rollbackData.previousSections,
+      draft_sections_json: rollbackData.previousDraftSections,
+      validation_report: rollbackData.previousValidationReport,
     })
   }
 )

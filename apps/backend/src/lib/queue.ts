@@ -18,14 +18,15 @@ export type JobSummary = {
 }
 
 const MAX_IN_MEMORY_JOBS = 100
+const BULL_RETRY_COOLDOWN_MS = 15_000
 const memoryJobLog: JobSummary[] = []
 const queues = new Map<QueueName, Queue>()
 let bullRedis: Redis | null = null
-let bullUnavailable = false
+let bullCooldownUntil = 0
 
 function getBullConnection(): Redis | null {
   const env = getBackendEnv()
-  if (!env.REDIS_URL || bullUnavailable) {
+  if (!env.REDIS_URL || Date.now() < bullCooldownUntil) {
     return null
   }
   if (!bullRedis) {
@@ -36,10 +37,13 @@ function getBullConnection(): Redis | null {
         enableReadyCheck: false,
       })
       bullRedis.on("error", () => {
-        bullUnavailable = true
+        bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
+      })
+      bullRedis.on("ready", () => {
+        bullCooldownUntil = 0
       })
     } catch {
-      bullUnavailable = true
+      bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
       return null
     }
   }
@@ -93,7 +97,7 @@ export async function enqueueBackgroundJob(
       })
       return { id, driver: "bullmq" }
     } catch {
-      bullUnavailable = true
+      bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
     }
   }
 
@@ -116,7 +120,9 @@ export async function getQueueHealthSummary() {
     "cart-recovery",
   ]
   const driver =
-    getBackendEnv().REDIS_URL && !bullUnavailable ? "bullmq-redis" : "in-process"
+    getBackendEnv().REDIS_URL && Date.now() >= bullCooldownUntil
+      ? "bullmq-redis"
+      : "in-process"
 
   const details = await Promise.all(
     queueNames.map(async (name) => {
@@ -137,7 +143,7 @@ export async function getQueueHealthSummary() {
             failed: counts.failed ?? 0,
           }
         } catch {
-          // Fall back to memory log
+          bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
         }
       }
       const forQueue = memoryJobLog.filter((j) => j.queue === name)
@@ -168,7 +174,7 @@ export async function retryFailedJobs(queueName: QueueName): Promise<number> {
       )
       return failed.length
     } catch {
-      // fall through
+      bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
     }
   }
 

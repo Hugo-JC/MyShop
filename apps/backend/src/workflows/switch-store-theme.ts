@@ -6,6 +6,7 @@ export type SwitchStoreThemeInput = {
   theme_id: string
   theme_version: string
   publish_immediately?: boolean
+  published_by?: string
 }
 
 export const switchStoreThemeWorkflow = createWorkflow(

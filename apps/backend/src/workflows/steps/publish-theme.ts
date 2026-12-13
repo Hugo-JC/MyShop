@@ -1,6 +1,9 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { invalidateCachePrefix } from "../../lib/cache"
+import {
+  bumpCacheNamespaceVersion,
+  invalidateCachePrefix,
+} from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
 import { validateMindshopTheme, wrapSections } from "../../lib/theme-guardrails"
 import { MYSHOP_MODULE } from "../../modules/myshop"
@@ -15,6 +18,22 @@ export const publishThemeStep = createStep(
   "publish-theme-installation",
   async (input: PublishThemeInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
+
+    const store = await myshopService
+      .retrieveMyshopStore(input.store_id)
+      .catch(() => null)
+    if (!store) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Loja '${input.store_id}' nao encontrada`
+      )
+    }
+    if (store.status !== "active") {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_STATE,
+        `Loja '${input.store_id}' esta suspensa e nao pode publicar alteracoes`
+      )
+    }
 
     const installations = await myshopService.listThemeInstallations({
       store_id: input.store_id,
@@ -74,7 +93,10 @@ export const publishThemeStep = createStep(
       published_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:theme:${input.store_id}`)
+    await Promise.all([
+      invalidateCachePrefix(`mystore:theme:${input.store_id}`),
+      bumpCacheNamespaceVersion("admin-stores"),
+    ])
     await enqueueBackgroundJob("theme-snapshots", "theme.published", {
       store_id: input.store_id,
       publication_id: publication.id,

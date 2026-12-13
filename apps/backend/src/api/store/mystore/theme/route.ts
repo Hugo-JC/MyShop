@@ -14,6 +14,16 @@ import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import { GetStoreThemeQuerySchema } from "../middlewares"
 
+type CachedResolvedTenant = {
+  id: string
+  name: string
+  slug: string
+  status: string
+  primary_domain: string
+}
+
+const TENANT_RESOLVE_CACHE_TTL_SECONDS = 60
+
 export async function GET(
   req: AuthenticatedMedusaRequest<unknown, GetStoreThemeQuerySchema>,
   res: MedusaResponse
@@ -32,37 +42,98 @@ export async function GET(
   )
   const normalizedHost = normalizeSafeHost(queryHost) || headerHost
 
-  let store = null as Awaited<
-    ReturnType<MyshopModuleService["listMyshopStores"]>
-  >[number] | null
+  let store: CachedResolvedTenant | null = null
 
   if (tenant) {
-    const bySlug = await myshopService.listMyshopStores({
-      slug: tenant.toLowerCase(),
-    })
-    store = bySlug[0] ?? null
-  } else if (normalizedHost) {
-    const domains = await myshopService.listStoreDomains({
-      hostname: normalizedHost,
-      verification_status: "verified",
-    })
-    if (
-      domains.length > 0 &&
-      isTrustedHost(
-        normalizedHost,
-        domains.map((d) => d.hostname)
+    const normalizedSlug = tenant.trim().toLowerCase()
+    const resolveKey = `mystore:tenant-resolve:slug:${normalizedSlug}`
+    store = await getCachedJson<CachedResolvedTenant>(resolveKey)
+
+    if (!store) {
+      const bySlug = await myshopService.listMyshopStores(
+        { slug: normalizedSlug },
+        {
+          select: ["id", "name", "slug", "status", "primary_domain"],
+          take: 1,
+        }
       )
-    ) {
-      store = await myshopService.retrieveMyshopStore(domains[0].store_id)
+      if (!bySlug[0]) {
+        throw new MedusaError(
+          MedusaError.Types.NOT_FOUND,
+          `Loja '${normalizedSlug}' nao encontrada`
+        )
+      }
+      store = {
+        id: bySlug[0].id,
+        name: bySlug[0].name,
+        slug: bySlug[0].slug,
+        status: bySlug[0].status,
+        primary_domain: bySlug[0].primary_domain,
+      }
+      await setCachedJson(resolveKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+    }
+  } else if (normalizedHost) {
+    const resolveKey = `mystore:tenant-resolve:host:${normalizedHost}`
+    store = await getCachedJson<CachedResolvedTenant>(resolveKey)
+
+    if (!store) {
+      const domains = await myshopService.listStoreDomains(
+        {
+          hostname: normalizedHost,
+          verification_status: "verified",
+        },
+        { select: ["id", "store_id", "hostname"], take: 1 }
+      )
+      if (
+        domains.length > 0 &&
+        isTrustedHost(
+          normalizedHost,
+          domains.map((d) => d.hostname)
+        )
+      ) {
+        const found = await myshopService
+          .retrieveMyshopStore(domains[0].store_id)
+          .catch(() => null)
+        if (found) {
+          store = {
+            id: found.id,
+            name: found.name,
+            slug: found.slug,
+            status: found.status,
+            primary_domain: found.primary_domain,
+          }
+          await setCachedJson(
+            resolveKey,
+            store,
+            TENANT_RESOLVE_CACHE_TTL_SECONDS
+          )
+        }
+      }
     }
   }
 
   if (!store) {
-    const fallbackStores = await myshopService.listMyshopStores(
-      { status: "active" },
-      { take: 1 }
-    )
-    store = fallbackStores[0] ?? null
+    const resolveKey = "mystore:tenant-resolve:default"
+    store = await getCachedJson<CachedResolvedTenant>(resolveKey)
+    if (!store) {
+      const fallbackStores = await myshopService.listMyshopStores(
+        { status: "active" },
+        {
+          select: ["id", "name", "slug", "status", "primary_domain"],
+          take: 1,
+        }
+      )
+      if (fallbackStores[0]) {
+        store = {
+          id: fallbackStores[0].id,
+          name: fallbackStores[0].name,
+          slug: fallbackStores[0].slug,
+          status: fallbackStores[0].status,
+          primary_domain: fallbackStores[0].primary_domain,
+        }
+        await setCachedJson(resolveKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+      }
+    }
   }
 
   if (!store || store.status !== "active") {
@@ -93,14 +164,18 @@ export async function GET(
         "Cache-Control",
         "public, max-age=60, stale-while-revalidate=120"
       )
+      res.setHeader("X-Cache", "HIT")
       return res.status(200).json(cached)
     }
   }
 
-  const installations = await myshopService.listThemeInstallations({
-    store_id: store.id,
-    status: "active",
-  })
+  const installations = await myshopService.listThemeInstallations(
+    {
+      store_id: store.id,
+      status: "active",
+    },
+    { take: 1 }
+  )
 
   if (installations.length === 0) {
     throw new MedusaError(
@@ -110,10 +185,13 @@ export async function GET(
   }
 
   const installation = installations[0]
-  const releases = await myshopService.listThemeReleases({
-    theme_id: installation.theme_id,
-    version: installation.theme_version,
-  })
+  const releases = await myshopService.listThemeReleases(
+    {
+      theme_id: installation.theme_id,
+      version: installation.theme_version,
+    },
+    { select: ["id", "manifest"], take: 1 }
+  )
 
   const payload = {
     store: {
@@ -145,6 +223,7 @@ export async function GET(
       "Cache-Control",
       "public, max-age=60, stale-while-revalidate=120"
     )
+    res.setHeader("X-Cache", "MISS")
   } else {
     res.setHeader("Cache-Control", "private, no-store")
   }

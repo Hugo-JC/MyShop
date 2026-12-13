@@ -1,14 +1,24 @@
 import Redis from "ioredis"
 import { getBackendEnv } from "./env"
 
+const MAX_MEMORY_CACHE_ENTRIES = 1000
+const REDIS_RETRY_COOLDOWN_MS = 15_000
+const VERSION_KEY_PREFIX = "mystore:nsver:"
+
 const memoryCache = new Map<string, { value: string; expiresAt: number }>()
+const memoryNamespaceVersions = new Map<string, number>()
 
 let redisClient: Redis | null = null
-let redisUnavailable = false
+let redisCooldownUntil = 0
+
+let cacheHits = 0
+let cacheMisses = 0
+let cacheWrites = 0
+let cacheInvalidations = 0
 
 function getCacheRedis(): Redis | null {
   const env = getBackendEnv()
-  if (!env.REDIS_URL || redisUnavailable) {
+  if (!env.REDIS_URL || Date.now() < redisCooldownUntil) {
     return null
   }
   if (!redisClient) {
@@ -19,10 +29,13 @@ function getCacheRedis(): Redis | null {
         enableReadyCheck: false,
       })
       redisClient.on("error", () => {
-        redisUnavailable = true
+        redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
+      })
+      redisClient.on("ready", () => {
+        redisCooldownUntil = 0
       })
     } catch {
-      redisUnavailable = true
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
       return null
     }
   }
@@ -35,22 +48,33 @@ export async function getCachedJson<T>(key: string): Promise<T | null> {
     try {
       const raw = await redis.get(key)
       if (raw) {
+        cacheHits += 1
         return JSON.parse(raw) as T
       }
+      cacheMisses += 1
+      return null
     } catch {
-      // Fall through to memory cache
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
     }
   }
 
   const entry = memoryCache.get(key)
-  if (!entry) return null
+  if (!entry) {
+    cacheMisses += 1
+    return null
+  }
   if (entry.expiresAt <= Date.now()) {
     memoryCache.delete(key)
+    cacheMisses += 1
     return null
   }
   try {
-    return JSON.parse(entry.value) as T
+    const parsed = JSON.parse(entry.value) as T
+    cacheHits += 1
+    return parsed
   } catch {
+    memoryCache.delete(key)
+    cacheMisses += 1
     return null
   }
 }
@@ -61,26 +85,49 @@ export async function setCachedJson<T>(
   ttlSeconds = 120
 ): Promise<void> {
   const serialized = JSON.stringify(value)
+  cacheWrites += 1
+
   const redis = getCacheRedis()
   if (redis) {
     try {
       await redis.set(key, serialized, "EX", ttlSeconds)
       return
     } catch {
-      // Fall through to memory cache
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
     }
   }
 
-  if (memoryCache.size > 1000) {
-    const firstKey = memoryCache.keys().next().value
-    if (firstKey) {
-      memoryCache.delete(firstKey)
+  const now = Date.now()
+  if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+    for (const [entryKey, entry] of memoryCache.entries()) {
+      if (entry.expiresAt <= now) {
+        memoryCache.delete(entryKey)
+      }
+    }
+    if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+      const firstKey = memoryCache.keys().next().value
+      if (firstKey) {
+        memoryCache.delete(firstKey)
+      }
     }
   }
   memoryCache.set(key, {
     value: serialized,
-    expiresAt: Date.now() + ttlSeconds * 1000,
+    expiresAt: now + ttlSeconds * 1000,
   })
+}
+
+export async function deleteCachedKey(key: string): Promise<void> {
+  cacheInvalidations += 1
+  const redis = getCacheRedis()
+  if (redis) {
+    try {
+      await redis.del(key)
+    } catch {
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
+    }
+  }
+  memoryCache.delete(key)
 }
 
 export async function invalidateCachePrefix(prefix: string): Promise<number> {
@@ -103,7 +150,7 @@ export async function invalidateCachePrefix(prefix: string): Promise<number> {
         }
       } while (cursor !== "0")
     } catch {
-      // ignore redis errors
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
     }
   }
 
@@ -113,12 +160,68 @@ export async function invalidateCachePrefix(prefix: string): Promise<number> {
       deleted += 1
     }
   }
+  cacheInvalidations += deleted
   return deleted
 }
 
+export async function getCacheNamespaceVersion(
+  namespace: string
+): Promise<number> {
+  const versionKey = `${VERSION_KEY_PREFIX}${namespace}`
+  const redis = getCacheRedis()
+  if (redis) {
+    try {
+      const raw = await redis.get(versionKey)
+      if (raw) {
+        const parsed = Number.parseInt(raw, 10)
+        if (Number.isFinite(parsed) && parsed > 0) {
+          memoryNamespaceVersions.set(namespace, parsed)
+          return parsed
+        }
+      }
+    } catch {
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
+    }
+  }
+
+  return memoryNamespaceVersions.get(namespace) ?? 1
+}
+
+export async function bumpCacheNamespaceVersion(
+  namespace: string
+): Promise<number> {
+  const versionKey = `${VERSION_KEY_PREFIX}${namespace}`
+  cacheInvalidations += 1
+
+  const redis = getCacheRedis()
+  if (redis) {
+    try {
+      const nextVersion = await redis.incr(versionKey)
+      memoryNamespaceVersions.set(namespace, nextVersion)
+      return nextVersion
+    } catch {
+      redisCooldownUntil = Date.now() + REDIS_RETRY_COOLDOWN_MS
+    }
+  }
+
+  const next = (memoryNamespaceVersions.get(namespace) ?? 1) + 1
+  memoryNamespaceVersions.set(namespace, next)
+  return next
+}
+
 export function getCacheHealthStats() {
+  const now = Date.now()
+  const totalLookups = cacheHits + cacheMisses
+  const hitRate =
+    totalLookups > 0 ? Number((cacheHits / totalLookups).toFixed(4)) : 0
+
   return {
-    provider: redisClient && !redisUnavailable ? "redis" : "memory",
+    provider: redisClient && now >= redisCooldownUntil ? "redis" : "memory",
     memoryEntries: memoryCache.size,
+    hits: cacheHits,
+    misses: cacheMisses,
+    writes: cacheWrites,
+    invalidations: cacheInvalidations,
+    hitRate,
   }
 }

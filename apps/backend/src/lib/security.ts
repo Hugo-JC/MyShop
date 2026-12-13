@@ -9,16 +9,17 @@ type MemoryBucket = {
   resetAt: number
 }
 
+const RATE_LIMIT_REDIS_COOLDOWN_MS = 15_000
 const memoryBuckets = new Map<string, MemoryBucket>()
 let totalRateLimitedCount = 0
 let totalRequestsTracked = 0
 
 let rateLimitRedis: Redis | null = null
-let rateLimitRedisFailed = false
+let rateLimitRedisCooldownUntil = 0
 
 function getRateLimitRedis(): Redis | null {
   const env = getBackendEnv()
-  if (!env.REDIS_URL || rateLimitRedisFailed) {
+  if (!env.REDIS_URL || Date.now() < rateLimitRedisCooldownUntil) {
     return null
   }
   if (!rateLimitRedis) {
@@ -29,10 +30,13 @@ function getRateLimitRedis(): Redis | null {
         enableReadyCheck: false,
       })
       rateLimitRedis.on("error", () => {
-        rateLimitRedisFailed = true
+        rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
+      })
+      rateLimitRedis.on("ready", () => {
+        rateLimitRedisCooldownUntil = 0
       })
     } catch {
-      rateLimitRedisFailed = true
+      rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
       return null
     }
   }
@@ -98,10 +102,11 @@ export function createRateLimiterMiddleware(options: {
     if (redis) {
       try {
         const count = await redis.incr(key)
-        if (count === 1) {
+        let ttl = await redis.pttl(key)
+        if (count === 1 || ttl < 0) {
           await redis.pexpire(key, options.windowMs)
+          ttl = options.windowMs
         }
-        const ttl = await redis.pttl(key)
         const resetAt = now + (ttl > 0 ? ttl : options.windowMs)
         const remaining = Math.max(0, options.max - count)
 
@@ -122,7 +127,7 @@ export function createRateLimiterMiddleware(options: {
         }
         return next()
       } catch {
-        // Fall through to bounded memory limiter
+        rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
       }
     }
 
@@ -163,6 +168,42 @@ export function createRateLimiterMiddleware(options: {
   }
 }
 
+export function isOriginAllowed(originHeader: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(originHeader.trim())
+  } catch {
+    return false
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return false
+  }
+
+  const hostname = parsed.hostname.toLowerCase()
+  const isLocalHost =
+    parsed.protocol === "http:" &&
+    (hostname === "localhost" || hostname === "127.0.0.1")
+  const isCloudRunOrigin =
+    parsed.protocol === "https:" &&
+    hostname.endsWith(".run.app") &&
+    hostname !== "run.app"
+
+  if (isLocalHost || isCloudRunOrigin) {
+    return true
+  }
+
+  const normalizedOrigin = parsed.origin.toLowerCase()
+  const allowedOrigins = getAllowedOrigins()
+  return allowedOrigins.some((allowed) => {
+    try {
+      return new URL(allowed).origin.toLowerCase() === normalizedOrigin
+    } catch {
+      return allowed.replace(/\/$/, "").toLowerCase() === normalizedOrigin
+    }
+  })
+}
+
 export function originGuardMiddleware(
   req: MedusaRequest,
   res: MedusaResponse,
@@ -177,18 +218,7 @@ export function originGuardMiddleware(
     return next()
   }
 
-  const allowedOrigins = getAllowedOrigins()
-  const normalizedOrigin = originHeader.trim().replace(/\/$/, "")
-  const isLocalOrigin =
-    normalizedOrigin.startsWith("http://localhost:") ||
-    normalizedOrigin.startsWith("http://127.0.0.1:") ||
-    normalizedOrigin.endsWith(".run.app")
-
-  const isExplicitlyAllowed = allowedOrigins.some(
-    (allowed) => allowed.replace(/\/$/, "") === normalizedOrigin
-  )
-
-  if (!isExplicitlyAllowed && !isLocalOrigin) {
+  if (!isOriginAllowed(originHeader)) {
     return res.status(403).json({
       type: "forbidden_origin",
       message: "Origem nao autorizada para esta operacao.",
@@ -244,10 +274,30 @@ export function readCookie(req: MedusaRequest, name: string): string | undefined
     if (idx === -1) continue
     const key = pair.slice(0, idx).trim()
     if (key === name) {
-      return decodeURIComponent(pair.slice(idx + 1).trim())
+      try {
+        return decodeURIComponent(pair.slice(idx + 1).trim())
+      } catch {
+        return undefined
+      }
     }
   }
   return undefined
+}
+
+function splitSignedToken(token?: string): [string, string] | null {
+  if (!token) {
+    return null
+  }
+  const dotIdx = token.indexOf(".")
+  if (dotIdx <= 0 || token.indexOf(".", dotIdx + 1) !== -1) {
+    return null
+  }
+  const payload = token.slice(0, dotIdx)
+  const sig = token.slice(dotIdx + 1)
+  if (!payload || !sig) {
+    return null
+  }
+  return [payload, sig]
 }
 
 export function signGuestToken(rawId: string): string {
@@ -260,11 +310,12 @@ export function signGuestToken(rawId: string): string {
 }
 
 export function verifyGuestToken(signedToken?: string): string | null {
-  if (!signedToken || !signedToken.includes(".")) {
+  const parts = splitSignedToken(signedToken)
+  if (!parts) {
     return null
   }
-  const [rawId, sig] = signedToken.split(".")
-  if (!rawId || !sig || !/^[a-zA-Z0-9_-]{8,64}$/.test(rawId)) {
+  const [rawId, sig] = parts
+  if (!/^[a-zA-Z0-9_-]{8,64}$/.test(rawId)) {
     return null
   }
   const expected = crypto
@@ -339,13 +390,11 @@ export function verifyPreviewToken(
   storeId: string,
   slug: string
 ): boolean {
-  if (!token || !token.includes(".")) {
+  const parts = splitSignedToken(token)
+  if (!parts) {
     return false
   }
-  const [payload, sig] = token.split(".")
-  if (!payload || !sig) {
-    return false
-  }
+  const [payload, sig] = parts
   const expectedSig = crypto
     .createHmac("sha256", getBackendEnv().PREVIEW_SECRET)
     .update(payload)
@@ -379,7 +428,7 @@ export function verifyPreviewToken(
 export function normalizeSafeHost(raw?: string): string | undefined {
   if (!raw) return undefined
   const host = raw.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "")
-  if (!host || !/^[a-z0-9.-]{1,120}$/.test(host)) {
+  if (!host || !/^[a-z0-9.-]{1,120}$/.test(host) || host.startsWith(".")) {
     return undefined
   }
   return host
@@ -389,19 +438,30 @@ export function isTrustedHost(
   host: string,
   verifiedDomains: string[] = []
 ): boolean {
+  const normalized = normalizeSafeHost(host)
+  if (!normalized) {
+    return false
+  }
   const trusted = getTrustedHostList()
-  if (trusted.includes(host)) {
+  if (trusted.includes(normalized)) {
     return true
   }
-  if (host.endsWith(".run.app") || host.endsWith(".mystore.local")) {
+  if (
+    (normalized.endsWith(".run.app") && normalized !== "run.app") ||
+    (normalized.endsWith(".mystore.local") && normalized !== "mystore.local") ||
+    (normalized.endsWith(".mindshop.local") && normalized !== "mindshop.local")
+  ) {
     return true
   }
-  return verifiedDomains.some((d) => d.toLowerCase() === host)
+  return verifiedDomains.some((d) => d.toLowerCase() === normalized)
 }
 
 export function getRateLimitStats() {
   return {
-    backend: rateLimitRedis && !rateLimitRedisFailed ? "redis" : "memory",
+    backend:
+      rateLimitRedis && Date.now() >= rateLimitRedisCooldownUntil
+        ? "redis"
+        : "memory",
     activeBuckets: memoryBuckets.size,
     totalRequestsTracked,
     totalRateLimitedCount,

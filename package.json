@@ -3,16 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "apps/storefront"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=apps/storefront",
     "build": "npm run build --workspace=apps/storefront",
     "start": "npm run start --workspace=apps/storefront",
-    "lint": "npm run lint --workspace=apps/storefront",
-    "backend:dev": "npm run dev --workspace=apps/backend",
-    "backend:build": "npm run build --workspace=apps/backend",
-    "backend:lint": "npm run lint --workspace=apps/backend"
+    "lint": "npm run lint --workspace=apps/storefront"
   }
 }

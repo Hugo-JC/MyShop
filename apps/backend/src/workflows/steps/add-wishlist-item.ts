@@ -9,6 +9,8 @@ import { enqueueBackgroundJob } from "../../lib/queue"
 import { WISHLIST_MODULE } from "../../modules/wishlist"
 import WishlistModuleService from "../../modules/wishlist/service"
 
+const MAX_WISHLIST_ITEMS = 200
+
 export type AddWishlistItemInput = {
   wishlist_id: string
   product_id: string
@@ -17,9 +19,15 @@ export type AddWishlistItemInput = {
 }
 
 type AddWishlistItemCompensation = {
+  wishlistId: string
   itemId: string
   productId: string
   created: boolean
+}
+
+type ProductWithVariants = {
+  id: string
+  variants?: { id: string }[]
 }
 
 export const addWishlistItemStep = createStep(
@@ -28,7 +36,7 @@ export const addWishlistItemStep = createStep(
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
     const { data: products } = await query.graph({
       entity: "product",
-      fields: ["id"],
+      fields: ["id", "variants.id"],
       filters: { id: input.product_id },
     })
 
@@ -39,26 +47,48 @@ export const addWishlistItemStep = createStep(
       )
     }
 
+    const targetVariant = input.variant_id ?? null
+    if (targetVariant) {
+      const product = products[0] as ProductWithVariants
+      const variantMatches = (product.variants ?? []).some(
+        (variant) => variant.id === targetVariant
+      )
+      if (!variantMatches) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Variante '${targetVariant}' nao pertence ao produto '${input.product_id}'`
+        )
+      }
+    }
+
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
 
-    const existingItems = await wishlistService.listWishlistItems({
+    const allWishlistItems = await wishlistService.listWishlistItems({
       wishlist_id: input.wishlist_id,
-      product_id: input.product_id,
     })
 
-    const targetVariant = input.variant_id ?? null
-    const duplicate = existingItems.find(
-      (item) => (item.variant_id ?? null) === targetVariant
+    const duplicate = allWishlistItems.find(
+      (item) =>
+        item.product_id === input.product_id &&
+        (item.variant_id ?? null) === targetVariant
     )
 
     if (duplicate) {
       const rollbackData: AddWishlistItemCompensation = {
+        wishlistId: input.wishlist_id,
         itemId: duplicate.id,
         productId: input.product_id,
         created: false,
       }
       return new StepResponse({ item: duplicate, created: false }, rollbackData)
+    }
+
+    if (allWishlistItems.length >= MAX_WISHLIST_ITEMS) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Limite maximo de ${MAX_WISHLIST_ITEMS} itens na lista de desejos atingido`
+      )
     }
 
     const item = await wishlistService.createWishlistItems({
@@ -91,6 +121,7 @@ export const addWishlistItemStep = createStep(
     })
 
     const rollbackData: AddWishlistItemCompensation = {
+      wishlistId: input.wishlist_id,
       itemId: item.id,
       productId: input.product_id,
       created: true,
@@ -113,5 +144,6 @@ export const addWishlistItemStep = createStep(
       },
     })
     await wishlistService.deleteWishlistItems(rollbackData.itemId)
+    await invalidateCachePrefix(`mystore:wishlist:${rollbackData.wishlistId}`)
   }
 )

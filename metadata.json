@@ -1,0 +1,5 @@
+{
+  "name": "MyShop",
+  "description": "Plataforma de e-commerce multi-tenant construída com Next.js e Medusa.",
+  "requestFramePermissions": []
+}

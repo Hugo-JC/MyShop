@@ -11,6 +11,7 @@ export async function POST(
 ) {
   const { id } = req.params
   const { theme_id, theme_version, publish_immediately } = req.validatedBody
+  const actorId = req.auth_context?.actor_id || "admin"
 
   const { result } = await switchStoreThemeWorkflow(req.scope).run({
     input: {
@@ -18,6 +19,7 @@ export async function POST(
       theme_id,
       theme_version,
       publish_immediately,
+      published_by: actorId,
     },
   })
 

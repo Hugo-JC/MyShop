@@ -1,4 +1,5 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { invalidateCachePrefix } from "../../lib/cache"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -19,11 +20,14 @@ export const createStoreDomainStep = createStep(
       verification_status: "verified",
     })
 
+    await invalidateCachePrefix("mystore:tenant-resolve:")
+
     return new StepResponse(domain, domain.id)
   },
   async (domainId, { container }) => {
     if (!domainId) return
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
     await myshopService.deleteStoreDomains(domainId)
+    await invalidateCachePrefix("mystore:tenant-resolve:")
   }
 )

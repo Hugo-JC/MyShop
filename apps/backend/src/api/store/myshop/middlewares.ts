@@ -1,4 +1,5 @@
 import {
+  authenticate,
   MiddlewareRoute,
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
@@ -8,6 +9,11 @@ export const storeMyshopMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/store/myshop/theme",
     method: "GET",
-    middlewares: [validateAndTransformQuery(GetStoreThemeQuerySchema, {})],
+    middlewares: [
+      authenticate("user", ["session", "bearer"], {
+        allowUnauthenticated: true,
+      }),
+      validateAndTransformQuery(GetStoreThemeQuerySchema, {}),
+    ],
   },
 ]

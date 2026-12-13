@@ -1,4 +1,8 @@
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { invalidateCachePrefix } from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
@@ -6,7 +10,9 @@ import { WISHLIST_MODULE } from "../../modules/wishlist"
 import WishlistModuleService from "../../modules/wishlist/service"
 
 export type RemoveWishlistItemInput = {
-  wishlist_id: string
+  wishlist_id?: string | null
+  customer_id?: string | null
+  guest_token_hash?: string | null
   product_id: string
   variant_id?: string | null
 }
@@ -24,8 +30,34 @@ export const removeWishlistItemStep = createStep(
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
 
+    let wishlistId = input.wishlist_id ?? null
+    if (!wishlistId) {
+      if (!input.customer_id && !input.guest_token_hash) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "Identificador de cliente ou sessao de convidado obrigatorio"
+        )
+      }
+      const existing = input.customer_id
+        ? await wishlistService.listWishlists({ customer_id: input.customer_id })
+        : await wishlistService.listWishlists({
+            guest_token_hash: input.guest_token_hash!,
+          })
+      if (existing.length === 0) {
+        return new StepResponse(
+          {
+            wishlist_id: null as string | null,
+            removed_count: 0,
+            product_id: input.product_id,
+          },
+          [] as RemovedItemSnapshot[]
+        )
+      }
+      wishlistId = existing[0].id
+    }
+
     const items = await wishlistService.listWishlistItems({
-      wishlist_id: input.wishlist_id,
+      wishlist_id: wishlistId,
       product_id: input.product_id,
     })
 
@@ -35,13 +67,17 @@ export const removeWishlistItemStep = createStep(
 
     if (matching.length === 0) {
       return new StepResponse(
-        { removed_count: 0, product_id: input.product_id },
+        {
+          wishlist_id: wishlistId as string | null,
+          removed_count: 0,
+          product_id: input.product_id,
+        },
         [] as RemovedItemSnapshot[]
       )
     }
 
     const snapshots: RemovedItemSnapshot[] = matching.map((item) => ({
-      wishlist_id: input.wishlist_id,
+      wishlist_id: wishlistId!,
       product_id: item.product_id,
       variant_id: item.variant_id ?? null,
       metadata: (item.metadata as Record<string, unknown> | null) ?? null,
@@ -64,19 +100,23 @@ export const removeWishlistItemStep = createStep(
     await wishlistService.deleteWishlistItems(matching.map((item) => item.id))
 
     await wishlistService.updateWishlists({
-      id: input.wishlist_id,
+      id: wishlistId,
       last_synced_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:wishlist:${input.wishlist_id}`)
+    await invalidateCachePrefix(`mystore:wishlist:${wishlistId}`)
     await enqueueBackgroundJob("wishlist-analytics", "wishlist.item_removed", {
-      wishlist_id: input.wishlist_id,
+      wishlist_id: wishlistId,
       product_id: input.product_id,
       removed_count: matching.length,
     })
 
     return new StepResponse(
-      { removed_count: matching.length, product_id: input.product_id },
+      {
+        wishlist_id: wishlistId as string | null,
+        removed_count: matching.length,
+        product_id: input.product_id,
+      },
       snapshots
     )
   },
@@ -104,5 +144,6 @@ export const removeWishlistItemStep = createStep(
         },
       })
     }
+    await invalidateCachePrefix(`mystore:wishlist:${snapshots[0].wishlist_id}`)
   }
 )

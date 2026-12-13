@@ -33,6 +33,18 @@ const adminMystoreRateLimiter = createRateLimiterMiddleware({
   windowMs: 60_000,
 })
 
+const themeRateLimiter = createRateLimiterMiddleware({
+  prefix: "store-theme",
+  max: 120,
+  windowMs: 60_000,
+})
+
+const catalogRateLimiter = createRateLimiterMiddleware({
+  prefix: "store-catalog",
+  max: 120,
+  windowMs: 60_000,
+})
+
 export default defineMiddlewares({
   routes: [
     {
@@ -56,7 +68,27 @@ export default defineMiddlewares({
       middlewares: [wishlistRateLimiter],
     },
     {
+      matcher: "/store/customers/me/wishlist*",
+      middlewares: [wishlistRateLimiter],
+    },
+    {
+      matcher: "/store/mystore/theme*",
+      middlewares: [themeRateLimiter],
+    },
+    {
+      matcher: "/store/mystore/products*",
+      middlewares: [catalogRateLimiter],
+    },
+    {
+      matcher: "/store/myshop*",
+      middlewares: [themeRateLimiter],
+    },
+    {
       matcher: "/admin/mystore*",
+      middlewares: [adminMystoreRateLimiter],
+    },
+    {
+      matcher: "/admin/myshop*",
       middlewares: [adminMystoreRateLimiter],
     },
     {
