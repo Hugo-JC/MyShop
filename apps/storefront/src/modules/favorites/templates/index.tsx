@@ -11,9 +11,10 @@ import { useWishlistIds } from "@lib/data/wishlist-client"
 import FavoriteButton from "@modules/products/components/favorite-button"
 import { ProductGridSkeleton } from "@modules/products/components/product-skeleton"
 import QuickCartButton from "@modules/products/components/quick-cart-button"
+import { ArrowRight, Heart } from "@medusajs/icons"
+import { ProductCard } from "@modules/common/components/ui"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence, motion } from "framer-motion"
-import { ArrowRight, Heart } from "lucide-react"
 
 export default function FavoritesTemplate({
   region,
@@ -74,7 +75,7 @@ export default function FavoritesTemplate({
           className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] py-16 px-6 flex flex-col items-center text-center gap-4 max-w-lg mx-auto"
         >
           <div className="h-12 w-12 rounded-full bg-[var(--ms-bg-subtle)] flex items-center justify-center text-[var(--ms-fg-muted)]">
-            <Heart className="w-5 h-5" strokeWidth={1.75} />
+            <Heart className="w-5 h-5" />
           </div>
           <div className="flex flex-col gap-1.5">
             <h2 className="text-lg font-semibold text-[var(--ms-fg-primary)]">
@@ -116,62 +117,64 @@ export default function FavoritesTemplate({
                   transition={{ duration: 0.2 }}
                   className="group block h-full"
                 >
-                  <article className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]">
-                    <div className="relative">
-                      <LocalizedClientLink
-                        href={`/products/${product.handle}`}
-                        className="relative z-0 block aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--ms-radius)-2px)] bg-[var(--ms-bg-subtle)]"
-                      >
-                        {thumb ? (
-                          <SmartImage
-                            src={thumb}
-                            alt={product.title}
-                            fill
-                            sizes="(max-width: 768px) 90vw, 33vw"
-                            className="object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03]"
+                  <article className="h-full">
+                    <ProductCard>
+                      <div className="relative">
+                        <LocalizedClientLink
+                          href={`/products/${product.handle}`}
+                          className="relative z-0 block aspect-[4/5] w-full max-w-[235px] mx-auto overflow-hidden rounded-[calc(var(--ms-radius)-4px)] bg-[var(--ms-bg-subtle)]"
+                        >
+                          {thumb ? (
+                            <SmartImage
+                              src={thumb}
+                              alt={product.title}
+                              fill
+                              sizes="(max-width: 768px) 90vw, 33vw"
+                              className="object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
+                              <PlaceholderImage size={24} />
+                            </div>
+                          )}
+                        </LocalizedClientLink>
+                        <div
+                          className="absolute top-0 right-0 z-30 isolate pointer-events-auto"
+                          data-no-progress
+                        >
+                          <FavoriteButton
+                            productId={product.id}
+                            productTitle={product.title}
                           />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
-                            <PlaceholderImage size={24} />
-                          </div>
-                        )}
-                      </LocalizedClientLink>
-                      <div
-                        className="absolute top-2.5 right-2.5 z-30 isolate pointer-events-auto"
-                        data-no-progress
-                      >
-                        <FavoriteButton
-                          productId={product.id}
+                        </div>
+                      </div>
+
+                      <div className="flex items-end gap-3 mt-5 justify-between">
+                        <div className="min-w-0 flex-1 flex flex-col">
+                          <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
+                            {product.categories?.[0]?.name ||
+                              product.collection?.title ||
+                              "MyStore"}
+                          </span>
+                          <LocalizedClientLink
+                            href={`/products/${product.handle}`}
+                            className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
+                          >
+                            {product.title}
+                          </LocalizedClientLink>
+                          {cheapestPrice && (
+                            <span className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-0.5 tabular-nums">
+                              {cheapestPrice.calculated_price}
+                            </span>
+                          )}
+                        </div>
+
+                        <QuickCartButton
+                          variantId={quickVariant?.id}
                           productTitle={product.title}
                         />
                       </div>
-                    </div>
-
-                    <div className="flex items-end gap-3 mt-4 justify-between">
-                      <div className="min-w-0 flex flex-col">
-                        <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
-                          {product.categories?.[0]?.name ||
-                            product.collection?.title ||
-                            "MyStore"}
-                        </span>
-                        <LocalizedClientLink
-                          href={`/products/${product.handle}`}
-                          className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
-                        >
-                          {product.title}
-                        </LocalizedClientLink>
-                        {cheapestPrice && (
-                          <span className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-0.5 tabular-nums">
-                            {cheapestPrice.calculated_price}
-                          </span>
-                        )}
-                      </div>
-
-                      <QuickCartButton
-                        variantId={quickVariant?.id}
-                        productTitle={product.title}
-                      />
-                    </div>
+                    </ProductCard>
                   </article>
                 </motion.li>
               )

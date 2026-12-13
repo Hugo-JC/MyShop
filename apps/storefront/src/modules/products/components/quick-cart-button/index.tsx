@@ -2,8 +2,9 @@
 
 import { addToCart } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { Check, ShoppingCart, Spinner } from "@medusajs/icons"
+import { PlusCartIcon } from "@modules/common/components/ui"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { Check, Loader2, ShoppingCart } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
 import React, { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -21,6 +22,7 @@ export default function QuickCartButton({
   const router = useRouter()
   const prefersReducedMotion = useReducedMotion()
   const [status, setStatus] = useState<"idle" | "loading" | "added">("idle")
+  const [isHovered, setIsHovered] = useState(false)
   const [burstKey, setBurstKey] = useState(0)
   const resetTimerRef = useRef<number | null>(null)
 
@@ -35,6 +37,8 @@ export default function QuickCartButton({
   if (!variantId) {
     return null
   }
+
+  const isExpanded = status === "idle" && isHovered
 
   const stopEventPropagation = (e: React.SyntheticEvent) => {
     e.stopPropagation()
@@ -75,97 +79,113 @@ export default function QuickCartButton({
   }
 
   return (
-    <motion.button
-      type="button"
-      data-no-progress
-      onPointerDown={stopEventPropagation}
-      onMouseDown={stopEventPropagation}
-      onTouchStart={stopEventPropagation}
-      onClick={handleQuickAdd}
-      whileHover={prefersReducedMotion ? undefined : { scale: 1.08 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.88 }}
-      aria-label={`Adicionar ${productTitle} ao carrinho`}
-      data-testid="quick-cart-button"
-      data-status={status}
-      className={`relative h-10 w-10 shrink-0 rounded-full inline-flex items-center justify-center cursor-pointer select-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
-        status === "added"
-          ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] shadow-sm"
-          : "text-[var(--ms-fg-primary)] hover:bg-[var(--ms-accent)] hover:text-[var(--ms-accent-fg)]"
-      }`}
-    >
-      <AnimatePresence>
-        {!prefersReducedMotion && status === "added" && burstKey > 0 && (
-          <motion.span
-            key={`ring-${burstKey}`}
-            aria-hidden="true"
-            initial={{ scale: 0.65, opacity: 0.75 }}
-            animate={{ scale: 1.85, opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.48, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 rounded-full border-2 border-[var(--ms-accent)]"
-          />
-        )}
-      </AnimatePresence>
+    <div className="relative h-10 w-10 shrink-0">
+      <motion.button
+        type="button"
+        data-no-progress
+        onPointerDown={stopEventPropagation}
+        onMouseDown={stopEventPropagation}
+        onTouchStart={stopEventPropagation}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsHovered(true)}
+        onBlur={() => setIsHovered(false)}
+        onClick={handleQuickAdd}
+        initial={false}
+        animate={{
+          width: isExpanded ? 136 : 40,
+        }}
+        whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+        }
+        aria-label={`Add ${productTitle} to Cart`}
+        data-testid="quick-cart-button"
+        data-status={status}
+        data-expanded={isExpanded ? "true" : "false"}
+        className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover:bg-[#18181B] shadow-sm inline-flex items-center justify-center overflow-hidden cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09090B] focus-visible:ring-offset-2"
+      >
+        <AnimatePresence>
+          {!prefersReducedMotion && status === "added" && burstKey > 0 && (
+            <motion.span
+              key={`ring-${burstKey}`}
+              aria-hidden="true"
+              initial={{ scale: 0.65, opacity: 0.75 }}
+              animate={{ scale: 1.85, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.48, ease: "easeOut" }}
+              className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#09090B]"
+            />
+          )}
+        </AnimatePresence>
 
-      <AnimatePresence>
-        {!prefersReducedMotion && status === "added" && burstKey > 0 && (
-          <motion.span
-            key={`plus-${burstKey}`}
-            aria-hidden="true"
-            initial={{ y: 0, opacity: 0, scale: 0.85 }}
-            animate={{ y: -22, opacity: [0, 1, 0], scale: [0.85, 1.05, 0.95] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-[var(--ms-accent)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--ms-accent-fg)] shadow-sm tabular-nums"
-          >
-            +1
-          </motion.span>
-        )}
-      </AnimatePresence>
+        <AnimatePresence mode="wait" initial={false}>
+          {status === "loading" ? (
+            <motion.span
+              key="loading"
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }
+              }
+              transition={{ duration: 0.14 }}
+              className="inline-flex items-center justify-center"
+            >
+              <Spinner className="w-4 h-4 animate-spin" />
+            </motion.span>
+          ) : status === "added" ? (
+            <motion.span
+              key="added"
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.5 }}
+              animate={
+                prefersReducedMotion
+                  ? { opacity: 1, scale: 1 }
+                  : { opacity: 1, scale: [0.5, 1.2, 1] }
+              }
+              exit={
+                prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }
+              }
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center justify-center"
+            >
+              <Check className="w-4 h-4" />
+            </motion.span>
+          ) : isExpanded ? (
+            <motion.span
+              key="expanded"
+              initial={prefersReducedMotion ? false : { opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, x: 8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex items-center justify-center gap-2 px-3.5 whitespace-nowrap"
+            >
+              <PlusCartIcon />
+              <span className="text-xs font-semibold tracking-tight leading-none">
+                Add to Cart
+              </span>
+            </motion.span>
+          ) : (
+            <motion.span
+              key="idle"
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                prefersReducedMotion ? undefined : { opacity: 0, scale: 0.85 }
+              }
+              transition={{ duration: 0.14 }}
+              className="inline-flex items-center justify-center"
+            >
+              <ShoppingCart className="w-[17px] h-[17px]" />
+            </motion.span>
+          )}
+        </AnimatePresence>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {status === "loading" ? (
-          <motion.span
-            key="loading"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.14 }}
-            className="inline-flex items-center justify-center"
-          >
-            <Loader2 className="w-[18px] h-[18px] animate-spin" strokeWidth={1.85} />
-          </motion.span>
-        ) : status === "added" ? (
-          <motion.span
-            key="added"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.45 }}
-            animate={
-              prefersReducedMotion
-                ? { opacity: 1, scale: 1 }
-                : { opacity: 1, scale: [0.45, 1.25, 1] }
-            }
-            exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="inline-flex items-center justify-center"
-          >
-            <Check className="w-[18px] h-[18px]" strokeWidth={2.2} />
-          </motion.span>
-        ) : (
-          <motion.span
-            key="idle"
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.8 }}
-            transition={{ duration: 0.14 }}
-            className="inline-flex items-center justify-center"
-          >
-            <ShoppingCart className="w-[18px] h-[18px]" strokeWidth={1.85} />
-          </motion.span>
-        )}
-      </AnimatePresence>
-      <span className="sr-only" aria-live="polite">
-        {status === "added" ? `${productTitle} adicionado ao carrinho` : ""}
-      </span>
-    </motion.button>
+        <span className="sr-only" aria-live="polite">
+          {status === "added" ? `${productTitle} adicionado ao carrinho` : ""}
+        </span>
+      </motion.button>
+    </div>
   )
 }

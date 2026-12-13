@@ -1,3 +1,4 @@
+import { PlusMini, ShoppingCart, Spinner } from "@medusajs/icons"
 import clsx from "clsx"
 import {
   ButtonHTMLAttributes,
@@ -10,10 +11,28 @@ import {
   ThHTMLAttributes,
 } from "react"
 
-// TODO: Add Toaster component back when needed for notifications
-
 // Re-export clsx as clx for compatibility
 export { clsx as clx }
+
+// PlusCartIcon: Medusa ShoppingCart icon paired with a '+' badge
+export function PlusCartIcon({ className }: { className?: string }) {
+  return (
+    <span
+      className={clsx(
+        "relative inline-flex items-center justify-center shrink-0",
+        className
+      )}
+    >
+      <ShoppingCart className="w-[17px] h-[17px]" />
+      <span
+        aria-hidden="true"
+        className="absolute -top-1 -right-1.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-white text-[#09090B] ring-1 ring-[#09090B]"
+      >
+        <PlusMini className="w-2.5 h-2.5" />
+      </span>
+    </span>
+  )
+}
 
 // Text Component
 type TextProps = HTMLAttributes<HTMLParagraphElement> & {
@@ -61,6 +80,7 @@ Heading.displayName = "Heading"
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "transparent"
   size?: "small" | "medium" | "large"
+  rounded?: "default" | "full"
   isLoading?: boolean
 }
 
@@ -70,6 +90,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant = "primary",
       size = "medium",
+      rounded = "default",
       isLoading,
       disabled,
       children,
@@ -82,19 +103,29 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={clsx(
-          "inline-flex gap-2 items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-          variant === "primary" && "bg-black text-white hover:bg-gray-800",
+          "inline-flex gap-2 items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+          rounded === "full" ? "rounded-full" : "rounded-[var(--ms-radius)]",
+          variant === "primary" &&
+            "bg-[#09090B] text-white hover:bg-[#27272A]",
           variant === "secondary" &&
-            "bg-white text-black border border-gray-200 hover:bg-gray-50",
-          variant === "transparent" && "bg-transparent hover:bg-gray-100",
+            "bg-[var(--ms-bg-surface)] text-[var(--ms-fg-primary)] border border-[var(--ms-border-subtle)] hover:border-[var(--ms-fg-primary)]",
+          variant === "transparent" &&
+            "bg-transparent hover:bg-[var(--ms-bg-subtle)]",
           size === "small" && "h-8 px-3 text-sm",
-          size === "medium" && "h-10 px-4",
-          size === "large" && "h-12 px-6 text-lg",
+          size === "medium" && "h-10 px-4 text-sm",
+          size === "large" && "h-12 px-6 text-base",
           className
         )}
         {...props}
       >
-        {isLoading ? "Loading..." : children}
+        {isLoading ? (
+          <>
+            <Spinner className="w-4 h-4 animate-spin" />
+            <span>A processar...</span>
+          </>
+        ) : (
+          children
+        )}
       </button>
     )
   }
@@ -118,6 +149,27 @@ export const Container = forwardRef<HTMLDivElement, ContainerProps>(
   }
 )
 Container.displayName = "Container"
+
+// ProductCard Shell Component (reusable Medusa UI card container)
+type ProductCardProps = HTMLAttributes<HTMLDivElement>
+
+export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
+  ({ className, children, ...props }, ref) => {
+    return (
+      <div
+        ref={ref}
+        className={clsx(
+          "h-full flex flex-col justify-between rounded-2xl border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-5 sm:p-6 shadow-[0_1px_2px_rgba(9,9,11,0.02)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/40 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.07)]",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    )
+  }
+)
+ProductCard.displayName = "ProductCard"
 
 // Badge Component
 type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
@@ -170,15 +222,32 @@ export const IconBadge = forwardRef<HTMLSpanElement, IconBadgeProps>(
 IconBadge.displayName = "IconBadge"
 
 // IconButton Component
-type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
+type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "transparent" | "solid" | "outline"
+  rounded?: "default" | "full"
+}
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
-  ({ className, children, ...props }, ref) => {
+  (
+    {
+      className,
+      variant = "transparent",
+      rounded = "default",
+      children,
+      ...props
+    },
+    ref
+  ) => {
     return (
       <button
         ref={ref}
         className={clsx(
-          "inline-flex items-center justify-center rounded-md p-2 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2",
+          "inline-flex items-center justify-center p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] disabled:pointer-events-none disabled:opacity-50",
+          rounded === "full" ? "rounded-full" : "rounded-md",
+          variant === "solid" && "bg-[#09090B] text-white hover:bg-[#18181B]",
+          variant === "outline" &&
+            "bg-[var(--ms-bg-surface)] border border-[var(--ms-border-subtle)] text-[var(--ms-fg-primary)] hover:border-[var(--ms-fg-primary)]",
+          variant === "transparent" && "hover:bg-gray-100",
           className
         )}
         {...props}

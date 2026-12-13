@@ -1,11 +1,11 @@
 "use client"
 
+import { Heart } from "@medusajs/icons"
 import {
   toggleWishlistFavorite,
   useWishlistIds,
 } from "@lib/data/wishlist-client"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { Heart } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
 import React, { useState } from "react"
 import { toast } from "sonner"
@@ -97,9 +97,8 @@ export default function FavoriteButton({
           className="inline-flex items-center justify-center"
         >
           <Heart
-            strokeWidth={1.9}
             className={`w-4 h-4 transition-colors duration-200 ${
-              isFavorite ? "fill-rose-600 text-rose-600" : "fill-transparent text-current"
+              isFavorite ? "text-rose-600 [&_path]:fill-rose-600" : "text-current"
             }`}
           />
         </motion.span>
@@ -157,11 +156,10 @@ export default function FavoriteButton({
         className="inline-flex items-center justify-center"
       >
         <Heart
-          strokeWidth={1.9}
           className={`w-[18px] h-[18px] transition-colors duration-200 ${
             isFavorite
-              ? "fill-rose-600 text-rose-600"
-              : "fill-transparent text-current"
+              ? "text-rose-600 [&_path]:fill-rose-600"
+              : "text-current"
           } ${burstKey > 0 && isFavorite ? "ms-heart-pop" : ""}`}
         />
       </motion.span>

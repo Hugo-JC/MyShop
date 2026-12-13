@@ -7,7 +7,7 @@ import PlaceholderImage from "@modules/common/icons/placeholder-image"
 type ThumbnailProps = {
   thumbnail?: string | null
   images?: { url: string }[] | null
-  size?: "small" | "medium" | "large" | "full" | "square" | "wide"
+  size?: "small" | "medium" | "large" | "full" | "square" | "wide" | "portrait"
   isFeatured?: boolean
   priority?: boolean
   className?: string
@@ -28,20 +28,18 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   return (
     <div
       className={clx(
-        "relative w-full overflow-hidden rounded-[calc(var(--ms-radius)-2px)] transition-colors duration-200",
-        isFeatured
-          ? "bg-[var(--ms-bg-surface)]"
-          : "bg-[var(--ms-bg-subtle)]",
+        "relative overflow-hidden rounded-[calc(var(--ms-radius)-4px)] bg-[var(--ms-bg-subtle)] transition-colors duration-200",
         className,
         {
-          "aspect-[4/3]": isFeatured && size !== "wide",
-          "aspect-[16/9]": size === "wide",
-          "aspect-[4/5]": !isFeatured && size !== "square" && size !== "wide",
-          "aspect-[1/1]": size === "square",
+          "aspect-[16/9] w-full": size === "wide",
+          "aspect-[1/1] w-full": size === "square",
+          "aspect-[4/5] w-full max-w-[235px] mx-auto": size === "portrait",
+          "aspect-[4/5] w-full":
+            size !== "square" && size !== "wide" && size !== "portrait",
           "w-[180px]": size === "small",
           "w-[290px]": size === "medium",
           "w-[440px]": size === "large",
-          "w-full": size === "full" || size === "wide",
+          "w-full": size === "full",
         }
       )}
       data-testid={dataTestid}
@@ -74,7 +72,7 @@ const ImageOrPlaceholder = ({
         "absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]",
         isFeatured || size === "wide"
           ? "object-contain p-3"
-          : "object-contain p-2"
+          : "object-contain p-2.5"
       )}
       draggable={false}
       quality={82}

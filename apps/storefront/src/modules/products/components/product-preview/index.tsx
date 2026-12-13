@@ -2,7 +2,7 @@ import { getProductPrice } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Text, clx } from "@modules/common/components/ui"
+import { ProductCard, Text, clx } from "@modules/common/components/ui"
 import FavoriteButton from "../favorite-button"
 import QuickCartButton from "../quick-cart-button"
 import Thumbnail from "../thumbnail"
@@ -32,10 +32,7 @@ export default async function ProductPreview({
 
   return (
     <article className="group block h-full">
-      <div
-        data-testid="product-wrapper"
-        className="h-full flex flex-col justify-between rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)]/85 bg-[var(--ms-bg-surface)] p-4 sm:p-5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/45 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.08)]"
-      >
+      <ProductCard data-testid="product-wrapper">
         <div className="relative">
           <LocalizedClientLink
             href={`/products/${product.handle}`}
@@ -45,13 +42,13 @@ export default async function ProductPreview({
             <Thumbnail
               thumbnail={product.thumbnail}
               images={product.images}
-              size={wide ? "wide" : "full"}
+              size={wide ? "wide" : "portrait"}
               isFeatured={isFeatured}
               priority={priority}
             />
           </LocalizedClientLink>
           <div
-            className="absolute top-2.5 right-2.5 z-30 isolate pointer-events-auto"
+            className="absolute top-0 right-0 z-30 isolate pointer-events-auto"
             data-no-progress
           >
             <FavoriteButton
@@ -61,8 +58,8 @@ export default async function ProductPreview({
           </div>
         </div>
 
-        <div className="flex items-end gap-3 mt-4 justify-between">
-          <div className="min-w-0 flex flex-col">
+        <div className="flex items-end gap-3 mt-5 justify-between">
+          <div className="min-w-0 flex-1 flex flex-col">
             <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
               {eyebrowLabel}
             </span>
@@ -105,7 +102,7 @@ export default async function ProductPreview({
             productTitle={product.title}
           />
         </div>
-      </div>
+      </ProductCard>
     </article>
   )
 }

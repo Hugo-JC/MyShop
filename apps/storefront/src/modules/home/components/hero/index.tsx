@@ -1,8 +1,8 @@
+import { ArrowRight } from "@medusajs/icons"
 import { ThemeSettings } from "@lib/theme-engine/contracts"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SmartImage from "@modules/common/components/smart-image"
-import { ArrowRight } from "lucide-react"
 
 type HeroProps = {
   hero?: ThemeSettings["hero"]
@@ -104,7 +104,7 @@ const Hero = ({
   return (
     <section
       data-testid="mindshop-hero-full"
-      className="relative w-full min-h-[480px] sm:min-h-[560px] lg:min-h-[620px] overflow-hidden bg-[#000000] text-white"
+      className="relative w-full min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] overflow-hidden bg-[#000000] text-white"
     >
       <SmartImage
         src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
@@ -117,12 +117,12 @@ const Hero = ({
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-[#09090B]/95 via-[#09090B]/70 to-[#09090B]/15 sm:via-[#09090B]/55 sm:to-transparent"
+        className="absolute inset-0 bg-gradient-to-r from-[#000000] via-[#000000]/75 to-transparent sm:via-[#000000]/45"
       />
 
-      <div className="relative z-10 content-container min-h-[480px] sm:min-h-[560px] lg:min-h-[620px] flex flex-col justify-center py-16 sm:py-20">
+      <div className="relative z-10 content-container min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] flex flex-col justify-center py-16 sm:py-20">
         <div className="max-w-xl flex flex-col items-start gap-5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-300">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
             {hero.eyebrow}
           </span>
           <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.06] text-white text-balance">
@@ -131,20 +131,14 @@ const Hero = ({
           <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-zinc-300 max-w-lg">
             {hero.subheadline}
           </p>
-          <div className="pt-2 flex flex-wrap items-center gap-3.5">
+          <div className="pt-2">
             <LocalizedClientLink
               href={hero.cta_href || "/mystore"}
               data-testid="hero-cta-button"
-              className="inline-flex items-center gap-2 justify-center px-6 py-3 text-sm font-semibold rounded-[var(--ms-radius)] bg-white text-[#09090B] hover:bg-zinc-200 transition-colors duration-150 shadow-sm"
+              className="inline-flex items-center gap-2.5 justify-center px-6 py-3.5 text-sm font-semibold rounded-[var(--ms-radius)] bg-[#0E0E11] border border-white/15 text-white hover:bg-zinc-900 hover:border-white/30 transition-colors duration-150 shadow-sm"
             >
               <span>{hero.cta_label}</span>
-              <ArrowRight className="w-4 h-4" strokeWidth={2} />
-            </LocalizedClientLink>
-            <LocalizedClientLink
-              href="/collections/everyday-basics"
-              className="inline-flex items-center justify-center px-5 py-3 text-sm font-medium rounded-[var(--ms-radius)] border border-white/30 text-white hover:bg-white/10 transition-colors duration-150"
-            >
-              Essenciais
+              <ArrowRight className="w-4 h-4" />
             </LocalizedClientLink>
           </div>
         </div>

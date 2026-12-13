@@ -1,3 +1,4 @@
+import { ArrowRightMini, SparklesMiniSolid } from "@medusajs/icons"
 import { ThemeSettings } from "@lib/theme-engine/contracts"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -23,12 +24,17 @@ export default function AnnouncementBar({
         {announcement.href ? (
           <LocalizedClientLink
             href={announcement.href}
-            className="hover:opacity-75 transition-opacity truncate"
+            className="inline-flex items-center gap-2 hover:opacity-80 transition-opacity truncate"
           >
-            {announcement.text}
+            <SparklesMiniSolid className="w-3.5 h-3.5 shrink-0 opacity-85" />
+            <span className="truncate">{announcement.text}</span>
+            <ArrowRightMini className="w-3.5 h-3.5 shrink-0" />
           </LocalizedClientLink>
         ) : (
-          <span className="truncate">{announcement.text}</span>
+          <span className="inline-flex items-center gap-2 truncate">
+            <SparklesMiniSolid className="w-3.5 h-3.5 shrink-0 opacity-85" />
+            <span className="truncate">{announcement.text}</span>
+          </span>
         )}
       </div>
     </div>
