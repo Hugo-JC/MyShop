@@ -49,7 +49,7 @@ export default function QuickCartButton({
       window.clearTimeout(resetTimerRef.current)
     }
 
-    const activeCountry = countryCode || "dk"
+    const activeCountry = countryCode || "ao"
     setStatus("loading")
     try {
       const updatedCart = await addToCart({

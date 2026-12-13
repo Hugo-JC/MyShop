@@ -1,4 +1,4 @@
-import { LoaderOptions } from "@medusajs/framework/types"
+import { MedusaContainer } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   DEFAULT_SECTIONS,
@@ -8,10 +8,10 @@ import {
   SLATE_MINIMAL_DEFAULT_SETTINGS,
   validateMindshopTheme,
   wrapSections,
-} from "../../../lib/theme-guardrails"
-import MyshopModuleService from "../service"
+} from "../../lib/theme-guardrails"
+import MyshopModuleService from "./service"
 
-export default async function seedThemesLoader({ container }: LoaderOptions) {
+export async function seedThemes(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const myshopService = container.resolve<MyshopModuleService>("myshop")
 
