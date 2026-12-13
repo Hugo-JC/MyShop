@@ -1,31 +1,24 @@
-import { listProducts } from "@lib/data/products"
 import { HttpTypes } from "@medusajs/types"
 import InteractiveLink from "@modules/common/components/interactive-link"
 import { Heading } from "@modules/common/components/ui"
 import ProductPreview from "@modules/products/components/product-preview"
 
-export default async function ProductRail({
-  collection,
+export default function ProductRail({
+  title,
+  href,
+  products,
   region,
   layout = "grid-2",
   priority = false,
 }: {
-  collection: HttpTypes.StoreCollection
+  title: string
+  href?: string
+  products: HttpTypes.StoreProduct[]
   region: HttpTypes.StoreRegion
   layout?: "grid-3" | "grid-2" | "spotlight"
   priority?: boolean
 }) {
-  const {
-    response: { products: pricedProducts },
-  } = await listProducts({
-    regionId: region.id,
-    queryParams: {
-      collection_id: collection.id,
-      fields: "*variants.calculated_price",
-    },
-  })
-
-  if (!pricedProducts?.length) {
+  if (!products.length) {
     return null
   }
 
@@ -42,14 +35,12 @@ export default async function ProductRail({
           level="h3"
           className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ms-fg-primary)]"
         >
-          {collection.title}
+          {title}
         </Heading>
-        <InteractiveLink href={`/collections/${collection.handle}`}>
-          Ver tudo
-        </InteractiveLink>
+        {href && <InteractiveLink href={href}>Ver tudo</InteractiveLink>}
       </div>
       <ul className={gridClasses}>
-        {pricedProducts.slice(0, limit).map((product, idx) => (
+        {products.slice(0, limit).map((product, idx) => (
           <li key={product.id}>
             <ProductPreview
               product={product}

@@ -65,7 +65,7 @@ export default async function Home(props: {
       }),
     ])
 
-  if (!collections || !region) {
+  if (!region) {
     return null
   }
 
@@ -116,14 +116,9 @@ export default async function Home(props: {
       />
       <Hero hero={settings.hero} storeName={storeName} />
       <section className="py-10 small:py-12">
-        <div className="content-container mb-4">
-          <h2 className="text-2xl small:text-[32px] font-bold tracking-tight text-[var(--ms-fg-primary)]">
-            Explorar por colecao
-          </h2>
-        </div>
         <ul className="flex flex-col gap-y-2">
           <FeaturedProducts
-            collections={collections}
+            collections={collections ?? []}
             region={region}
             maxCollections={maxCollections}
           />
