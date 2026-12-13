@@ -30,7 +30,7 @@ export default function FavoriteButton({
   const prefersReducedMotion = useReducedMotion()
   const router = useRouter()
   const params = useParams<{ countryCode?: string }>()
-  const countryCode = params?.countryCode || "ao"
+  const countryCode = params?.countryCode || "dk"
 
   const stopEventPropagation = (e: React.SyntheticEvent) => {
     e.stopPropagation()

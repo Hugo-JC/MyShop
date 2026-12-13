@@ -32,7 +32,7 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
     currency_code: "eur",
     automatic_taxes: true,
     countries: [
-      { id: "c_ao", iso_2: "ao", iso_3: "dnk", num_code: "208", name: "DENMARK", display_name: "Angola" },
+      { id: "c_ao", iso_2: "dk", iso_3: "dnk", num_code: "208", name: "DENMARK", display_name: "Denmark" },
       { id: "c_gb", iso_2: "gb", iso_3: "gbr", num_code: "826", name: "UNITED KINGDOM", display_name: "United Kingdom" },
       { id: "c_de", iso_2: "de", iso_3: "deu", num_code: "276", name: "GERMANY", display_name: "Germany" },
       { id: "c_se", iso_2: "se", iso_3: "swe", num_code: "752", name: "SWEDEN", display_name: "Sweden" },

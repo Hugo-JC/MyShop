@@ -36,7 +36,7 @@ export default async function initial_data_seed({
     ModuleRegistrationName.FULFILLMENT
   );
 
-  const countries = ["gb", "de", "ao", "se", "fr", "es", "it"];
+  const countries = ["gb", "de", "dk", "se", "fr", "es", "it"];
 
   logger.info("Seeding store data...");
   const {
@@ -132,7 +132,7 @@ export default async function initial_data_seed({
           name: "European Warehouse",
           address: {
             city: "Copenhagen",
-            country_code: "AO",
+            country_code: "dk",
             address_1: "",
           },
         },
@@ -174,7 +174,7 @@ export default async function initial_data_seed({
             type: "country",
           },
           {
-            country_code: "AO",
+            country_code: "dk",
             type: "country",
           },
           {
