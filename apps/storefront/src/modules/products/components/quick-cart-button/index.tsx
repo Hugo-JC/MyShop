@@ -3,10 +3,11 @@
 import { addToCart } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { Check, Loader2, ShoppingCart } from "lucide-react"
+import { Check, PlusMini, ShoppingCart, Spinner } from "@medusajs/icons"
 import { useParams, useRouter } from "next/navigation"
 import React, { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { Button } from "@modules/common/components/ui"
 
 type QuickCartButtonProps = {
   variantId?: string
@@ -75,23 +76,20 @@ export default function QuickCartButton({
   }
 
   return (
-    <motion.button
+    <Button
       type="button"
+      variant="unstyled"
+      size="icon"
       data-no-progress
       onPointerDown={stopEventPropagation}
       onMouseDown={stopEventPropagation}
       onTouchStart={stopEventPropagation}
       onClick={handleQuickAdd}
-      whileHover={prefersReducedMotion ? undefined : { scale: 1.08 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.88 }}
+      disabled={status === "loading"}
       aria-label={`Adicionar ${productTitle} ao carrinho`}
       data-testid="quick-cart-button"
       data-status={status}
-      className={`relative h-10 w-10 shrink-0 rounded-full inline-flex items-center justify-center cursor-pointer select-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
-        status === "added"
-          ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] shadow-sm"
-          : "text-[var(--ms-fg-primary)] hover:bg-[var(--ms-accent)] hover:text-[var(--ms-accent-fg)]"
-      }`}
+      className="ms-quick-cart-button group relative shrink-0 justify-start overflow-hidden rounded-full gap-0 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)]"
     >
       <AnimatePresence>
         {!prefersReducedMotion && status === "added" && burstKey > 0 && (
@@ -113,7 +111,11 @@ export default function QuickCartButton({
             key={`plus-${burstKey}`}
             aria-hidden="true"
             initial={{ y: 0, opacity: 0, scale: 0.85 }}
-            animate={{ y: -22, opacity: [0, 1, 0], scale: [0.85, 1.05, 0.95] }}
+            animate={{
+              y: -22,
+              opacity: [0, 1, 0],
+              scale: [0.85, 1.05, 0.95],
+            }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-[var(--ms-accent)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--ms-accent-fg)] shadow-sm tabular-nums"
@@ -131,9 +133,9 @@ export default function QuickCartButton({
             animate={{ opacity: 1, scale: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
             transition={{ duration: 0.14 }}
-            className="inline-flex items-center justify-center"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center"
           >
-            <Loader2 className="w-[18px] h-[18px] animate-spin" strokeWidth={1.85} />
+            <Spinner className="h-[18px] w-[18px] animate-spin" />
           </motion.span>
         ) : status === "added" ? (
           <motion.span
@@ -146,9 +148,9 @@ export default function QuickCartButton({
             }
             exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="inline-flex items-center justify-center"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center"
           >
-            <Check className="w-[18px] h-[18px]" strokeWidth={2.2} />
+            <Check className="h-[18px] w-[18px]" />
           </motion.span>
         ) : (
           <motion.span
@@ -157,15 +159,23 @@ export default function QuickCartButton({
             animate={{ opacity: 1, scale: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.8 }}
             transition={{ duration: 0.14 }}
-            className="inline-flex items-center justify-center"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center"
           >
-            <ShoppingCart className="w-[18px] h-[18px]" strokeWidth={1.85} />
+            <ShoppingCart className="h-[18px] w-[18px]" />
+            <PlusMini className="ms-quick-cart-plus absolute right-[3px] top-[3px] h-3 w-3" />
           </motion.span>
         )}
       </AnimatePresence>
+      <span className="ms-quick-cart-label absolute left-[3.25rem] whitespace-nowrap text-xs font-semibold">
+        {status === "loading"
+          ? "Adding..."
+          : status === "added"
+          ? "Added"
+          : "Add to Cart"}
+      </span>
       <span className="sr-only" aria-live="polite">
         {status === "added" ? `${productTitle} adicionado ao carrinho` : ""}
       </span>
-    </motion.button>
+    </Button>
   )
 }
