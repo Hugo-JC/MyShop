@@ -482,6 +482,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       slug: "myshop",
       status: "active",
       primary_domain: "myshop.mystore.local",
+      sales_channel_id: "sc_myshop",
       installation: {
         id: "tinst_myshop",
         theme_id: "obsidian-noir",
@@ -513,6 +514,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       slug: "aurora-cove",
       status: "active",
       primary_domain: "aurora-cove.mystore.local",
+      sales_channel_id: "sc_aurora",
       installation: {
         id: "tinst_aurora",
         theme_id: "sky-blue",
@@ -544,6 +546,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       slug: "atelier-nord",
       status: "active",
       primary_domain: "atelier-nord.mystore.local",
+      sales_channel_id: "sc_atelier",
       installation: {
         id: "tinst_atelier",
         theme_id: "slate-minimal",
@@ -1504,6 +1507,7 @@ export async function mockMyStoreFetch<T>(
         name: store.name,
         slug: store.slug,
         primary_domain: store.primary_domain,
+        sales_channel_id: store.sales_channel_id ?? null,
       },
       theme: {
         theme_id: store.installation.theme_id,

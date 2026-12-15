@@ -7,6 +7,8 @@ import { HttpTypes } from "@medusajs/types"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { getAuthHeaders, getCacheOptions } from "./cookies"
 import { getRegion, retrieveRegion } from "./regions"
+import { shouldUseMockMyStore } from "@lib/mock-mystore"
+import { resolveTenantTheme } from "./themes"
 
 type ProductListQueryParams = (HttpTypes.FindParams &
   HttpTypes.StoreProductListParams) & {
@@ -19,11 +21,13 @@ export const listProducts = async ({
   queryParams,
   countryCode,
   regionId,
+  tenantSlug,
 }: {
   pageParam?: number
   queryParams?: ProductListQueryParams
   countryCode?: string
   regionId?: string
+  tenantSlug?: string
 }): Promise<{
   response: { products: HttpTypes.StoreProduct[]; count: number }
   nextPage: number | null
@@ -52,6 +56,19 @@ export const listProducts = async ({
     }
   }
 
+  const tenantTheme = await resolveTenantTheme(
+    tenantSlug ? { tenant: tenantSlug } : undefined
+  )
+  const salesChannelId = tenantTheme.store.sales_channel_id
+  if (!salesChannelId && !shouldUseMockMyStore()) {
+    throw new Error(
+      `Tenant '${tenantTheme.store.slug}' has no sales channel configured`
+    )
+  }
+
+  const tenantQueryParams = { ...queryParams }
+  delete tenantQueryParams.sales_channel_id
+
   const headers = {
     ...(await getAuthHeaders()),
   }
@@ -71,7 +88,8 @@ export const listProducts = async ({
           region_id: region?.id,
           fields:
             "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,",
-          ...queryParams,
+          ...tenantQueryParams,
+          ...(salesChannelId ? { sales_channel_id: salesChannelId } : {}),
         },
         headers,
         next,

@@ -4,6 +4,7 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
+import { isValidTenantSlug } from "../../../lib/tenant-slugs"
 
 export const ListStoresQuerySchema = z.object({
   status: z.enum(["active", "suspended"]).optional(),
@@ -39,9 +40,10 @@ export const ProvisionStoreSchema = z.object({
     .min(2)
     .max(40)
     .regex(
-      /^[a-z0-9-]+$/,
-      "Slug deve usar apenas letras minusculas, numeros e hifens"
-    ),
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "Slug deve usar letras minusculas, numeros e hifens sem separadores vazios"
+    )
+    .refine(isValidTenantSlug, "Slug reservado ou invalido"),
   primary_domain: z.string().trim().min(3).max(120),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),

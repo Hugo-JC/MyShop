@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   bumpCacheNamespaceVersion,
   deleteCachedKey,
+  invalidateCachePrefix,
 } from "../lib/cache"
 import { WISHLIST_MODULE } from "../modules/wishlist"
 import WishlistModuleService from "../modules/wishlist/service"
@@ -75,7 +76,7 @@ export default async function catalogCacheInvalidationHandler({
 
       await Promise.all(
         wishlistIds.map((wishlistId) =>
-          deleteCachedKey(`mystore:wishlist:${wishlistId}`)
+          invalidateCachePrefix(`mystore:wishlist:v2:${wishlistId}:`)
         )
       )
     }

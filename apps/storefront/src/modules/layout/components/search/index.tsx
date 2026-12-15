@@ -14,6 +14,7 @@ import {
 } from "react-instantsearch"
 
 import useSearchSettled from "@lib/hooks/use-search-settled"
+import { useTenantSlug } from "@lib/tenant-context"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { PRODUCT_INDEX_NAME, searchClient } from "@lib/search-client"
 import { Text } from "@modules/common/components/ui"
@@ -118,12 +119,13 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
 const Search = () => {
   const { state: isOpen, open, close } = useToggleState()
   const { countryCode } = useParams<{ countryCode: string }>()
+  const tenantSlug = useTenantSlug()
 
   return (
     <>
       {/* A real link so search works without JavaScript; with JS it opens the drawer instead. */}
       <Link
-        href={`/${countryCode}/search`}
+        href={`/${tenantSlug}/${countryCode}/search`}
         onClick={(event) => {
           event.preventDefault()
           open()

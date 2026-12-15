@@ -11,6 +11,7 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import ReactCountryFlag from "react-country-flag"
 
 import { updateRegion } from "@lib/data/cart"
+import { useTenantSlug } from "@lib/tenant-context"
 import { StateType } from "@lib/hooks/use-toggle-state"
 import { HttpTypes } from "@medusajs/types"
 import { useParams, usePathname } from "next/navigation"
@@ -30,13 +31,18 @@ const CountrySelect = ({ toggleState, regions }: CountrySelectProps) => {
   const [current, setCurrent] = useState<CountryOption | undefined>(undefined)
 
   const { countryCode } = useParams<{ countryCode?: string }>()
+  const tenantSlug = useTenantSlug()
   const pathname = usePathname() || "/"
-  const prefix = countryCode ? `/${countryCode}` : ""
-  const currentPath = prefix && pathname.startsWith(prefix)
-    ? pathname.slice(prefix.length)
-    : pathname === "/"
-      ? ""
-      : pathname
+  const canonicalPrefix =
+    tenantSlug && countryCode ? `/${tenantSlug}/${countryCode}` : ""
+  const legacyPrefix = countryCode ? `/${countryCode}` : ""
+  const currentPath = canonicalPrefix && pathname.startsWith(canonicalPrefix)
+    ? pathname.slice(canonicalPrefix.length)
+    : legacyPrefix && pathname.startsWith(legacyPrefix)
+      ? pathname.slice(legacyPrefix.length)
+      : pathname === "/"
+        ? ""
+        : pathname
 
   const { state, close } = toggleState
 

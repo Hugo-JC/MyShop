@@ -25,6 +25,7 @@ export const mergeWishlistWorkflow = createWorkflow(
     const mergeInput = transform({ customerWishlist, input }, (data) => ({
       customer_wishlist_id: data.customerWishlist.id,
       guest_token_hash: data.input.guest_token_hash,
+      store_id: data.input.store_id,
     }))
 
     const merged = mergeGuestWishlistStep(mergeInput)

@@ -9,6 +9,7 @@ import WishlistModuleService from "../../modules/wishlist/service"
 export type MergeGuestWishlistInput = {
   customer_wishlist_id: string
   guest_token_hash: string
+  store_id?: string | null
 }
 
 type MergeCompensation = {
@@ -23,6 +24,7 @@ export const mergeGuestWishlistStep = createStep(
 
     const guestLists = await wishlistService.listWishlists({
       guest_token_hash: input.guest_token_hash,
+      ...(input.store_id ? { store_id: input.store_id } : {}),
     })
 
     if (guestLists.length === 0) {
@@ -101,10 +103,13 @@ export const mergeGuestWishlistStep = createStep(
     })
 
     await Promise.all([
-      invalidateCachePrefix(`mystore:wishlist:${input.customer_wishlist_id}`),
-      invalidateCachePrefix(`mystore:wishlist:${guestList.id}`),
+      invalidateCachePrefix(
+        `mystore:wishlist:v2:${input.customer_wishlist_id}:`
+      ),
+      invalidateCachePrefix(`mystore:wishlist:v2:${guestList.id}:`),
       invalidateWishlistOwnerCache({
         guestTokenHash: input.guest_token_hash,
+        storeId: input.store_id,
       }),
     ])
 

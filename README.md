@@ -19,6 +19,28 @@ O MyShop utiliza o ecossistema **Medusa** para gerir catálogo, clientes, pedido
 
 O projeto foi pensado como uma base produtiva para lojas direct-to-consumer e pode ser adaptado para diferentes mercados, produtos e modelos de pagamento.
 
+## Tenancy por caminho
+
+As lojas usam URLs canónicas no formato `/{tenantSlug}/{countryCode}/...`, por
+exemplo `/aurora-cove/dk/products/...`. O `proxy` do Next.js valida o slug,
+injeta `x-mystore-tenant` nos pedidos internos e reencaminha o caminho para a
+árvore de rotas existente. URLs antigas no formato `/{countryCode}/...` são
+redirecionadas para a loja predefinida.
+
+Configure `NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG` e a lista separada por vírgulas
+`NEXT_PUBLIC_MYSTORE_TENANTS` no storefront; configure `DEFAULT_MYSTORE_SLUG`
+no backend com o mesmo tenant predefinido. Cada loja deve estar ativa e ter um
+`sales_channel_id` associado. O catálogo, carrinhos e favoritos usam o canal
+de vendas da loja resolvida.
+
+Os cookies e favoritos do navegador são separados por tenant. Cookies globais
+antigos de carrinho ou favoritos não são reutilizados, para evitar que uma
+sessão de uma loja seja aplicada noutra; os clientes podem ter de iniciar um
+novo carrinho e voltar a guardar favoritos após a atualização.
+
+Veja o [relatório técnico de migração](docs/relatorio-migracao-tenancy.md) para
+os detalhes de isolamento, SEO, validação e limitações conhecidas.
+
 ## Funcionalidades
 
 - Catálogo de produtos com variantes

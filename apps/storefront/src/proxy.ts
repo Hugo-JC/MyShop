@@ -1,4 +1,10 @@
 import { MOCK_REGIONS } from "@lib/mock-mystore"
+import {
+  DEFAULT_TENANT_SLUG,
+  normalizeTenantSlug,
+  resolveTenantPath,
+  resolveTenantSlug,
+} from "@lib/tenant"
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -52,7 +58,7 @@ async function getRegionMap(cacheId: string) {
     // Create a map of country codes to regions.
     regions.forEach((region: HttpTypes.StoreRegion) => {
       region.countries?.forEach((c) => {
-        regionMapCache.regionMap.set(c.iso_2 ?? "", region)
+        regionMapCache.regionMap.set(c.iso_2?.toLowerCase() ?? "", region)
       })
     })
 
@@ -63,29 +69,6 @@ async function getRegionMap(cacheId: string) {
 }
 
 /**
- * Resolves the country code from the URL, falling back to the store default.
- * Not IP-based, so crawlers and AI agents get a stable redirect.
- */
-async function getCountryCode(
-  request: NextRequest,
-  regionMap: Map<string, HttpTypes.StoreRegion | number>
-) {
-  let countryCode
-
-  const urlCountryCode = request.nextUrl.pathname.split("/")[1]?.toLowerCase()
-
-  if (urlCountryCode && regionMap.has(urlCountryCode)) {
-    countryCode = urlCountryCode
-  } else if (regionMap.has(DEFAULT_REGION)) {
-    countryCode = DEFAULT_REGION
-  } else if (regionMap.keys().next().value) {
-    countryCode = regionMap.keys().next().value
-  }
-
-  return countryCode
-}
-
-/**
  * Middleware to handle region selection and onboarding status.
  */
 export async function proxy(request: NextRequest) {
@@ -93,9 +76,37 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const rawTenant = request.nextUrl.searchParams.get("tenant")?.trim().toLowerCase()
+  const cacheIdCookie =
+    request.cookies.get("_mystore_cache_id") ??
+    request.cookies.get("_medusa_cache_id")
+  const cacheId = cacheIdCookie?.value || crypto.randomUUID()
+  const segments = request.nextUrl.pathname.split("/").filter(Boolean)
+  const regionMap = await getRegionMap(cacheId)
+  const pathResolution = resolveTenantPath(
+    segments,
+    new Set(regionMap.keys())
+  )
+  if (pathResolution.kind === "not-found") {
+    return new NextResponse("Not Found", { status: 404 })
+  }
+
+  const pathTenant =
+    pathResolution.kind === "tenant" ||
+    pathResolution.kind === "tenant-incomplete"
+      ? pathResolution.tenantSlug
+      : null
+  const tenantQuery = request.nextUrl.searchParams.get("tenant")
+  const normalizedTenantQuery = normalizeTenantSlug(tenantQuery)
+  if (
+    pathTenant &&
+    tenantQuery !== null &&
+    normalizedTenantQuery !== pathTenant
+  ) {
+    return new NextResponse("Not Found", { status: 404 })
+  }
   const tenantSlug =
-    rawTenant && /^[a-z0-9-]+$/.test(rawTenant) ? rawTenant : undefined
+    pathTenant ??
+    resolveTenantSlug([request.cookies.get("_mystore_tenant")?.value])
   const previewParam = request.nextUrl.searchParams.get("preview")?.trim().toLowerCase()
   const previewTokenParam = request.nextUrl.searchParams.get("preview_token")?.trim()
 
@@ -110,11 +121,6 @@ export async function proxy(request: NextRequest) {
     requestHeaders.set("x-mystore-preview-token", previewTokenParam)
   }
 
-  const cacheIdCookie =
-    request.cookies.get("_mystore_cache_id") ??
-    request.cookies.get("_medusa_cache_id")
-  const cacheId = cacheIdCookie?.value || crypto.randomUUID()
-
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https" ||
@@ -127,51 +133,56 @@ export async function proxy(request: NextRequest) {
     ...(isHttps ? { partitioned: true } : {}),
   }
 
-  const regionMap = await getRegionMap(cacheId)
-  const countryCode = await getCountryCode(request, regionMap)
+  const country =
+    pathResolution.kind === "tenant"
+      ? pathResolution.countryCode
+      : pathResolution.kind === "legacy" && pathResolution.countryCode
+        ? pathResolution.countryCode
+        : regionMap.has(DEFAULT_REGION)
+          ? DEFAULT_REGION
+          : regionMap.keys().next().value ?? DEFAULT_REGION
+  const canonicalTenant = tenantSlug || DEFAULT_TENANT_SLUG
 
-  // if the country code is available, use it, otherwise use the default region
-  const country = countryCode || DEFAULT_REGION
-  const firstPathSegment = request.nextUrl.pathname.split("/")[1]?.toLowerCase()
-  const urlHasCountry = firstPathSegment === country.toLowerCase()
-
-  // Serve the default region at "/" instead of redirecting, so agents and
-  // crawlers get the storefront content directly from the root URL.
-  if (urlHasCountry || request.nextUrl.pathname === "/") {
-    const response = urlHasCountry
-      ? NextResponse.next({
-          request: {
-            headers: requestHeaders,
-          },
-        })
-      : NextResponse.rewrite(new URL(`/${country}`, request.url), {
-          request: {
-            headers: requestHeaders,
-          },
-        })
-
+  if (pathResolution.kind === "tenant") {
+    const internalPath = [
+      country,
+      ...pathResolution.routeSegments,
+    ].join("/")
+    const internalUrl = new URL(`/${internalPath}`, request.url)
+    internalUrl.searchParams.delete("tenant")
+    const response = NextResponse.rewrite(internalUrl, {
+      request: {
+        headers: requestHeaders,
+      },
+    })
+    response.cookies.set("_mystore_tenant", canonicalTenant, {
+      ...cookieFlags,
+      maxAge: 60 * 60 * 24 * 30,
+    })
     if (!cacheIdCookie) {
       response.cookies.set("_mystore_cache_id", cacheId, {
         ...cookieFlags,
         maxAge: 60 * 60 * 24,
       })
     }
-    if (tenantSlug) {
-      response.cookies.set("_mystore_tenant", tenantSlug, {
-        ...cookieFlags,
-        maxAge: 60 * 60 * 24 * 30,
-      })
-    }
     return response
   }
 
-  // if the url doesn't have the country, redirect to it
-  const redirectPath =
-    request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname
-  const queryString = request.nextUrl.search || ""
-  const redirectUrl = `${request.nextUrl.origin}/${country}${redirectPath}${queryString}`
-
-  const redirectRes = NextResponse.redirect(redirectUrl, 307)
+  const suffix =
+    pathResolution.kind === "tenant-incomplete"
+      ? pathResolution.suffix
+      : pathResolution.kind === "legacy"
+        ? pathResolution.suffix
+        : []
+  const redirectUrl = new URL(
+    `/${canonicalTenant}/${country}${
+      suffix.length > 0 ? `/${suffix.join("/")}` : ""
+    }`,
+    request.url
+  )
+  redirectUrl.search = request.nextUrl.search
+  redirectUrl.searchParams.delete("tenant")
+  const redirectRes = NextResponse.redirect(redirectUrl, 308)
   if (!cacheIdCookie) {
     redirectRes.cookies.set("_mystore_cache_id", cacheId, {
       ...cookieFlags,
@@ -189,6 +200,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|ucp|buy|_next/static|_next/image|favicon.ico|images|assets|png|svg|jpg|jpeg|gif|webp).*)",
+    "/((?!api(?:/|$)|ucp(?:/|$)|buy(?:/|$)|_next(?:/|$)|favicon.ico|images(?:/|$)|assets(?:/|$)|png(?:/|$)|svg(?:/|$)|jpg(?:/|$)|jpeg(?:/|$)|gif(?:/|$)|webp(?:/|$)).*)",
   ],
 }

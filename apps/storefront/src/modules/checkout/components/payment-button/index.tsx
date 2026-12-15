@@ -9,6 +9,7 @@ import { useParams } from "next/navigation"
 import React, { useState } from "react"
 import ErrorMessage from "../error-message"
 import { getPaymentErrorMessage } from "@lib/util/payment-error"
+import { useTenantSlug } from "@lib/tenant-context"
 import AdyenPaymentButton from "./adyen-payment-button"
 
 type PaymentButtonProps = {
@@ -80,6 +81,7 @@ const StripePaymentButton = ({
   const stripe = useStripe()
   const elements = useElements()
   const { countryCode } = useParams()
+  const tenantSlug = useTenantSlug()
 
   const disabled = !stripe || !elements ? true : false
 
@@ -89,12 +91,16 @@ const StripePaymentButton = ({
     }
 
     setSubmitting(true)
+    const returnUrl = new URL("/api/payment-return", window.location.origin)
+    returnUrl.searchParams.set("cart_id", cart.id)
+    returnUrl.searchParams.set("country_code", String(countryCode))
+    returnUrl.searchParams.set("tenant", tenantSlug)
 
     await stripe
       .confirmPayment({
         elements,
         confirmParams: {
-          return_url: `${window.location.origin}/api/payment-return?cart_id=${cart.id}&country_code=${countryCode}`,
+          return_url: returnUrl.toString(),
           payment_method_data: {
             billing_details: {
               name:

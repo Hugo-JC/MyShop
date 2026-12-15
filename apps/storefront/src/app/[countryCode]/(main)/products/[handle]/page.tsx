@@ -11,12 +11,12 @@ import {
   toJsonLd,
 } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { resolveTenantTheme } from "@lib/data/themes"
 
 type Props = {
   params: Promise<{ countryCode: string; handle: string }>
 }
 
-export const dynamic = "force-static"
 export const revalidate = 60
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -37,20 +37,25 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound()
   }
 
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const [origin, regions, tenantTheme] = await Promise.all([
+    getSiteOrigin(),
+    listRegions(),
+    resolveTenantTheme(),
+  ])
   const path = `/products/${product.handle}`
-  const productUrl = `${origin}/${params.countryCode}${path}`
+  const tenantPrefix = tenantTheme.store.slug
+  const productUrl = `${origin}/${tenantPrefix}/${params.countryCode}${path}`
   const description = product.description || product.title
 
   return {
-    title: `${product.title} | ${STORE_NAME}`,
+    title: `${product.title} | ${tenantTheme.store.name || STORE_NAME}`,
     description,
     alternates: {
       canonical: productUrl,
       languages: Object.fromEntries(
         listCountryCodes(regions).map((code) => [
           `en-${code.toUpperCase()}`,
-          `${origin}/${code}${path}`,
+          `${origin}/${tenantPrefix}/${code}${path}`,
         ])
       ),
       types: { "text/markdown": `${productUrl}.md` },
@@ -120,12 +125,15 @@ export default async function ProductPage(props: Props) {
     notFound()
   }
 
-  const origin = await getSiteOrigin()
+  const [origin, tenantTheme] = await Promise.all([
+    getSiteOrigin(),
+    resolveTenantTheme(),
+  ])
   const structuredData = buildProductStructuredData({
     product: pricedProduct,
     region,
     countryCode: params.countryCode,
-    productUrl: `${origin}/${params.countryCode}/products/${pricedProduct.handle}`,
+    productUrl: `${origin}/${tenantTheme.store.slug}/${params.countryCode}/products/${pricedProduct.handle}`,
   })
 
   return (

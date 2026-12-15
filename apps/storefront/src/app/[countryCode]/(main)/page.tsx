@@ -24,6 +24,8 @@ export async function generateMetadata(props: {
 
   const storeName =
     tenantTheme.theme.settings.brand.store_name || tenantTheme.store.name
+  const tenantPrefix = tenantTheme.store.slug
+  const canonical = `${origin}/${tenantPrefix}/${countryCode}`
 
   return {
     title: `${storeName} | Mindshop`,
@@ -31,15 +33,15 @@ export async function generateMetadata(props: {
       tenantTheme.theme.settings.hero.subheadline ||
       "Loja multi-tenant Mindshop com tema validado.",
     alternates: {
-      canonical: `${origin}/${countryCode}`,
+      canonical,
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [
             `en-${code.toUpperCase()}`,
-            `${origin}/${code}`,
+            `${origin}/${tenantPrefix}/${code}`,
           ])
         ),
-        "x-default": origin,
+        "x-default": `${origin}/${tenantPrefix}/${countryCode}`,
       },
     },
   }
@@ -72,14 +74,14 @@ export default async function Home(props: {
   const settings = tenantTheme.theme.settings
   const sections = tenantTheme.theme.sections
   const storeName = settings.brand.store_name || tenantTheme.store.name
-  const homeUrl = `${origin}/${countryCode}`
+  const homeUrl = `${origin}/${tenantTheme.store.slug}/${countryCode}`
   const returnPolicies = buildRegionsReturnPolicies(regions)
   const structuredData = [
     {
       "@context": "https://schema.org",
       "@type": "Organization",
       name: storeName,
-      url: origin,
+      url: homeUrl,
       ...(returnPolicies.length
         ? { hasMerchantReturnPolicy: returnPolicies }
         : {}),

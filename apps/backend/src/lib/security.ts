@@ -339,13 +339,9 @@ export function hashGuestToken(rawId: string): string {
 }
 
 export const GUEST_WISHLIST_COOKIE = "_mystore_wl_guest"
-export const LEGACY_GUEST_WISHLIST_COOKIE = "_myshop_wl_guest"
 
 export function readVerifiedGuestId(req: MedusaRequest): string | null {
-  const raw =
-    readCookie(req, GUEST_WISHLIST_COOKIE) ||
-    readCookie(req, LEGACY_GUEST_WISHLIST_COOKIE)
-  return verifyGuestToken(raw)
+  return verifyGuestToken(readCookie(req, GUEST_WISHLIST_COOKIE))
 }
 
 export function createNewGuestId(): string {
@@ -366,7 +362,6 @@ export function clearGuestWishlistCookie(
   res: MedusaResponse
 ): void {
   setIframeSafeCookie(req, res, GUEST_WISHLIST_COOKIE, "", 0)
-  setIframeSafeCookie(req, res, LEGACY_GUEST_WISHLIST_COOKIE, "", 0)
 }
 
 export function signPreviewToken(

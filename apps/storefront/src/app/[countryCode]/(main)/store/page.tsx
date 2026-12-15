@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation"
+import { resolveTenantTheme } from "@lib/data/themes"
 
 export default async function LegacyStoreRedirectPage(props: {
   params: Promise<{ countryCode: string }>
 }) {
   const { countryCode } = await props.params
-  redirect(`/${countryCode}/mystore`)
+  const tenantTheme = await resolveTenantTheme()
+  redirect(`/${tenantTheme.store.slug}/${countryCode}/mystore`)
 }

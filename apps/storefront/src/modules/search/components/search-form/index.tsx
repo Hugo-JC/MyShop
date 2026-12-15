@@ -4,6 +4,7 @@ import { MagnifyingGlass } from "@medusajs/icons"
 import { Button } from "@modules/common/components/ui"
 import { useRouter } from "next/navigation"
 import React, { useState } from "react"
+import { useTenantSlug } from "@lib/tenant-context"
 
 type SearchFormProps = {
   countryCode: string
@@ -17,6 +18,7 @@ const SearchForm: React.FC<SearchFormProps> = ({
   className = "",
 }) => {
   const router = useRouter()
+  const tenantSlug = useTenantSlug()
   const [query, setQuery] = useState(defaultValue)
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -24,8 +26,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const trimmed = query.trim()
     router.push(
       trimmed
-        ? `/${countryCode}/search?q=${encodeURIComponent(trimmed)}`
-        : `/${countryCode}/search`
+        ? `/${tenantSlug}/${countryCode}/search?q=${encodeURIComponent(trimmed)}`
+        : `/${tenantSlug}/${countryCode}/search`
     )
   }
 

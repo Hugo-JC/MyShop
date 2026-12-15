@@ -19,6 +19,7 @@ type EnsureWishlistCompensation = {
   wishlistId: string
   customerId: string | null
   guestTokenHash: string | null
+  storeId: string | null
   created: boolean
 }
 
@@ -38,11 +39,17 @@ export const ensureWishlistStep = createStep(
     const findExisting = async () =>
       input.customer_id
         ? wishlistService.listWishlists(
-            { customer_id: input.customer_id },
+            {
+              customer_id: input.customer_id,
+              ...(input.store_id ? { store_id: input.store_id } : {}),
+            },
             { take: 1 }
           )
         : wishlistService.listWishlists(
-            { guest_token_hash: input.guest_token_hash! },
+            {
+              guest_token_hash: input.guest_token_hash!,
+              ...(input.store_id ? { store_id: input.store_id } : {}),
+            },
             { take: 1 }
           )
 
@@ -53,6 +60,7 @@ export const ensureWishlistStep = createStep(
         wishlistId: existing[0].id,
         customerId: null,
         guestTokenHash: null,
+        storeId: input.store_id ?? null,
         created: false,
       }
       return new StepResponse(existing[0], rollbackData)
@@ -76,6 +84,7 @@ export const ensureWishlistStep = createStep(
           wishlistId: concurrent[0].id,
           customerId: null,
           guestTokenHash: null,
+          storeId: input.store_id ?? null,
           created: false,
         } as EnsureWishlistCompensation)
       }
@@ -97,6 +106,7 @@ export const ensureWishlistStep = createStep(
     await invalidateWishlistOwnerCache({
       customerId: input.customer_id ?? null,
       guestTokenHash: input.customer_id ? null : (input.guest_token_hash ?? null),
+      storeId: input.store_id ?? null,
       wishlistId: created.id,
     })
 
@@ -104,6 +114,7 @@ export const ensureWishlistStep = createStep(
       wishlistId: created.id,
       customerId: input.customer_id ?? null,
       guestTokenHash: input.customer_id ? null : (input.guest_token_hash ?? null),
+      storeId: input.store_id ?? null,
       created: true,
     }
     return new StepResponse(created, rollbackData)
@@ -129,6 +140,7 @@ export const ensureWishlistStep = createStep(
     await invalidateWishlistOwnerCache({
       customerId: rollbackData.customerId,
       guestTokenHash: rollbackData.guestTokenHash,
+      storeId: rollbackData.storeId,
       wishlistId: rollbackData.wishlistId,
     })
   }

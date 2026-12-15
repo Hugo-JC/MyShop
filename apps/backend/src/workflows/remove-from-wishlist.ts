@@ -8,6 +8,7 @@ import { removeWishlistItemStep } from "./steps/remove-wishlist-item"
 export type RemoveFromWishlistWorkflowInput = {
   customer_id?: string | null
   guest_token_hash?: string | null
+  store_id?: string | null
   product_id: string
   variant_id?: string | null
 }
@@ -18,6 +19,7 @@ export const removeFromWishlistWorkflow = createWorkflow(
     const stepInput = transform({ input }, (data) => ({
       customer_id: data.input.customer_id,
       guest_token_hash: data.input.guest_token_hash,
+      store_id: data.input.store_id,
       product_id: data.input.product_id,
       variant_id: data.input.variant_id ?? null,
     }))

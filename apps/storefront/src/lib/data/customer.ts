@@ -10,11 +10,13 @@ import {
   getAuthHeaders,
   getCacheTag,
   getCartId,
+  getCurrentTenantSlug,
   getPendingCustomer,
   getWishlistGuestCookie,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
+  removeWishlistGuestCookie,
   setAuthToken,
   setPendingCustomer,
 } from "./cookies"
@@ -241,6 +243,7 @@ async function completeLogin(
       method: "POST",
       headers: mergeHeaders,
     })
+    await removeWishlistGuestCookie()
   } catch {
     // Non-blocking: guest wishlist merge can reconcile on next request
   }
@@ -272,7 +275,7 @@ export async function signout(countryCode: string) {
   await removeCartId()
   await safeRevalidateTag("carts")
 
-  redirect(`/${countryCode}/account`)
+  redirect(`/${await getCurrentTenantSlug()}/${countryCode}/account`)
 }
 
 export async function transferCart() {

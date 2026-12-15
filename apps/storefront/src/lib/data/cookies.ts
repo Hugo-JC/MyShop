@@ -1,8 +1,43 @@
 import "server-only"
 import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
+import {
+  getConfiguredTenantSlugs,
+  normalizeTenantSlug,
+  resolveTenantSlug,
+} from "@lib/tenant"
 
 export const WISHLIST_GUEST_COOKIE = "_mystore_wl_guest"
-export const LEGACY_WISHLIST_GUEST_COOKIE = "_myshop_wl_guest"
+
+export function getWishlistGuestCookieName(tenantSlug: string): string {
+  return `${WISHLIST_GUEST_COOKIE}_${resolveTenantSlug([tenantSlug])}`
+}
+
+export async function removeWishlistGuestCookie(): Promise<void> {
+  const cookies = await nextCookies()
+  const cookieName = getWishlistGuestCookieName(await getCurrentTenantSlug())
+  const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
+  cookies.set(cookieName, "", opts)
+}
+
+export async function getCurrentTenantSlug(): Promise<string> {
+  let requestHeaders: Awaited<ReturnType<typeof nextHeaders>> | undefined
+  let cookieStore: Awaited<ReturnType<typeof nextCookies>> | undefined
+  try {
+    requestHeaders = await nextHeaders()
+  } catch {
+    // Calls outside a request use the default tenant.
+  }
+  try {
+    cookieStore = await nextCookies()
+  } catch {
+    // Calls outside a request use the default tenant.
+  }
+
+  return resolveTenantSlug([
+    requestHeaders?.get("x-mystore-tenant"),
+    cookieStore?.get("_mystore_tenant")?.value,
+  ])
+}
 
 export async function isHttpsContext(): Promise<boolean> {
   try {
@@ -83,14 +118,11 @@ export const getWishlistGuestCookie = async (): Promise<{
 } | null> => {
   try {
     const cookies = await nextCookies()
-    const canonical = cookies.get(WISHLIST_GUEST_COOKIE)?.value
-    if (canonical) {
-      return { name: WISHLIST_GUEST_COOKIE, value: canonical }
-    }
-    const legacy = cookies.get(LEGACY_WISHLIST_GUEST_COOKIE)?.value
-    if (legacy) {
-      return { name: LEGACY_WISHLIST_GUEST_COOKIE, value: legacy }
-    }
+    const cookieName = getWishlistGuestCookieName(
+      await getCurrentTenantSlug()
+    )
+    const value = cookies.get(cookieName)?.value
+    if (value) return { name: WISHLIST_GUEST_COOKIE, value }
     return null
   } catch {
     return null
@@ -188,24 +220,45 @@ export const removePendingCustomer = async () => {
 
 export const getCartId = async () => {
   const cookies = await nextCookies()
+  const tenantSlug = await getCurrentTenantSlug()
   return (
-    cookies.get("_mystore_cart_id")?.value ??
-    cookies.get("_medusa_cart_id")?.value
+    cookies.get(`_mystore_cart_id_${tenantSlug}`)?.value ??
+    cookies.get(`_medusa_cart_id_${tenantSlug}`)?.value
   )
 }
 
-export const setCartId = async (cartId: string) => {
+export const setCartId = async (cartId: string, tenantSlug?: string) => {
   const cookies = await nextCookies()
   const opts = await getCookieSecurityOptions({
     httpOnly: true,
     maxAge: 60 * 60 * 24 * 7,
   })
-  cookies.set("_mystore_cart_id", cartId, opts)
+  const resolvedTenantSlug =
+    tenantSlug === undefined
+      ? await getCurrentTenantSlug()
+      : normalizeTenantSlug(tenantSlug)
+  if (
+    !resolvedTenantSlug ||
+    !getConfiguredTenantSlugs().includes(resolvedTenantSlug)
+  ) {
+    throw new Error("Cannot store a cart for an unconfigured tenant")
+  }
+  cookies.set(`_mystore_cart_id_${resolvedTenantSlug}`, cartId, opts)
 }
 
-export const removeCartId = async () => {
+export const removeCartId = async (tenantSlug?: string) => {
   const cookies = await nextCookies()
   const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
-  cookies.set("_mystore_cart_id", "", opts)
-  cookies.set("_medusa_cart_id", "", opts)
+  const resolvedTenantSlug =
+    tenantSlug === undefined
+      ? await getCurrentTenantSlug()
+      : normalizeTenantSlug(tenantSlug)
+  if (
+    !resolvedTenantSlug ||
+    !getConfiguredTenantSlugs().includes(resolvedTenantSlug)
+  ) {
+    throw new Error("Cannot remove a cart for an unconfigured tenant")
+  }
+  cookies.set(`_mystore_cart_id_${resolvedTenantSlug}`, "", opts)
+  cookies.set(`_medusa_cart_id_${resolvedTenantSlug}`, "", opts)
 }

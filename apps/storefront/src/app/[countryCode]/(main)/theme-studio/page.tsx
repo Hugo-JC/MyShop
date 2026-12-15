@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: "Estudio de Temas | Mindshop",
   description:
     "Gerencie multiplos lojistas, personalize o tema Sky Blue e valide regras estruturais e WCAG AA da Mindshop.",
+  robots: { index: false, follow: false },
 }
 
 export default async function ThemeStudioPage(props: {

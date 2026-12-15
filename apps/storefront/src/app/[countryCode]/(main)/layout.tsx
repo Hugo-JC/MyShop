@@ -3,8 +3,10 @@ import { Metadata } from "next"
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { resolveTenantTheme } from "@lib/data/themes"
+import { TenantProvider } from "@lib/tenant-context"
 import { getBaseURL } from "@lib/util/env"
 import { StoreCartShippingOption } from "@medusajs/types"
+import type { ReactNode } from "react"
 import AnnouncementBar from "@modules/layout/components/announcement-bar"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import ThemeWrapper from "@modules/layout/components/theme-wrapper"
@@ -16,7 +18,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
 }
 
-export default async function PageLayout(props: { children: React.ReactNode }) {
+export default async function PageLayout(
+  props: LayoutProps<"/[countryCode]">
+) {
+  const children = props.children as ReactNode
   const [customer, cart, tenantTheme] = await Promise.all([
     retrieveCustomer(),
     retrieveCart(),
@@ -31,31 +36,33 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
   }
 
   return (
-    <ThemeWrapper
-      settings={tenantTheme.theme.settings}
-      themeId={tenantTheme.theme.theme_id}
-      themeVersion={tenantTheme.theme.theme_version}
-      storeSlug={tenantTheme.store.slug}
-    >
-      <AnnouncementBar
-        announcement={tenantTheme.theme.settings.announcement}
-        storeSlug={tenantTheme.store.slug}
+    <TenantProvider tenantSlug={tenantTheme.store.slug}>
+      <ThemeWrapper
+        settings={tenantTheme.theme.settings}
         themeId={tenantTheme.theme.theme_id}
-      />
-      <Nav tenantTheme={tenantTheme} />
-      {customer && cart && (
-        <CartMismatchBanner customer={customer} cart={cart} />
-      )}
-
-      {cart && (
-        <FreeShippingPriceNudge
-          variant="popup"
-          cart={cart}
-          shippingOptions={shippingOptions}
+        themeVersion={tenantTheme.theme.theme_version}
+        storeSlug={tenantTheme.store.slug}
+      >
+        <AnnouncementBar
+          announcement={tenantTheme.theme.settings.announcement}
+          storeSlug={tenantTheme.store.slug}
+          themeId={tenantTheme.theme.theme_id}
         />
-      )}
-      <div className="flex-1">{props.children}</div>
-      <Footer tenantTheme={tenantTheme} />
-    </ThemeWrapper>
+        <Nav tenantTheme={tenantTheme} />
+        {customer && cart && (
+          <CartMismatchBanner customer={customer} cart={cart} />
+        )}
+
+        {cart && (
+          <FreeShippingPriceNudge
+            variant="popup"
+            cart={cart}
+            shippingOptions={shippingOptions}
+          />
+        )}
+        <div className="flex-1">{children}</div>
+        <Footer tenantTheme={tenantTheme} />
+      </ThemeWrapper>
+    </TenantProvider>
   )
 }

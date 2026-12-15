@@ -12,6 +12,11 @@ import {
 import { unwrapSections } from "../../../../lib/theme-guardrails"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import {
+  validateTenantSalesChannelOwnership,
+  type ResolvedTenantContext,
+} from "../../../../lib/tenant-resolution"
+import { isValidTenantSlug } from "../../../../lib/tenant-slugs"
 import { GetStoreThemeQuerySchema } from "../middlewares"
 
 type CachedResolvedTenant = {
@@ -19,6 +24,7 @@ type CachedResolvedTenant = {
   name: string
   slug: string
   status: string
+  sales_channel_id: string | null
   primary_domain: string
 }
 
@@ -31,10 +37,38 @@ export async function GET(
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
   const {
     host: queryHost,
-    tenant,
+    tenant: queryTenant,
     preview,
     preview_token: previewToken,
   } = req.validatedQuery || {}
+  const headerTenant = Array.isArray(req.headers["x-mystore-tenant"])
+    ? req.headers["x-mystore-tenant"]?.[0]
+    : req.headers["x-mystore-tenant"]
+  const normalizedQueryTenant = queryTenant?.trim().toLowerCase()
+  const normalizedHeaderTenant =
+    typeof headerTenant === "string"
+      ? headerTenant.trim().toLowerCase()
+      : undefined
+  if (
+    (queryTenant !== undefined && !normalizedQueryTenant) ||
+    (typeof headerTenant === "string" && !normalizedHeaderTenant)
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "Identificador da loja invalido"
+    )
+  }
+  if (
+    normalizedQueryTenant &&
+    normalizedHeaderTenant &&
+    normalizedQueryTenant !== normalizedHeaderTenant
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "Tenant solicitado nao corresponde ao contexto do pedido"
+    )
+  }
+  const tenant = normalizedHeaderTenant || normalizedQueryTenant
 
   const headerHost = normalizeSafeHost(
     (req.headers["x-forwarded-host"] as string | undefined) ||
@@ -46,14 +80,27 @@ export async function GET(
 
   if (tenant) {
     const normalizedSlug = tenant.trim().toLowerCase()
-    const resolveKey = `mystore:tenant-resolve:slug:${normalizedSlug}`
+    if (!isValidTenantSlug(normalizedSlug)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        "Identificador da loja invalido"
+      )
+    }
+    const resolveKey = `mystore:tenant-resolve:v2:slug:${normalizedSlug}`
     store = await getCachedJson<CachedResolvedTenant>(resolveKey)
 
     if (!store) {
       const bySlug = await myshopService.listMyshopStores(
         { slug: normalizedSlug },
         {
-          select: ["id", "name", "slug", "status", "primary_domain"],
+          select: [
+            "id",
+            "name",
+            "slug",
+            "status",
+            "sales_channel_id",
+            "primary_domain",
+          ],
           take: 1,
         }
       )
@@ -68,12 +115,13 @@ export async function GET(
         name: bySlug[0].name,
         slug: bySlug[0].slug,
         status: bySlug[0].status,
+        sales_channel_id: bySlug[0].sales_channel_id ?? null,
         primary_domain: bySlug[0].primary_domain,
       }
       await setCachedJson(resolveKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
     }
   } else if (normalizedHost) {
-    const resolveKey = `mystore:tenant-resolve:host:${normalizedHost}`
+    const resolveKey = `mystore:tenant-resolve:v2:host:${normalizedHost}`
     store = await getCachedJson<CachedResolvedTenant>(resolveKey)
 
     if (!store) {
@@ -100,6 +148,7 @@ export async function GET(
             name: found.name,
             slug: found.slug,
             status: found.status,
+            sales_channel_id: found.sales_channel_id ?? null,
             primary_domain: found.primary_domain,
           }
           await setCachedJson(
@@ -113,13 +162,28 @@ export async function GET(
   }
 
   if (!store) {
-    const resolveKey = "mystore:tenant-resolve:default"
+    const defaultSlug =
+      process.env.DEFAULT_MYSTORE_SLUG?.trim().toLowerCase() || "myshop"
+    if (!isValidTenantSlug(defaultSlug)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        "Tenant predefinido invalido"
+      )
+    }
+    const resolveKey = `mystore:tenant-resolve:v2:slug:${defaultSlug}`
     store = await getCachedJson<CachedResolvedTenant>(resolveKey)
     if (!store) {
       const fallbackStores = await myshopService.listMyshopStores(
-        { status: "active" },
+        { slug: defaultSlug, status: "active" },
         {
-          select: ["id", "name", "slug", "status", "primary_domain"],
+          select: [
+            "id",
+            "name",
+            "slug",
+            "status",
+            "sales_channel_id",
+            "primary_domain",
+          ],
           take: 1,
         }
       )
@@ -129,6 +193,7 @@ export async function GET(
           name: fallbackStores[0].name,
           slug: fallbackStores[0].slug,
           status: fallbackStores[0].status,
+          sales_channel_id: fallbackStores[0].sales_channel_id ?? null,
           primary_domain: fallbackStores[0].primary_domain,
         }
         await setCachedJson(resolveKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
@@ -136,12 +201,22 @@ export async function GET(
     }
   }
 
-  if (!store || store.status !== "active") {
+  if (
+    !store ||
+    store.status !== "active" ||
+    !isValidTenantSlug(store.slug)
+  ) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       "Loja nao encontrada ou suspensa"
     )
   }
+
+  await validateTenantSalesChannelOwnership(
+    req.scope,
+    myshopService,
+    store as ResolvedTenantContext
+  )
 
   const isAdminActor = req.auth_context?.actor_type === "user"
   const wantsDraft = preview === "draft"
@@ -156,7 +231,7 @@ export async function GET(
     })
   }
 
-  const cacheKey = `mystore:theme:${store.id}`
+  const cacheKey = `mystore:theme:v2:${store.id}`
   if (!authorizedDraft) {
     const cached = await getCachedJson<Record<string, unknown>>(cacheKey)
     if (cached) {
@@ -199,6 +274,7 @@ export async function GET(
       name: store.name,
       slug: store.slug,
       primary_domain: store.primary_domain,
+      sales_channel_id: store.sales_channel_id,
     },
     preview_mode: authorizedDraft ? "draft" : "published",
     theme: {

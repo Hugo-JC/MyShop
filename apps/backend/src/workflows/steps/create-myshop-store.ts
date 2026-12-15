@@ -6,6 +6,7 @@ import {
 } from "../../lib/cache"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
+import { isValidTenantSlug } from "../../lib/tenant-slugs"
 
 type CreateMyshopStoreInput = {
   name: string
@@ -20,12 +21,32 @@ export const createMyshopStoreStep = createStep(
   async (input: CreateMyshopStoreInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 
+    if (!isValidTenantSlug(input.slug)) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "Slug reservado ou invalido"
+      )
+    }
+
     const existing = await myshopService.listMyshopStores({ slug: input.slug })
     if (existing.length > 0) {
       throw new MedusaError(
         MedusaError.Types.DUPLICATE_ERROR,
         `Ja existe uma loja com o slug '${input.slug}'`
       )
+    }
+
+    if (input.sales_channel_id) {
+      const channelAssignments = await myshopService.listMyshopStores(
+        { sales_channel_id: input.sales_channel_id },
+        { select: ["id"], take: 1 }
+      )
+      if (channelAssignments.length > 0) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          "O canal de vendas ja esta associado a outra loja"
+        )
+      }
     }
 
     const store = await myshopService.createMyshopStores({
