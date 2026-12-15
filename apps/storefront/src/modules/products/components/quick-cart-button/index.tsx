@@ -4,6 +4,7 @@ import { addToCart } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { Check, ShoppingCart, Spinner } from "@medusajs/icons"
 import { PlusCartIcon } from "@modules/common/components/ui"
+import { useTenantSlug } from "@lib/tenant-context"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { useParams, useRouter } from "next/navigation"
 import React, { useEffect, useRef, useState } from "react"
@@ -19,6 +20,7 @@ export default function QuickCartButton({
   productTitle,
 }: QuickCartButtonProps) {
   const { countryCode } = useParams<{ countryCode?: string }>()
+  const tenantSlug = useTenantSlug()
   const router = useRouter()
   const prefersReducedMotion = useReducedMotion()
   const [status, setStatus] = useState<"idle" | "loading" | "added">("idle")
@@ -68,7 +70,7 @@ export default function QuickCartButton({
       toast.success(`${productTitle} adicionado ao carrinho`, {
         action: {
           label: "Ver carrinho",
-          onClick: () => router.push(`/${activeCountry}/cart`),
+          onClick: () => router.push(`/${tenantSlug}/${activeCountry}/cart`),
         },
       })
       resetTimerRef.current = window.setTimeout(() => setStatus("idle"), 1600)

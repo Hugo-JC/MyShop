@@ -8,12 +8,19 @@ import { redirect } from "next/navigation"
 import {
   getAuthHeaders,
   getCacheTag,
+  getCurrentTenantSlug,
   getCartId,
   removeCartId,
   setCartId,
 } from "./cookies"
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
+import { resolveTenantTheme } from "./themes"
+import { shouldUseMockMyStore } from "@lib/mock-mystore"
+import {
+  getConfiguredTenantSlugs,
+  normalizeTenantSlug,
+} from "@lib/tenant"
 
 async function safeRevalidateTag(tagName: string) {
   const tag = await getCacheTag(tagName)
@@ -27,10 +34,17 @@ async function safeRevalidateTag(tagName: string) {
  * @param cartId - optional - The ID of the cart to retrieve.
  * @returns The cart object if found, or null if not found.
  */
-export async function retrieveCart(cartId?: string, fields?: string) {
+export async function retrieveCart(
+  cartId?: string,
+  fields?: string,
+  tenantSlug?: string
+) {
   const id = cartId || (await getCartId())
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+    "sales_channel_id, *items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+  if (!fields.split(",").some((field) => field.trim() === "sales_channel_id")) {
+    fields = `${fields},sales_channel_id`
+  }
 
   if (!id) {
     return null
@@ -40,7 +54,7 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     ...(await getAuthHeaders()),
   }
 
-  return await sdk.client
+  const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${id}`, {
       method: "GET",
       query: {
@@ -51,6 +65,20 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     })
     .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
     .catch(() => null)
+
+  if (!cart) {
+    return null
+  }
+
+  const tenantTheme = await resolveTenantTheme(
+    tenantSlug ? { tenant: tenantSlug } : undefined
+  )
+  const salesChannelId = tenantTheme.store.sales_channel_id
+  if (!salesChannelId) {
+    return shouldUseMockMyStore() ? cart : null
+  }
+
+  return cart.sales_channel_id === salesChannelId ? cart : null
 }
 
 export async function getOrSetCart(countryCode: string) {
@@ -60,16 +88,33 @@ export async function getOrSetCart(countryCode: string) {
     throw new Error(`Region not found for country code: ${countryCode}`)
   }
 
-  let cart = await retrieveCart(undefined, "id,region_id")
+  const tenantTheme = await resolveTenantTheme()
+  const salesChannelId = tenantTheme.store.sales_channel_id
+  if (!salesChannelId && !shouldUseMockMyStore()) {
+    throw new Error(
+      `Tenant '${tenantTheme.store.slug}' has no sales channel configured`
+    )
+  }
+
+  let cart = await retrieveCart(undefined, "id,region_id,sales_channel_id")
 
   const headers = {
     ...(await getAuthHeaders()),
   }
 
+  if (cart && salesChannelId && cart.sales_channel_id !== salesChannelId) {
+    await removeCartId()
+    cart = null
+  }
+
   if (!cart) {
     const locale = await getLocale()
     const cartResp = await sdk.store.cart.create(
-      { region_id: region.id, locale: locale || undefined },
+      {
+        region_id: region.id,
+        locale: locale || undefined,
+        ...(salesChannelId ? { sales_channel_id: salesChannelId } : {}),
+      },
       {},
       headers
     )
@@ -376,7 +421,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   }
 
   redirect(
-    `/${formData.get("shipping_address.country_code")}/checkout?step=delivery`
+    `/${await getCurrentTenantSlug()}/${formData.get("shipping_address.country_code")}/checkout?step=delivery`
   )
 }
 
@@ -385,11 +430,30 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
  * @param cartId - optional - The ID of the cart to place an order for.
  * @returns The cart object if the order was successful, or null if not.
  */
-export async function placeOrder(cartId?: string) {
+export async function placeOrder(cartId?: string, tenantSlug?: string) {
   const id = cartId || (await getCartId())
 
   if (!id) {
     throw new Error("No existing cart found when placing an order")
+  }
+
+  const activeTenantSlug =
+    tenantSlug === undefined ? await getCurrentTenantSlug() : tenantSlug
+  const normalizedTenantSlug = normalizeTenantSlug(activeTenantSlug)
+  if (
+    !normalizedTenantSlug ||
+    !getConfiguredTenantSlugs().includes(normalizedTenantSlug)
+  ) {
+    throw new Error("Cannot place an order for an unconfigured tenant")
+  }
+
+  const cart = await retrieveCart(
+    id,
+    "id,sales_channel_id",
+    normalizedTenantSlug
+  )
+  if (!cart) {
+    throw new Error("Cart does not belong to the active tenant")
   }
 
   const headers = {
@@ -410,8 +474,10 @@ export async function placeOrder(cartId?: string) {
 
     await safeRevalidateTag("orders")
 
-    await removeCartId()
-    redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`)
+    await removeCartId(normalizedTenantSlug)
+    redirect(
+      `/${normalizedTenantSlug}/${countryCode}/order/${cartRes.order.id}/confirmed`
+    )
   }
 
   return cartRes.cart
@@ -438,7 +504,8 @@ export async function updateRegion(countryCode: string, currentPath: string) {
   await safeRevalidateTag("regions")
   await safeRevalidateTag("products")
 
-  redirect(`/${countryCode}${currentPath}`)
+  const tenantSlug = await getCurrentTenantSlug()
+  redirect(`/${tenantSlug}/${countryCode}${currentPath}`)
 }
 
 export async function listCartOptions() {

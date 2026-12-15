@@ -11,6 +11,7 @@ import type {
 } from "@adyen/adyen-web"
 import { isAdyen } from "@lib/constants"
 import { AdyenPaymentResult, submitAdyenPayment } from "@lib/data/adyen"
+import { useTenantSlug } from "@lib/tenant-context"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import { useParams } from "next/navigation"
@@ -37,6 +38,7 @@ const AdyenPaymentButton = ({
   const containerRef = useRef<HTMLDivElement>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const { countryCode } = useParams()
+  const tenantSlug = useTenantSlug()
 
   const session = cart.payment_collection?.payment_sessions?.find((s) =>
     isAdyen(s.provider_id)
@@ -84,6 +86,10 @@ const AdyenPaymentButton = ({
           ?.payment_methods as PaymentMethodsResponse,
         onSubmit: async (state, _component, actions) => {
           setErrorMessage(null)
+          const returnUrl = new URL("/api/payment-return", window.location.origin)
+          returnUrl.searchParams.set("cart_id", cart.id)
+          returnUrl.searchParams.set("country_code", String(countryCode))
+          returnUrl.searchParams.set("tenant", tenantSlug)
           handleResult(
             await submitAdyenPayment({
               payment_method: state.data.paymentMethod,
@@ -91,7 +97,7 @@ const AdyenPaymentButton = ({
               store_payment_method: state.data.storePaymentMethod,
               origin: window.location.origin,
               // Used when the shopper's bank redirects them for authentication.
-              return_url: `${window.location.origin}/api/payment-return?cart_id=${cart.id}&country_code=${countryCode}`,
+              return_url: returnUrl.toString(),
             }),
             actions
           )

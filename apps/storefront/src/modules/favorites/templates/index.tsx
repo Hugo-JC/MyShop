@@ -18,18 +18,21 @@ import { AnimatePresence, motion } from "framer-motion"
 
 export default function FavoritesTemplate({
   region,
+  salesChannelId,
 }: {
   region: HttpTypes.StoreRegion
+  salesChannelId: string | null
 }) {
   const { favoriteIds, hydrated } = useWishlistIds()
 
   const { data: products = [], isLoading } = useQuery({
-    queryKey: ["favorites", region.id, favoriteIds],
-    enabled: hydrated && favoriteIds.length > 0,
+    queryKey: ["favorites", region.id, salesChannelId, favoriteIds],
+    enabled: hydrated && Boolean(salesChannelId) && favoriteIds.length > 0,
     queryFn: async () => {
       const { products: fetched } = await sdk.store.product.list({
         id: favoriteIds,
         region_id: region.id,
+        sales_channel_id: salesChannelId ?? undefined,
         limit: Math.max(favoriteIds.length, 12),
         fields:
           "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options",

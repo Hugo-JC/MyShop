@@ -15,6 +15,7 @@ export const GetStoreThemeQuerySchema = z.object({
 export type GetStoreThemeQuerySchema = z.infer<typeof GetStoreThemeQuerySchema>
 
 export const ListStoreProductsQuerySchema = z.object({
+  tenant: z.string().trim().max(64).optional(),
   q: z.string().trim().max(120).optional(),
   category_id: z
     .union([

@@ -1,5 +1,9 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys, QueryContext } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  QueryContext,
+} from "@medusajs/framework/utils"
 import {
   getCachedJson,
   getCacheNamespaceVersion,
@@ -14,6 +18,7 @@ import {
   summarizeProductRow,
 } from "../../../../lib/catalog-cache"
 import { ListStoreProductsQuerySchema } from "../middlewares"
+import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 
 const CATALOG_CACHE_TTL_SECONDS = 60
 const REGION_CURRENCY_TTL_SECONDS = 300
@@ -100,14 +105,18 @@ export async function GET(
   const categoryIds = normalizeStringArray(validated.category_id)
   const tagIds = normalizeStringArray(validated.tag_id)
   const regionId = validated.region_id ?? null
-
-  const publishableChannelId =
-    (
-      req as {
-        publishable_key_context?: { sales_channel_ids?: string[] }
-      }
-    ).publishable_key_context?.sales_channel_ids?.[0] ?? null
-  const salesChannelId = validated.sales_channel_id ?? publishableChannelId
+  const tenant = await resolveTenantContext(
+    req.scope,
+    validated.tenant,
+    req.headers as Record<string, string | string[] | undefined>
+  )
+  if (!tenant.sales_channel_id) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Loja '${tenant.slug}' nao possui canal de vendas configurado`
+    )
+  }
+  const salesChannelId = tenant.sales_channel_id
 
   let currencyCode = validated.currency_code
     ? validated.currency_code.toLowerCase()

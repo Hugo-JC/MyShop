@@ -2,6 +2,9 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { getCategoryByHandle } from "@lib/data/categories"
+import { listRegions } from "@lib/data/regions"
+import { resolveTenantTheme } from "@lib/data/themes"
+import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
 import CategoryTemplate from "@modules/categories/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
@@ -20,17 +23,29 @@ type Props = {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
   try {
-    const productCategory = await getCategoryByHandle(params.category)
+    const [productCategory, origin, regions, tenantTheme] = await Promise.all([
+      getCategoryByHandle(params.category),
+      getSiteOrigin(),
+      listRegions(),
+      resolveTenantTheme(),
+    ])
 
     const title = productCategory.name
-
     const description = productCategory.description ?? `${title} category.`
+    const path = `/categories/${params.category.map(encodeURIComponent).join("/")}`
+    const tenantPrefix = `${origin}/${tenantTheme.store.slug}`
 
     return {
-      title: `${title} | MyStore`,
+      title: `${title} | ${tenantTheme.store.name}`,
       description,
       alternates: {
-        canonical: `${params.category.join("/")}`,
+        canonical: `${tenantPrefix}/${params.countryCode}${path}`,
+        languages: Object.fromEntries(
+          listCountryCodes(regions).map((code) => [
+            `en-${code.toUpperCase()}`,
+            `${tenantPrefix}/${code}${path}`,
+          ])
+        ),
       },
     }
   } catch {

@@ -1,19 +1,19 @@
-import { sdk } from "@lib/config"
+import { listProducts } from "@lib/data/products"
 import { listRegions } from "@lib/data/regions"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
+import { getConfiguredTenantSlugs } from "@lib/tenant"
 import type { MetadataRoute } from "next"
 
 const STATIC_PATHS = [
   "",
   "/mystore",
-  "/favoritos",
   "/shipping",
   "/returns",
   "/terms",
   "/privacy",
   "/contact",
 ]
-const PAGE_SIZE = 200
+const PAGE_SIZE = 100
 
 type Page<T> = { items: T[]; count: number }
 
@@ -28,30 +28,15 @@ async function listAll<T>(fetchPage: (offset: number) => Promise<Page<T>>) {
   }
 }
 
-type Entry = { handle?: string | null; updated_at?: string | Date | null }
+type Entry = {
+  handle?: string | null
+  updated_at?: string | Date | null
+  categories?: { handle?: string | null }[] | null
+  collection?: { handle?: string | null } | null
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const query = { fields: "handle,updated_at", limit: PAGE_SIZE }
-
-  const [origin, regions, products, categories, collections] = await Promise.all([
-    getSiteOrigin(),
-    listRegions(),
-    listAll<Entry>((offset) =>
-      sdk.store.product
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.products, count: res.count }))
-    ),
-    listAll<Entry>((offset) =>
-      sdk.store.category
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.product_categories, count: res.count }))
-    ),
-    listAll<Entry>((offset) =>
-      sdk.store.collection
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.collections, count: res.count }))
-    ),
-  ])
+  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
 
   const toEntries = (base: string, prefix: string, items: Entry[]) =>
     items
@@ -61,13 +46,63 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: item.updated_at ? new Date(item.updated_at) : undefined,
       }))
 
-  return listCountryCodes(regions).flatMap((countryCode) => {
-    const base = `${origin}/${countryCode}`
-    return [
-      ...STATIC_PATHS.map((path) => ({ url: `${base}${path}` })),
-      ...toEntries(base, "products", products),
-      ...toEntries(base, "categories", categories),
-      ...toEntries(base, "collections", collections),
-    ]
-  })
+  const tenantSlugs = getConfiguredTenantSlugs()
+  const countryCodes = listCountryCodes(regions)
+  const productCountry = countryCodes[0]
+  const productsByTenant = await Promise.all(
+    tenantSlugs.map(async (tenantSlug) => {
+      if (!productCountry) {
+        return {
+          tenantSlug,
+          products: [] as Entry[],
+          categories: [] as Entry[],
+          collections: [] as Entry[],
+        }
+      }
+
+      const products = await listAll<Entry>(async (offset) => {
+        const { response } = await listProducts({
+          countryCode: productCountry,
+          tenantSlug,
+          queryParams: {
+            fields: "handle,updated_at,categories.handle,collection.handle",
+            limit: PAGE_SIZE,
+            offset,
+          },
+        })
+        return { items: response.products, count: response.count }
+      })
+      const categories = new Map<string, Entry>()
+      const collections = new Map<string, Entry>()
+      for (const product of products) {
+        for (const category of product.categories ?? []) {
+          if (category.handle) {
+            categories.set(category.handle, category)
+          }
+        }
+        if (product.collection?.handle) {
+          collections.set(product.collection.handle, product.collection)
+        }
+      }
+      return {
+        tenantSlug,
+        products,
+        categories: Array.from(categories.values()),
+        collections: Array.from(collections.values()),
+      }
+    })
+  )
+
+  return productsByTenant.flatMap(
+    ({ tenantSlug, products, categories, collections }) =>
+      countryCodes.flatMap((countryCode) => {
+        const base = `${origin}/${tenantSlug}/${countryCode}`
+        return [
+          ...STATIC_PATHS.map((path) => ({ url: `${base}${path}` })),
+          ...toEntries(base, "products", products),
+          ...toEntries(base, "categories", categories),
+          ...toEntries(base, "collections", collections),
+        ]
+      })
+  )
 }

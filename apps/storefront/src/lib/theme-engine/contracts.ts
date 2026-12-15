@@ -134,6 +134,7 @@ export type ResolvedTenantTheme = {
     name: string
     slug: string
     primary_domain: string
+    sales_channel_id: string | null
   }
   theme: {
     theme_id: string

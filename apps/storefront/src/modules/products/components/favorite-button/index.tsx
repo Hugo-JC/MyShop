@@ -5,6 +5,7 @@ import {
   toggleWishlistFavorite,
   useWishlistIds,
 } from "@lib/data/wishlist-client"
+import { useTenantSlug } from "@lib/tenant-context"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { useParams, useRouter } from "next/navigation"
 import React, { useState } from "react"
@@ -30,6 +31,7 @@ export default function FavoriteButton({
   const prefersReducedMotion = useReducedMotion()
   const router = useRouter()
   const params = useParams<{ countryCode?: string }>()
+  const tenantSlug = useTenantSlug()
   const countryCode = params?.countryCode || "dk"
 
   const stopEventPropagation = (e: React.SyntheticEvent) => {
@@ -47,7 +49,7 @@ export default function FavoriteButton({
       toast.success(`${productTitle} adicionado aos favoritos`, {
         action: {
           label: "Ver favoritos",
-          onClick: () => router.push(`/${countryCode}/favoritos`),
+          onClick: () => router.push(`/${tenantSlug}/${countryCode}/favoritos`),
         },
       })
     } else {

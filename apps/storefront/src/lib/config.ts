@@ -1,4 +1,5 @@
 import { getLocaleHeader } from "@lib/util/get-locale-header"
+import { getConfiguredTenantSlugs, normalizeTenantSlug } from "@lib/tenant"
 import { mockMyStoreFetch, shouldUseMockMyStore } from "@lib/mock-mystore"
 import Medusa, { FetchArgs, FetchInput } from "@medusajs/js-sdk"
 
@@ -27,13 +28,31 @@ sdk.client.fetch = async <T>(
 
   const headers = init?.headers ?? {}
   let localeHeader: Record<string, string | null> | undefined
+  let tenantHeader: Record<string, string> | undefined
+  if (typeof window !== "undefined") {
+    const firstSegment = window.location.pathname.split("/").filter(Boolean)[0]
+    const tenant = normalizeTenantSlug(firstSegment)
+    if (tenant && getConfiguredTenantSlugs().includes(tenant)) {
+      tenantHeader = { "x-mystore-tenant": tenant }
+    }
+  }
   try {
     localeHeader = await getLocaleHeader()
     headers["x-medusa-locale"] ??= localeHeader["x-medusa-locale"]
   } catch {}
 
+  try {
+    const { headers: getNextHeaders } = await import("next/headers")
+    const reqHeaders = await getNextHeaders()
+    const tenant = reqHeaders.get("x-mystore-tenant")?.trim().toLowerCase()
+    if (tenant) {
+      tenantHeader = { "x-mystore-tenant": tenant }
+    }
+  } catch {}
+
   const newHeaders = {
     ...localeHeader,
+    ...tenantHeader,
     ...headers,
   }
   init = {

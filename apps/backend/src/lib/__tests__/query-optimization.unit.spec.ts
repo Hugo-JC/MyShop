@@ -177,10 +177,10 @@ describe("search pricing chunking and wishlist owner keys", () => {
 
   it("builds deterministic wishlist owner cache keys", () => {
     expect(buildWishlistOwnerCacheKey({ customerId: "cus_1" })).toBe(
-      "mystore:wishlist-owner:customer:cus_1"
+      "mystore:wishlist-owner:v2:store:default:customer:cus_1"
     )
     expect(buildWishlistOwnerCacheKey({ guestTokenHash: "hash_1" })).toBe(
-      "mystore:wishlist-owner:guest:hash_1"
+      "mystore:wishlist-owner:v2:store:default:guest:hash_1"
     )
     expect(buildWishlistOwnerCacheKey({})).toBeNull()
   })

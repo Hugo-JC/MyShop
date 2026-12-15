@@ -1,7 +1,16 @@
 import { sdk } from "@lib/config"
 import { submitAdyenPayment } from "@lib/data/adyen"
 import { placeOrder } from "@lib/data/cart"
-import { getAuthHeaders, setCartId } from "@lib/data/cookies"
+import {
+  getAuthHeaders,
+  getCurrentTenantSlug,
+  setCartId,
+} from "@lib/data/cookies"
+import { resolveTenantTheme } from "@lib/data/themes"
+import {
+  getConfiguredTenantSlugs,
+  normalizeTenantSlug,
+} from "@lib/tenant"
 import { HttpTypes } from "@medusajs/types"
 import { unstable_rethrow } from "next/navigation"
 import { NextRequest, NextResponse } from "next/server"
@@ -10,16 +19,33 @@ export async function GET(req: NextRequest) {
   const { origin, searchParams } = req.nextUrl
 
   const cartId = searchParams.get("cart_id")
-  const countryCode = searchParams.get("country_code")
+  const requestedCountryCode = searchParams.get("country_code")
+  const countryCode =
+    requestedCountryCode && /^[a-z]{2}$/i.test(requestedCountryCode)
+      ? requestedCountryCode.toLowerCase()
+      : null
+  const requestedTenant = searchParams.get("tenant")
+  const tenantSlug =
+    requestedTenant === null
+      ? await getCurrentTenantSlug()
+      : normalizeTenantSlug(requestedTenant)
+  if (
+    !tenantSlug ||
+    !getConfiguredTenantSlugs().includes(tenantSlug)
+  ) {
+    return new NextResponse("Not Found", { status: 404 })
+  }
+  const tenantTheme = await resolveTenantTheme({ tenant: tenantSlug })
+  if (tenantTheme.store.slug !== tenantSlug) {
+    return new NextResponse("Not Found", { status: 404 })
+  }
   const paymentIntent = searchParams.get("payment_intent")
   const paymentIntentClientSecret = searchParams.get(
     "payment_intent_client_secret"
   )
   const redirectStatus = searchParams.get("redirect_status")
 
-  // Without a country code the middleware resolves the customer's region and
-  // prefixes it; either way every redirect below stays on this origin.
-  const prefix = countryCode ? `/${countryCode}` : ""
+  const prefix = `/${tenantSlug}${countryCode ? `/${countryCode}` : ""}`
   const rejected = () =>
     NextResponse.redirect(`${origin}${prefix}/cart?error=payment_failed`)
 
@@ -27,12 +53,40 @@ export async function GET(req: NextRequest) {
   // authentication page, with the result to submit to the payment session.
   const redirectResult = searchParams.get("redirectResult")
 
-  if (cartId && redirectResult) {
-    await setCartId(cartId)
+  if (!cartId) {
+    return rejected()
+  }
+
+  const cart = await sdk.client
+    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
+      method: "GET",
+      query: {
+        fields: "sales_channel_id,payment_collection.payment_sessions.data",
+      },
+      headers: { ...(await getAuthHeaders()) },
+      cache: "no-store",
+    })
+    .then(({ cart }) => cart)
+    .catch(() => null)
+
+  if (
+    !cart ||
+    !tenantTheme.store.sales_channel_id ||
+    cart.sales_channel_id !== tenantTheme.store.sales_channel_id
+  ) {
+    return rejected()
+  }
+
+  if (redirectResult) {
+    await setCartId(cartId, tenantSlug)
 
     try {
       // Redirects to the order confirmation once the payment is authorized.
-      await submitAdyenPayment({ details: { redirectResult } }, cartId)
+      await submitAdyenPayment(
+        { details: { redirectResult } },
+        cartId,
+        tenantSlug
+      )
     } catch (error) {
       unstable_rethrow(error)
     }
@@ -40,19 +94,9 @@ export async function GET(req: NextRequest) {
     return rejected()
   }
 
-  if (!cartId || !paymentIntent || !paymentIntentClientSecret) {
+  if (!paymentIntent || !paymentIntentClientSecret) {
     return rejected()
   }
-
-  const cart = await sdk.client
-    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
-      method: "GET",
-      query: { fields: "payment_collection.payment_sessions.data" },
-      headers: { ...(await getAuthHeaders()) },
-      cache: "no-store",
-    })
-    .then(({ cart }) => cart)
-    .catch(() => null)
 
   const paymentSession = cart?.payment_collection?.payment_sessions?.find(
     (session) => session.data?.id === paymentIntent
@@ -65,7 +109,7 @@ export async function GET(req: NextRequest) {
     return rejected()
   }
 
-  await setCartId(cartId)
+  await setCartId(cartId, tenantSlug)
 
   // The customer backed out or the bank declined. Stripe puts the PaymentIntent
   // back into `requires_payment_method`, so the Payment Element can mount
@@ -91,7 +135,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    await placeOrder(cartId)
+    await placeOrder(cartId, tenantSlug)
   } catch (error) {
     unstable_rethrow(error)
 

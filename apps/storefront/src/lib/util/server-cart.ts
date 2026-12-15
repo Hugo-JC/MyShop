@@ -32,9 +32,13 @@ export const resolveRegion = async (
 
 export const createCartWithItems = async (
   regionId: string,
-  items: { variant_id: string; quantity: number }[]
+  items: { variant_id: string; quantity: number }[],
+  salesChannelId: string
 ) => {
-  const { cart } = await sdk.store.cart.create({ region_id: regionId })
+  const { cart } = await sdk.store.cart.create({
+    region_id: regionId,
+    sales_channel_id: salesChannelId,
+  })
   for (const item of items) {
     await sdk.store.cart.createLineItem(cart.id, item)
   }
@@ -42,11 +46,19 @@ export const createCartWithItems = async (
 }
 
 /** Returns the requested variant IDs that don't exist in the store's sales channel. */
-export const findMissingVariantIds = async (variantIds: string[]) => {
+export const findMissingVariantIds = async (
+  variantIds: string[],
+  salesChannelId: string
+) => {
   const { variants } = await sdk.client.fetch<{
     variants: { id: string }[]
   }>("/store/product-variants", {
-    query: { id: variantIds, fields: "id", limit: variantIds.length },
+    query: {
+      id: variantIds,
+      fields: "id",
+      limit: variantIds.length,
+      sales_channel_id: salesChannelId,
+    },
   })
   const found = new Set(variants.map((variant) => variant.id))
   return variantIds.filter((id) => !found.has(id))

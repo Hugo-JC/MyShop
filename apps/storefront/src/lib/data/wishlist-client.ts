@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { resolveTenantSlug } from "@lib/tenant"
 
 export const FAVORITES_STORAGE_KEY = "mystore_favorites_v1"
 export const LEGACY_FAVORITES_STORAGE_KEY = "myshop_favorites_v1"
@@ -15,15 +16,31 @@ type WishlistPayloadResponse = {
   }
 }
 
-let inflightSync: Promise<string[]> | null = null
-let hasCompletedInitialSync = false
+const inflightSync = new Map<string, Promise<string[]>>()
+const completedInitialSync = new Set<string>()
 
-export function readFavoriteIds(): string[] {
+function getCurrentTenantSlug(): string {
+  if (typeof window === "undefined") return resolveTenantSlug([])
+  const [firstSegment] = window.location.pathname.split("/").filter(Boolean)
+  return resolveTenantSlug([firstSegment])
+}
+
+function getFavoritesStorageKey(tenantSlug: string): string {
+  return `${FAVORITES_STORAGE_KEY}_${tenantSlug}`
+}
+
+function getTenantHeaders(tenantSlug = getCurrentTenantSlug()): Record<string, string> {
+  return { "x-mystore-tenant": tenantSlug }
+}
+
+export function readFavoriteIds(
+  tenantSlug = getCurrentTenantSlug()
+): string[] {
   if (typeof window === "undefined") return []
   try {
-    const raw =
-      window.localStorage.getItem(FAVORITES_STORAGE_KEY) ||
-      window.localStorage.getItem(LEGACY_FAVORITES_STORAGE_KEY)
+    const raw = window.localStorage.getItem(
+      getFavoritesStorageKey(tenantSlug)
+    )
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed)
       ? Array.from(
@@ -37,13 +54,20 @@ export function readFavoriteIds(): string[] {
   }
 }
 
-export function writeFavoriteIds(ids: string[], emit = true): string[] {
+export function writeFavoriteIds(
+  ids: string[],
+  emit = true,
+  tenantSlug = getCurrentTenantSlug()
+): string[] {
   const deduped = Array.from(
     new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))
   )
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(deduped))
+      window.localStorage.setItem(
+        getFavoritesStorageKey(tenantSlug),
+        JSON.stringify(deduped)
+      )
     } catch {
       // Ignore quota/private-browsing errors
     }
@@ -58,20 +82,23 @@ export function writeFavoriteIds(ids: string[], emit = true): string[] {
 
 export async function syncWishlistFromServer(force = false): Promise<string[]> {
   if (typeof window === "undefined") return []
-  if (!force && hasCompletedInitialSync) {
-    return readFavoriteIds()
+  const tenantSlug = getCurrentTenantSlug()
+  if (!force && completedInitialSync.has(tenantSlug)) {
+    return readFavoriteIds(tenantSlug)
   }
-  if (inflightSync) {
-    return inflightSync
+  const existingSync = inflightSync.get(tenantSlug)
+  if (existingSync) {
+    return existingSync
   }
 
-  inflightSync = (async () => {
-    const localIds = readFavoriteIds()
+  const syncPromise = (async () => {
+    const localIds = readFavoriteIds(tenantSlug)
     try {
       const res = await fetch("/api/mystore/wishlist", {
         method: "GET",
         credentials: "include",
         cache: "no-store",
+        headers: getTenantHeaders(tenantSlug),
       })
       if (!res.ok) {
         return localIds
@@ -88,42 +115,51 @@ export async function syncWishlistFromServer(force = false): Promise<string[]> {
             fetch("/api/mystore/wishlist/items", {
               method: "POST",
               credentials: "include",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                ...getTenantHeaders(tenantSlug),
+                "Content-Type": "application/json",
+              },
               body: JSON.stringify({ product_id: productId }),
             })
           )
         )
-        const merged = writeFavoriteIds([...serverIds, ...missingOnServer])
-        hasCompletedInitialSync = true
+        const merged = writeFavoriteIds(
+          [...serverIds, ...missingOnServer],
+          true,
+          tenantSlug
+        )
+        completedInitialSync.add(tenantSlug)
         return merged
       }
 
-      hasCompletedInitialSync = true
+      completedInitialSync.add(tenantSlug)
       if (serverIds.length > 0) {
-        return writeFavoriteIds(serverIds)
+        return writeFavoriteIds(serverIds, true, tenantSlug)
       }
       return localIds
     } catch {
       return localIds
     } finally {
-      inflightSync = null
+      inflightSync.delete(tenantSlug)
     }
   })()
+  inflightSync.set(tenantSlug, syncPromise)
 
-  return inflightSync
+  return syncPromise
 }
 
 export async function toggleWishlistFavorite(
   productId: string
 ): Promise<{ active: boolean; ids: string[] }> {
-  const current = readFavoriteIds()
+  const tenantSlug = getCurrentTenantSlug()
+  const current = readFavoriteIds(tenantSlug)
   const exists = current.includes(productId)
   const nextActive = !exists
   const optimisticIds = exists
     ? current.filter((id) => id !== productId)
     : [...current, productId]
 
-  writeFavoriteIds(optimisticIds)
+  writeFavoriteIds(optimisticIds, true, tenantSlug)
 
   try {
     const res = await fetch(
@@ -133,9 +169,12 @@ export async function toggleWishlistFavorite(
       {
         method: nextActive ? "POST" : "DELETE",
         credentials: "include",
+        headers: {
+          ...getTenantHeaders(tenantSlug),
+          ...(nextActive ? { "Content-Type": "application/json" } : {}),
+        },
         ...(nextActive
           ? {
-              headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ product_id: productId }),
             }
           : {}),
@@ -145,7 +184,11 @@ export async function toggleWishlistFavorite(
     if (res.ok) {
       const data = (await res.json()) as WishlistPayloadResponse
       if (Array.isArray(data?.wishlist?.product_ids)) {
-        const synced = writeFavoriteIds(data.wishlist.product_ids)
+        const synced = writeFavoriteIds(
+          data.wishlist.product_ids,
+          true,
+          tenantSlug
+        )
         return { active: nextActive, ids: synced }
       }
     }

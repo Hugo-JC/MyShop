@@ -6,6 +6,8 @@ import {
   resolveRegion,
 } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
+import { resolveTenantTheme } from "@lib/data/themes"
+import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
 import { NextResponse } from "next/server"
 
 const ITEM_PATTERN = /^([A-Za-z0-9._-]+|~[A-Za-z0-9_-]+):([1-9][0-9]*)$/
@@ -51,14 +53,29 @@ export async function GET(
     return textResponse("This store does not ship to the requested country", 400)
   }
 
-  const missing = await findMissingVariantIds(items.map((item) => item.variant_id))
+  const tenantTheme = await resolveTenantTheme({
+    tenant: request.headers.get("x-mystore-tenant") || DEFAULT_TENANT_SLUG,
+  })
+  const salesChannelId = tenantTheme.store.sales_channel_id
+  if (!salesChannelId) {
+    return textResponse("Store sales channel is not configured", 503)
+  }
+
+  const missing = await findMissingVariantIds(
+    items.map((item) => item.variant_id),
+    salesChannelId
+  )
   if (missing.length) {
     return textResponse(`Unknown items: ${missing.join(", ")}`, 404)
   }
 
   let cartId: string
   try {
-    cartId = await createCartWithItems(resolved.region.id, items)
+    cartId = await createCartWithItems(
+      resolved.region.id,
+      items,
+      salesChannelId
+    )
   } catch {
     return textResponse("One or more items in this link can't be purchased", 400)
   }
@@ -66,7 +83,7 @@ export async function GET(
   await activateCart(cartId)
 
   return NextResponse.redirect(
-    `${getRequestOrigin(request)}/${resolved.countryCode}/checkout`,
+    `${getRequestOrigin(request)}/${tenantTheme.store.slug}/${resolved.countryCode}/checkout`,
     { status: 303, headers: NO_STORE }
   )
 }

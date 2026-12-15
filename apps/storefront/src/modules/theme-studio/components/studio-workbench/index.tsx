@@ -298,13 +298,13 @@ export default function StudioWorkbench({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href={`/${countryCode}?tenant=${activeStore.slug}&preview=draft`}
+            href={`/${activeStore.slug}/${countryCode}?preview=draft`}
             className="px-4 py-2 text-xs font-medium rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-primary)] hover:border-[var(--ms-fg-primary)] transition-colors"
           >
             Preview Rascunho
           </Link>
           <Link
-            href={`/${countryCode}?tenant=${activeStore.slug}`}
+            href={`/${activeStore.slug}/${countryCode}`}
             className="px-4 py-2 text-xs font-medium rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-primary)] hover:border-[var(--ms-fg-primary)] transition-colors"
           >
             Ver Loja Ativa

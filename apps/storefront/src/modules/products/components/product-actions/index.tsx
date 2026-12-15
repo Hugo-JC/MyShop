@@ -2,6 +2,7 @@
 
 import { addToCart } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { useTenantSlug } from "@lib/tenant-context"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
@@ -42,6 +43,7 @@ export default function ProductActions({
 }: ProductActionsProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const tenantSlug = useTenantSlug()
   const prefersReducedMotion = useReducedMotion()
   const preselectedVariantId = searchParams.get("v_id")
 
@@ -139,7 +141,7 @@ export default function ProductActions({
       toast.success(`${product.title} adicionado ao carrinho`, {
         action: {
           label: "Ver carrinho",
-          onClick: () => router.push(`/${countryCode}/cart`),
+          onClick: () => router.push(`/${tenantSlug}/${countryCode}/cart`),
         },
       })
       resetTimerRef.current = window.setTimeout(

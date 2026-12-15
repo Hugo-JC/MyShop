@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import React, { useCallback } from "react"
+import { useTenantSlug } from "@lib/tenant-context"
 
 /**
  * Use this component to create a Next.js `<Link />` that persists the current country code in the url,
@@ -26,14 +27,15 @@ const LocalizedClientLink = ({
   passHref?: true
   [x: string]: unknown
 }) => {
-  const { countryCode } = useParams()
+  const { countryCode } = useParams<{ countryCode?: string }>()
   const router = useRouter()
+  const tenantSlug = useTenantSlug()
 
   const normalizedHref = href.startsWith("/") ? href : `/${href}`
   const resolvedHref = href.startsWith("http")
     ? href
     : countryCode
-      ? `/${countryCode}${normalizedHref === "/" ? "" : normalizedHref}`
+      ? `/${tenantSlug}/${countryCode}${normalizedHref === "/" ? "" : normalizedHref}`
       : normalizedHref
 
   const handlePrefetch = useCallback(() => {

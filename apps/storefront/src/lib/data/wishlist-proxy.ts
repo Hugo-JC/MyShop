@@ -2,10 +2,11 @@ import "server-only"
 import {
   getAuthHeaders,
   getCookieSecurityOptions,
-  getWishlistGuestCookie,
+  getWishlistGuestCookieName,
   WISHLIST_GUEST_COOKIE,
 } from "@lib/data/cookies"
 import { mockMyStoreFetch, shouldUseMockMyStore } from "@lib/mock-mystore"
+import { resolveTenantSlug } from "@lib/tenant"
 import { NextRequest, NextResponse } from "next/server"
 
 const BACKEND_URL =
@@ -25,14 +26,6 @@ function extractGuestIdFromSetCookie(setCookies: string[]): string | null {
   return null
 }
 
-function extractGuestIdFromRequest(req: NextRequest): string | null {
-  return (
-    req.cookies.get(WISHLIST_GUEST_COOKIE)?.value ??
-    req.cookies.get("_myshop_wl_guest")?.value ??
-    null
-  )
-}
-
 export async function proxyWishlistRequest(
   req: NextRequest,
   options: {
@@ -42,9 +35,11 @@ export async function proxyWishlistRequest(
   }
 ): Promise<NextResponse> {
   const authHeaders = await getAuthHeaders()
-  const guestFromReq = extractGuestIdFromRequest(req)
-  const guestFromServer = await getWishlistGuestCookie()
-  const guestCookieValue = guestFromReq ?? guestFromServer?.value ?? null
+  const tenantSlug = resolveTenantSlug([
+    req.headers.get("x-mystore-tenant"),
+  ])
+  const guestCookieName = getWishlistGuestCookieName(tenantSlug)
+  const guestCookieValue = req.cookies.get(guestCookieName)?.value ?? null
 
   const runMockFallback = async (status = 200) => {
     let mockGuestId = guestCookieValue
@@ -61,6 +56,7 @@ export async function proxyWishlistRequest(
         body: options.body,
         headers: {
           ...authHeaders,
+          "x-mystore-tenant": tenantSlug,
           ...(mockGuestId ? { "x-mystore-guest": mockGuestId } : {}),
         },
       }
@@ -78,7 +74,7 @@ export async function proxyWishlistRequest(
         httpOnly: true,
         maxAge: 60 * 60 * 24 * 30,
       })
-      response.cookies.set(WISHLIST_GUEST_COOKIE, mockGuestId, cookieOpts)
+      response.cookies.set(guestCookieName, mockGuestId, cookieOpts)
     }
 
     return response
@@ -91,6 +87,7 @@ export async function proxyWishlistRequest(
   try {
     const forwardHeaders: Record<string, string> = {
       "x-publishable-api-key": PUBLISHABLE_KEY,
+      "x-mystore-tenant": tenantSlug,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
       ...authHeaders,
     }
@@ -132,7 +129,7 @@ export async function proxyWishlistRequest(
         maxAge: 60 * 60 * 24 * 30,
       })
       response.cookies.set(
-        WISHLIST_GUEST_COOKIE,
+        guestCookieName,
         newGuestCookieValue,
         cookieOpts
       )

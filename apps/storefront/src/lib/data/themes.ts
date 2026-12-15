@@ -10,6 +10,7 @@ import {
 import { getRegisteredTheme } from "@lib/theme-engine/registry"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { cookies, headers } from "next/headers"
+import { shouldUseMockMyStore } from "@lib/mock-mystore"
 
 export type AdminThemeReleaseDTO = {
   id: string
@@ -42,6 +43,7 @@ export type AdminMyshopStoreDTO = {
   slug: string
   status: "active" | "suspended"
   primary_domain: string
+  sales_channel_id?: string | null
   installation: {
     id: string
     theme_id: string
@@ -133,7 +135,11 @@ export async function resolveTenantTheme(override?: {
     }
 
     return res
-  } catch {
+  } catch (error) {
+    if (!shouldUseMockMyStore()) {
+      throw error
+    }
+
     const obsidianNoir = getRegisteredTheme("obsidian-noir", "1.0.0")!
     return {
       store: {
@@ -141,6 +147,7 @@ export async function resolveTenantTheme(override?: {
         name: "MyShop",
         slug: "myshop",
         primary_domain: "myshop.mystore.local",
+        sales_channel_id: null,
       },
       theme: {
         theme_id: "obsidian-noir",
