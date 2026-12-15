@@ -34,6 +34,12 @@
       ],
       "styles/*": [
         "styles/*"
+      ],
+      "@myshop/landing": [
+        "../../myshop/src/index.ts"
+      ],
+      "@myshop/landing/*": [
+        "../../myshop/src/*"
       ]
     },
     "plugins": [
@@ -46,6 +52,8 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "../myshop/src/**/*.ts",
+    "../myshop/src/**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

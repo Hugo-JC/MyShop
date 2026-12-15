@@ -25,7 +25,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
     accent_foreground: "#FFFFFF",
     announcement_bg: "#09090B",
     announcement_fg: "#FFFFFF",
-    border_radius_px: 8,
+    border_radius_px: 16,
     font_pair: "outfit-dm",
   },
   announcement: {

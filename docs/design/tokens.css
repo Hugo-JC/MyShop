@@ -1,0 +1,88 @@
+/* ==========================================================================
+   MyShop Design System — CSS Tokens
+   Referência oficial para Landing Page, Storefront Base Theme e Painel Admin
+   ========================================================================== */
+
+:root {
+  /* 1. Canvas & Superfícies Tonais (Substituem bordas rígidas) */
+  --ms-canvas-porcelain: #faf9f7;
+  --ms-canvas-white: #ffffff;
+  --ms-surface-stone: #f6f6f4;
+  --ms-surface-stone-hover: #f1f1ee;
+  --ms-surface-stone-active: #eaeae6;
+  --ms-surface-media-bg: #efece8;
+  --ms-header-frosted: rgba(250, 249, 247, 0.85);
+
+  /* 2. Tipografia & Tinta */
+  --ms-ink-primary: #1a1c20;
+  --ms-ink-secondary: #374151;
+  --ms-ink-muted: #4b5563;
+  --ms-ink-prose: #5a606d;
+  --ms-ink-kicker: #6b7280;
+  --ms-ink-subtle: #9ca3af;
+  --ms-ink-divider: #d1d5db;
+
+  /* 3. Ações & Destaque Contido */
+  --ms-action-bg: #1f2937;
+  --ms-action-hover: #111827;
+  --ms-action-fg: #ffffff;
+  --ms-accent-blue: #2563eb;
+  --ms-hero-ambient-glow: rgba(59, 130, 246, 0.06);
+
+  /* 4. Estados Semânticos */
+  --ms-state-success: #059669;
+  --ms-state-error-bg: #fff1f2;
+  --ms-state-error-fg: #be123c;
+
+  /* 5. Tipografia Orgânica */
+  --ms-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* 6. Escala de Arredondamento */
+  --ms-radius-outer: 24px;    /* rounded-3xl */
+  --ms-radius-inner: 16px;    /* rounded-2xl */
+  --ms-radius-control: 12px;  /* rounded-xl */
+  --ms-radius-ring: 8px;      /* rounded-lg */
+  --ms-radius-logo: 9px;      /* canto da sacola no viewBox 36x36 */
+
+  /* 7. Elevação Sutil (Sem bordas empilhadas) */
+  --ms-shadow-card: 0 4px 30px -10px rgba(24, 24, 27, 0.06);
+  --ms-shadow-step: 0 2px 20px -6px rgba(24, 24, 27, 0.05);
+  --ms-shadow-faq-open: 0 6px 24px -10px rgba(24, 24, 27, 0.06);
+  --ms-shadow-media: 0 14px 40px -14px rgba(24, 24, 27, 0.09);
+  --ms-shadow-cta: 0 8px 20px -6px rgba(31, 41, 55, 0.28);
+  --ms-shadow-icon: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --ms-shadow-stat: 0 1px 6px rgba(0, 0, 0, 0.03);
+
+  /* 8. Layout & Ritmo */
+  --ms-container-max: 1160px;
+  --ms-header-height: 64px;
+
+  /* 9. Curva de Movimento (Emil Kowalski / Linear) */
+  --ms-ease-organic: cubic-bezier(0.22, 1, 0.36, 1);
+  --ms-duration-fast: 150ms;
+  --ms-duration-medium: 200ms;
+  --ms-duration-hero: 450ms;
+}
+
+.ms-surface-stone {
+  background-color: var(--ms-surface-stone);
+  border-radius: var(--ms-radius-outer);
+}
+
+.ms-surface-elevated {
+  background-color: var(--ms-canvas-white);
+  border-radius: var(--ms-radius-outer);
+  box-shadow: var(--ms-shadow-card);
+}
+
+.ms-button-primary {
+  background-color: var(--ms-action-bg);
+  color: var(--ms-action-fg);
+  border-radius: var(--ms-radius-control);
+  transition: background-color var(--ms-duration-fast) var(--ms-ease-organic),
+    transform var(--ms-duration-fast) var(--ms-ease-organic);
+}
+
+.ms-button-primary:hover {
+  background-color: var(--ms-action-hover);
+}

@@ -131,10 +131,10 @@ const Search = () => {
           open()
         }}
         aria-label="Search products"
-        className="flex items-center text-[var(--ms-fg-primary)] hover:text-[var(--ms-accent)] transition-colors"
+        className="inline-flex items-center justify-center h-10 w-10 rounded-xl text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150"
         data-testid="nav-search-button"
       >
-        <SearchIcon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+        <SearchIcon className="w-[18px] h-[18px]" strokeWidth={1.85} />
       </Link>
 
       <SearchDrawer isOpen={isOpen} close={close}>

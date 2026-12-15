@@ -3,12 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "apps/storefront"
+    "apps/storefront",
+    "apps/myshop"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=apps/storefront",
     "build": "npm run build --workspace=apps/storefront",
     "start": "npm run start --workspace=apps/storefront",
     "lint": "npm run lint --workspace=apps/storefront"
+  },
+  "dependencies": {
+    "@medusajs/ui": "^4.3.3"
   }
 }

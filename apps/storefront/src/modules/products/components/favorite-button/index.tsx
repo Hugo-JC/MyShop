@@ -129,7 +129,7 @@ export default function FavoriteButton({
       className={`relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex items-center justify-center border cursor-pointer select-none transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
         isFavorite
           ? "bg-white border-rose-200 text-rose-600 shadow-sm"
-          : "bg-white/95 border-zinc-200/90 text-zinc-700 shadow-sm hover:text-[#09090B] hover:border-zinc-400"
+          : "bg-white/90 backdrop-blur-sm border-black/[0.06] text-zinc-700 shadow-sm hover:bg-white hover:text-[#09090B] hover:border-black/15"
       } ${className}`}
     >
       <AnimatePresence>

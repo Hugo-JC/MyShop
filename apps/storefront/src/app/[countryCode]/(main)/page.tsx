@@ -117,7 +117,7 @@ export default async function Home(props: {
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
       <Hero hero={settings.hero} storeName={storeName} />
-      <section className="py-10 small:py-12">
+      <section className="py-6 small:py-8">
         <ul className="flex flex-col gap-y-2">
           <FeaturedProducts
             collections={collections ?? []}

@@ -3,20 +3,18 @@ export function ProductCardSkeleton({ wide = false }: { wide?: boolean }) {
     <div
       aria-hidden="true"
       data-testid="product-card-skeleton"
-      className="h-full flex flex-col justify-between rounded-2xl border border-[var(--ms-border-subtle)]/80 bg-[var(--ms-bg-surface)] p-5 sm:p-6 motion-safe:animate-pulse"
+      className="h-full flex flex-col justify-between rounded-[26px] border border-black/[0.05] bg-[var(--ms-bg-surface)] p-3 sm:p-3.5 motion-safe:animate-pulse"
     >
       <div className="relative">
         <div
-          className={`rounded-[calc(var(--ms-radius)-4px)] bg-[var(--ms-bg-subtle)] ${
-            wide
-              ? "aspect-[16/9] w-full"
-              : "aspect-[4/5] w-full max-w-[235px] mx-auto"
+          className={`rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] ${
+            wide ? "aspect-[16/9] w-full" : "aspect-[4/5] w-full"
           }`}
         />
-        <div className="absolute top-0 right-0 h-10 w-10 rounded-full bg-[var(--ms-border-subtle)]/70" />
+        <div className="absolute top-3 right-3 h-10 w-10 rounded-full bg-[var(--ms-border-subtle)]/70" />
       </div>
 
-      <div className="flex items-end justify-between gap-3 mt-5">
+      <div className="flex items-end justify-between gap-3 pt-4 px-1.5 pb-1">
         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
           <div className="h-2.5 w-16 rounded bg-[var(--ms-bg-subtle)]" />
           <div className="h-4 w-3/4 rounded bg-[var(--ms-border-subtle)]/70" />
@@ -39,8 +37,8 @@ export function ProductGridSkeleton({
     columns === 4
       ? "grid grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5"
       : columns === 2
-        ? "grid grid-cols-1 sm:grid-cols-2 gap-6"
-        : "grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6"
+        ? "grid grid-cols-1 sm:grid-cols-2 gap-6 lg:gap-7"
+        : "grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6 lg:gap-7"
 
   return (
     <div className={gridClass} data-testid="product-grid-skeleton">
@@ -52,7 +50,7 @@ export function ProductGridSkeleton({
 }
 
 export function ProductRailSkeleton({
-  layout = "grid-2",
+  layout = "grid-3",
 }: {
   layout?: "grid-3" | "grid-2" | "spotlight"
 }) {
@@ -69,13 +67,13 @@ export function ProductRailSkeleton({
   }
 
   return (
-    <div className="content-container py-5 small:py-7">
-      <div className="flex items-center justify-between mb-5 gap-4 motion-safe:animate-pulse">
-        <div className="h-6 w-40 rounded bg-[var(--ms-border-subtle)]/70" />
+    <div className="content-container py-4 small:py-6">
+      <div className="flex items-center justify-between mb-6 gap-4 motion-safe:animate-pulse">
+        <div className="h-7 w-52 rounded bg-[var(--ms-border-subtle)]/70" />
         <div className="h-7 w-20 rounded-full bg-[var(--ms-bg-subtle)]" />
       </div>
       <ProductGridSkeleton
-        count={layout === "grid-2" ? 4 : 3}
+        count={layout === "grid-2" ? 4 : 6}
         columns={layout === "grid-2" ? 2 : 3}
       />
     </div>
@@ -85,13 +83,11 @@ export function ProductRailSkeleton({
 export function StorefrontHomeSkeleton() {
   return (
     <div className="w-full" aria-busy="true" aria-label="Carregando loja">
-      <div className="w-full min-h-[480px] sm:min-h-[560px] bg-zinc-900 motion-safe:animate-pulse" />
-      <section className="py-10 small:py-12">
-        <div className="content-container mb-4">
-          <div className="h-8 w-56 rounded bg-[var(--ms-bg-subtle)] motion-safe:animate-pulse" />
-        </div>
-        <ProductRailSkeleton layout="grid-2" />
-        <ProductRailSkeleton layout="grid-2" />
+      <div className="content-container pt-4 sm:pt-5 pb-2">
+        <div className="w-full min-h-[340px] sm:min-h-[390px] lg:min-h-[420px] rounded-[28px] bg-zinc-900 motion-safe:animate-pulse" />
+      </div>
+      <section className="py-6 small:py-8">
+        <ProductRailSkeleton layout="grid-3" />
       </section>
     </div>
   )

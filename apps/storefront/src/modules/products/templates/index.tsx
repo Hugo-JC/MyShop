@@ -33,7 +33,6 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
     regionId: region.id,
     queryParams: {
       limit: 6,
-      fields: "*variants.calculated_price",
     },
   })
 

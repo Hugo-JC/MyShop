@@ -1,0 +1,19 @@
+{
+  "name": "@myshop/landing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Landing page institucional e sistema de apresentacao multi-loja em path da plataforma MyShop (Angola).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routing": "./src/lib/routing.ts",
+    "./migration-logic": "./src/lib/migration-logic.ts"
+  },
+  "dependencies": {
+    "@medusajs/icons": "2.23.2",
+    "@medusajs/ui": "^4.3.3",
+    "framer-motion": "^15.0.2",
+    "react": "19.0.5"
+  }
+}

@@ -1,49 +1,10 @@
 import { getBaseURL } from "@lib/util/env"
 import { Metadata } from "next"
-import {
-  DM_Sans,
-  Outfit,
-  Playfair_Display,
-  Plus_Jakarta_Sans,
-  Source_Serif_4,
-} from "next/font/google"
 import AppProviders from "@modules/common/components/app-providers"
 import "styles/globals.css"
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-})
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-  display: "swap",
-})
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-outfit",
-  display: "swap",
-})
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-playfair",
-  display: "swap",
-})
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-source-serif",
-  display: "swap",
-})
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Serif+4:wght@400;500;600&display=swap"
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
@@ -51,13 +12,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
-    <html
-      lang="pt"
-      data-mode="light"
-      className={`${plusJakarta.variable} ${dmSans.variable} ${outfit.variable} ${playfair.variable} ${sourceSerif.variable}`}
-    >
+    <html lang="pt" data-mode="light">
       <head>
         <link rel="ucp" href="/.well-known/ucp" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
         <link
           rel="preconnect"
           href="https://medusa-public-images.s3.eu-west-1.amazonaws.com"

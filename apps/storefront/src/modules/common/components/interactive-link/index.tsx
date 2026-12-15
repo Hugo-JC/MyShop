@@ -15,7 +15,7 @@ const InteractiveLink = ({
 }: InteractiveLinkProps) => {
   return (
     <LocalizedClientLink
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] px-3.5 py-1 text-xs font-medium text-[var(--ms-fg-primary)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] transition-colors group shrink-0"
+      className="inline-flex w-fit self-start sm:self-auto items-center gap-1 rounded-full border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] px-3.5 py-1 text-xs font-medium text-[var(--ms-fg-primary)] hover:border-[var(--ms-accent)] hover:text-[var(--ms-accent)] transition-colors group shrink-0"
       href={href}
       onClick={onClick}
       {...props}

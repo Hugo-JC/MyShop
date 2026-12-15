@@ -159,7 +159,7 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
       <div
         ref={ref}
         className={clsx(
-          "h-full flex flex-col justify-between rounded-2xl border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-5 sm:p-6 shadow-[0_1px_2px_rgba(9,9,11,0.02)] transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-[var(--ms-fg-primary)]/40 group-hover:shadow-[0_12px_28px_rgba(9,9,11,0.07)]",
+          "h-full flex flex-col justify-between rounded-[26px] border border-black/[0.06] bg-[var(--ms-bg-surface)] p-3 sm:p-3.5 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:-translate-y-1.5 group-hover:border-black/[0.12] group-hover:shadow-[0_24px_48px_-20px_rgba(9,9,11,0.16)]",
           className
         )}
         {...props}

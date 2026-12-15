@@ -6,7 +6,9 @@ import { useHits, useInstantSearch } from "react-instantsearch"
 
 import useSearchSettled from "@lib/hooks/use-search-settled"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Text } from "@modules/common/components/ui"
+import { ProductCard, Text } from "@modules/common/components/ui"
+import FavoriteButton from "@modules/products/components/favorite-button"
+import QuickCartButton from "@modules/products/components/quick-cart-button"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
@@ -73,29 +75,54 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
         </Text>
       ) : (
         <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
+          className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6 w-full"
           data-testid="products-list"
         >
           {items.map((hit) =>
             hit.handle ? (
-              <li key={hit.objectID}>
-                <LocalizedClientLink
-                  href={`/products/${hit.handle}`}
-                  className="group"
-                >
-                  <div data-testid="product-wrapper">
-                    <Thumbnail thumbnail={hit.thumbnail} size="full" />
-                    <div className="flex txt-compact-medium mt-4 justify-between">
-                      <Text
-                        className="text-ui-fg-subtle"
+              <li key={hit.objectID} className="group block h-full">
+                <article className="h-full" data-testid="product-wrapper">
+                  <ProductCard>
+                    <div className="relative">
+                      <LocalizedClientLink
+                        href={`/products/${hit.handle}`}
+                        className="relative z-0 block"
+                      >
+                        <Thumbnail thumbnail={hit.thumbnail} size="portrait" />
+                      </LocalizedClientLink>
+                      <div
+                        className="absolute top-3 right-3 z-30 isolate pointer-events-auto"
+                        data-no-progress
+                      >
+                        <FavoriteButton
+                          productId={hit.objectID}
+                          productTitle={hit.title || "Produto"}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pt-4 px-1.5 pb-1">
+                      <LocalizedClientLink
+                        href={`/products/${hit.handle}`}
+                        className="text-[15px] font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate transition-colors duration-300"
                         data-testid="product-title"
                       >
                         {hit.title}
-                      </Text>
-                      <HitPrice hit={hit} currencyCode={currencyCode} />
+                      </LocalizedClientLink>
+
+                      <div className="flex items-center justify-between gap-3 min-h-[40px]">
+                        <div className="tabular-nums min-w-0">
+                          <HitPrice hit={hit} currencyCode={currencyCode} />
+                        </div>
+
+                        <QuickCartButton
+                          productHandle={hit.handle}
+                          productTitle={hit.title || "Produto"}
+                        />
+                      </div>
                     </div>
-                  </div>
-                </LocalizedClientLink>
+                  </ProductCard>
+                </article>
               </li>
             ) : null
           )}

@@ -22,6 +22,7 @@ import SmartImage from "@modules/common/components/smart-image"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import { ProductCard } from "@modules/common/components/ui"
 import FavoriteButton from "@modules/products/components/favorite-button"
+import QuickCartButton from "@modules/products/components/quick-cart-button"
 
 type IndexedProductHit = HitType<{
   id: string
@@ -46,27 +47,27 @@ function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
   const { canRefine, refine: clearAll } = useClearRefinements()
 
   return (
-    <aside className="w-full small:w-[240px] shrink-0 flex flex-col gap-6">
-      <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
+    <aside className="w-full small:w-[248px] shrink-0 flex flex-col gap-5">
+      <div className="rounded-[22px] border border-black/[0.06] bg-[var(--ms-bg-surface)] p-5 flex flex-col gap-3.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ms-fg-muted)]">
             Ordenar por
           </span>
           {canRefine && (
             <button
               type="button"
               onClick={() => clearAll()}
-              className="text-xs text-[var(--ms-accent)] hover:underline"
+              className="text-xs font-medium text-[var(--ms-fg-primary)] hover:underline"
             >
-              Limpar filtros
+              Limpar
             </button>
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {options.map((opt) => (
             <label
               key={opt.value}
-              className="flex items-center gap-2 text-xs text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] cursor-pointer"
+              className="flex items-center gap-2.5 text-[13px] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors cursor-pointer"
             >
               <input
                 type="radio"
@@ -82,17 +83,17 @@ function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
       </div>
 
       {categoryList.items.length > 0 && (
-        <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+        <div className="rounded-[22px] border border-black/[0.06] bg-[var(--ms-bg-surface)] p-5 flex flex-col gap-3.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ms-fg-muted)]">
             Categorias
           </span>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             {categoryList.items.map((item) => (
               <label
                 key={item.value}
-                className="flex items-center justify-between gap-2 text-xs text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] cursor-pointer"
+                className="flex items-center justify-between gap-2 text-[13px] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors cursor-pointer"
               >
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={item.isRefined}
@@ -101,7 +102,9 @@ function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
                   />
                   <span>{item.label}</span>
                 </span>
-                <span className="text-[11px] opacity-70">{item.count}</span>
+                <span className="text-[11px] text-[var(--ms-fg-muted)] tabular-nums">
+                  {item.count}
+                </span>
               </label>
             ))}
           </div>
@@ -109,8 +112,8 @@ function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
       )}
 
       {optionList.items.length > 0 && (
-        <div className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-4 flex flex-col gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ms-fg-primary)]">
+        <div className="rounded-[22px] border border-black/[0.06] bg-[var(--ms-bg-surface)] p-5 flex flex-col gap-3.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ms-fg-muted)]">
             Tamanhos
           </span>
           <div className="flex flex-wrap gap-2">
@@ -119,10 +122,10 @@ function StoreFacetsAndSort({ currencyCode }: { currencyCode: string }) {
                 key={item.value}
                 type="button"
                 onClick={() => optionList.refine(item.value)}
-                className={`px-2.5 py-1 text-xs rounded-[var(--ms-radius)] border transition-colors ${
+                className={`px-3 py-1 text-xs font-medium rounded-full border transition-colors duration-200 ${
                   item.isRefined
                     ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] border-[var(--ms-accent)]"
-                    : "border-[var(--ms-border-subtle)] text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)]"
+                    : "border-black/[0.08] text-[var(--ms-fg-muted)] hover:border-[var(--ms-fg-primary)] hover:text-[var(--ms-fg-primary)]"
                 }`}
               >
                 {item.label}
@@ -160,7 +163,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
         </div>
       ) : (
         <ul
-          className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-5"
+          className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6"
           data-testid="products-list"
         >
           {items.map((hit, idx) => {
@@ -177,7 +180,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                     <div className="relative">
                       <LocalizedClientLink
                         href={`/products/${hit.handle}`}
-                        className="relative z-0 block aspect-[4/5] w-full max-w-[235px] mx-auto overflow-hidden rounded-[calc(var(--ms-radius)-4px)] bg-[var(--ms-bg-subtle)]"
+                        className="relative z-0 block aspect-[4/5] w-full overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       >
                         {hit.thumbnail ? (
                           <SmartImage
@@ -186,7 +189,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                             priority={idx < 4}
                             fill
                             sizes="(max-width: 768px) 50vw, 25vw"
-                            className="object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+                            className="object-contain p-4 sm:p-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.06]"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
@@ -195,7 +198,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                         )}
                       </LocalizedClientLink>
                       <div
-                        className="absolute top-0 right-0 z-30 isolate pointer-events-auto"
+                        className="absolute top-3 right-3 z-30 isolate pointer-events-auto"
                         data-no-progress
                       >
                         <FavoriteButton
@@ -205,27 +208,39 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                       </div>
                     </div>
 
-                    <div className="flex flex-col mt-5">
-                      {hit.category?.[0] && (
-                        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] truncate">
-                          {hit.category[0]}
-                        </span>
-                      )}
-                      <LocalizedClientLink
-                        href={`/products/${hit.handle}`}
-                        className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
-                        data-testid="product-title"
-                      >
-                        {hit.title}
-                      </LocalizedClientLink>
-                      {formattedPrice && (
-                        <span
-                          className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-0.5 tabular-nums"
-                          data-testid="price"
+                    <div className="flex flex-col gap-1.5 pt-4 px-1.5 pb-1">
+                      <div className="min-w-0 flex flex-col">
+                        {hit.category?.[0] && (
+                          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ms-fg-muted)] leading-tight truncate">
+                            {hit.category[0]}
+                          </span>
+                        )}
+                        <LocalizedClientLink
+                          href={`/products/${hit.handle}`}
+                          className="text-[15px] font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5 transition-colors duration-300"
+                          data-testid="product-title"
                         >
-                          {formattedPrice}
-                        </span>
-                      )}
+                          {hit.title}
+                        </LocalizedClientLink>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 min-h-[40px]">
+                        {formattedPrice ? (
+                          <span
+                            className="text-sm font-medium text-[var(--ms-fg-primary)] tabular-nums"
+                            data-testid="price"
+                          >
+                            {formattedPrice}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+
+                        <QuickCartButton
+                          productHandle={hit.handle}
+                          productTitle={hit.title}
+                        />
+                      </div>
                     </div>
                   </ProductCard>
                 </article>

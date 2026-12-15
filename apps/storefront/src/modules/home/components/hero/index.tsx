@@ -104,42 +104,52 @@ const Hero = ({
   return (
     <section
       data-testid="mindshop-hero-full"
-      className="relative w-full min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] overflow-hidden bg-[#000000] text-white"
+      className="w-full bg-[var(--ms-bg-canvas)] pt-4 sm:pt-5 pb-2"
     >
-      <SmartImage
-        src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
-        alt={`${storeName} — ${hero.headline}`}
-        priority
-        fill
-        sizes="100vw"
-        quality={85}
-        className="object-cover object-right md:object-center"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-[#000000] via-[#000000]/75 to-transparent sm:via-[#000000]/45"
-      />
+      <div className="content-container">
+        <div className="relative w-full min-h-[340px] sm:min-h-[390px] lg:min-h-[420px] overflow-hidden rounded-[28px] bg-[#09090B] text-white shadow-[0_24px_60px_-24px_rgba(9,9,11,0.38)] flex items-center">
+          <SmartImage
+            src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
+            alt={`${storeName} — ${hero.headline}`}
+            priority
+            fill
+            sizes="(max-width: 1440px) 100vw, 1392px"
+            quality={85}
+            className="object-cover object-right md:object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#09090B]/90 via-[#09090B]/80 to-[#09090B]/60 sm:bg-gradient-to-r sm:from-[#09090B] sm:via-[#09090B]/75 sm:to-[#09090B]/15"
+          />
 
-      <div className="relative z-10 content-container min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] flex flex-col justify-center py-16 sm:py-20">
-        <div className="max-w-xl flex flex-col items-start gap-5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-            {hero.eyebrow}
-          </span>
-          <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.06] text-white text-balance">
-            {hero.headline}
-          </h1>
-          <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-zinc-300 max-w-lg">
-            {hero.subheadline}
-          </p>
-          <div className="pt-2">
-            <LocalizedClientLink
-              href={hero.cta_href || "/mystore"}
-              data-testid="hero-cta-button"
-              className="inline-flex items-center gap-2.5 justify-center px-6 py-3.5 text-sm font-semibold rounded-[var(--ms-radius)] bg-[#0E0E11] border border-white/15 text-white hover:bg-zinc-900 hover:border-white/30 transition-colors duration-150 shadow-sm"
-            >
-              <span>{hero.cta_label}</span>
-              <ArrowRight className="w-4 h-4" />
-            </LocalizedClientLink>
+          <div className="relative z-10 w-full px-7 sm:px-12 lg:px-14 py-12 sm:py-14">
+            <div className="max-w-xl flex flex-col items-start gap-4">
+              <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-400">
+                {hero.eyebrow}
+              </span>
+              <h1 className="text-3xl sm:text-4xl lg:text-[48px] font-semibold tracking-tight leading-[1.07] text-white text-balance">
+                {hero.headline}
+              </h1>
+              <p className="text-sm sm:text-base leading-relaxed text-zinc-300 max-w-md">
+                {hero.subheadline}
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-4">
+                <LocalizedClientLink
+                  href={hero.cta_href || "/mystore"}
+                  data-testid="hero-cta-button"
+                  className="group/cta inline-flex items-center gap-2 justify-center px-6 py-3 text-sm font-semibold rounded-full bg-white text-[#09090B] hover:bg-zinc-100 transition-[background-color,transform] duration-200 active:scale-[0.98] shadow-sm"
+                >
+                  <span>{hero.cta_label}</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-1" />
+                </LocalizedClientLink>
+                <a
+                  href="#featured-products"
+                  className="inline-flex items-center px-2 py-2 text-sm font-medium text-zinc-300 hover:text-white underline-offset-4 hover:underline transition-colors"
+                >
+                  Ver destaques
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

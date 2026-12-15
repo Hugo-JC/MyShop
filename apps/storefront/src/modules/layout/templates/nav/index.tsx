@@ -32,10 +32,10 @@ export default async function Nav({
 
   return (
     <div className="sticky top-0 inset-x-0 z-50 group">
-      <header className="relative h-16 mx-auto bg-[var(--ms-bg-surface)] border-b border-[var(--ms-border-subtle)] transition-colors duration-200">
+      <header className="relative h-[68px] mx-auto bg-[var(--ms-bg-surface)] border-b border-[var(--ms-border-subtle)]/80 transition-colors duration-200">
         <nav className="content-container flex items-center justify-between gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
           {/* Zona 1: Menu mobile icon + Logo MyShop */}
-          <div className="flex items-center gap-3 flex-1 basis-0 h-full min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-none small:flex-1 small:basis-0 h-full min-w-0">
             <div className="h-full flex items-center">
               <SideMenu
                 regions={regions}
@@ -67,7 +67,7 @@ export default async function Nav({
               <li key={`${link.label}-${link.href}`} className="shrink-0">
                 <LocalizedClientLink
                   href={link.href}
-                  className="text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap"
+                  className="relative py-1 text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-[var(--ms-fg-primary)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200 after:ease-out"
                 >
                   {link.label}
                 </LocalizedClientLink>
@@ -76,7 +76,7 @@ export default async function Nav({
           </ul>
 
           {/* Zona 3: Acoes essenciais com icones Lucide */}
-          <div className="flex items-center gap-x-2.5 sm:gap-x-3.5 h-full flex-1 basis-0 justify-end">
+          <div className="flex items-center gap-x-2 sm:gap-x-3.5 h-full flex-none small:flex-1 small:basis-0 justify-end">
             {settings.header.show_search && <Search />}
             <WishlistNavLink />
             <div className="hidden small:flex items-center h-full">
@@ -92,7 +92,7 @@ export default async function Nav({
             <Suspense
               fallback={
                 <LocalizedClientLink
-                  className="relative inline-flex items-center gap-2 h-10 px-2.5 sm:px-3 rounded-md text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
+                  className="relative inline-flex items-center gap-3 h-10 px-2.5 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
                   href="/cart"
                   aria-label="Carrinho (vazio)"
                   data-testid="nav-cart-link"
@@ -104,7 +104,7 @@ export default async function Nav({
                     />
                     <span
                       data-testid="nav-cart-count"
-                      className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)] border border-[var(--ms-border-subtle)] text-[10px] font-bold leading-[18px] text-center tabular-nums"
+                      className="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)] border border-[var(--ms-border-subtle)] text-[10px] font-bold leading-[15px] text-center tabular-nums"
                     >
                       0
                     </span>

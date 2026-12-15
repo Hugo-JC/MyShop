@@ -15,6 +15,7 @@ const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   devIndicators: false,
+  transpilePackages: ["@myshop/landing"],
   async headers() {
     return [
       {

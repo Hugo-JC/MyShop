@@ -19,20 +19,20 @@ export default function MyShopLogo({
 
   if (logoUrl) {
     return (
-      <span className={clx("inline-flex items-center gap-2.5 min-w-0", className)}>
+      <span className={clx("inline-flex items-center gap-3 min-w-0", className)}>
         <img
           src={logoUrl}
           alt={storeName}
           referrerPolicy="no-referrer"
           className={clx(
             "w-auto object-contain shrink-0",
-            size === "sm" ? "h-6" : "h-7"
+            size === "sm" ? "h-7" : "h-8"
           )}
         />
         <span
           className={clx(
-            "font-bold tracking-[-0.04em] truncate uppercase",
-            size === "sm" ? "text-base" : "text-lg sm:text-xl",
+            "font-semibold tracking-[-0.025em] truncate",
+            size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
             inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
           )}
         >
@@ -45,19 +45,20 @@ export default function MyShopLogo({
   return (
     <span
       className={clx(
-        "inline-flex items-center gap-2.5 min-w-0 select-none",
+        "inline-flex items-center min-w-0 select-none",
+        size === "sm" ? "gap-2.5" : "gap-3",
         className
       )}
     >
-      {/* Monograma geometrico MyShop: silhueta Shopify com dobra M afiada estilo Shein */}
+      {/* Monograma organico MyShop: sacola arredondada (rx=9) com dobra M suave */}
       <svg
         viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className={clx(
-          "shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
-          size === "sm" ? "h-7 w-7" : "h-8 w-8"
+          "shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]",
+          size === "sm" ? "h-8 w-8" : "h-9 w-9"
         )}
       >
         <rect
@@ -65,7 +66,7 @@ export default function MyShopLogo({
           y="6"
           width="34"
           height="29"
-          rx="7"
+          rx="9"
           style={{
             fill: inverted ? "#FFFFFF" : "var(--ms-fg-primary, #09090B)",
           }}
@@ -75,42 +76,29 @@ export default function MyShopLogo({
           style={{
             stroke: inverted ? "#FFFFFF" : "var(--ms-fg-primary, #09090B)",
           }}
-          strokeWidth="2.4"
+          strokeWidth="2.3"
           strokeLinecap="round"
         />
         <path
-          d="M10.5 26V14.5L18 21.5L25.5 14.5V26"
+          d="M10.5 25.5V15L18 21.5L25.5 15V25.5"
           style={{
             stroke: inverted ? "#09090B" : "var(--ms-bg-surface, #FFFFFF)",
           }}
-          strokeWidth="2.75"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
 
-      {isDefaultMyShop ? (
-        <span
-          className={clx(
-            "inline-flex items-baseline font-extrabold uppercase tracking-[-0.045em] leading-none",
-            size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
-            inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
-          )}
-        >
-          <span>MY</span>
-          <span className="font-black tracking-[-0.03em]">SHOP</span>
-        </span>
-      ) : (
-        <span
-          className={clx(
-            "font-bold tracking-[-0.03em] truncate",
-            size === "sm" ? "text-base" : "text-lg sm:text-xl",
-            inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
-          )}
-        >
-          {storeName}
-        </span>
-      )}
+      <span
+        className={clx(
+          "font-semibold tracking-[-0.025em] leading-none truncate",
+          size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
+          inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
+        )}
+      >
+        {isDefaultMyShop ? "MyShop" : storeName}
+      </span>
     </span>
   )
 }

@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 :root {
+  --font-landing-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-plus-jakarta: "Plus Jakarta Sans", sans-serif;
+  --font-dm-sans: "DM Sans", sans-serif;
+  --font-outfit: "Outfit", sans-serif;
+  --font-playfair: "Playfair Display", serif;
+  --font-source-serif: "Source Serif 4", serif;
   --ms-bg-canvas: #f8f8f8;
   --ms-bg-surface: #ffffff;
   --ms-bg-subtle: #f1f1f2;
@@ -36,6 +42,20 @@
   h3,
   h4 {
     font-family: var(--ms-font-display);
+  }
+
+  .myshop-landing-root,
+  .myshop-landing-root h1,
+  .myshop-landing-root h2,
+  .myshop-landing-root h3,
+  .myshop-landing-root h4,
+  .myshop-landing-root p,
+  .myshop-landing-root span,
+  .myshop-landing-root a,
+  .myshop-landing-root button,
+  .myshop-landing-root input,
+  .myshop-landing-root label {
+    font-family: var(--font-landing-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 }
 

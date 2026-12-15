@@ -125,7 +125,7 @@ export default function FavoritesTemplate({
                       <div className="relative">
                         <LocalizedClientLink
                           href={`/products/${product.handle}`}
-                          className="relative z-0 block aspect-[4/5] w-full max-w-[235px] mx-auto overflow-hidden rounded-[calc(var(--ms-radius)-4px)] bg-[var(--ms-bg-subtle)]"
+                          className="relative z-0 block aspect-[4/5] w-full overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                           {thumb ? (
                             <SmartImage
@@ -133,7 +133,7 @@ export default function FavoritesTemplate({
                               alt={product.title}
                               fill
                               sizes="(max-width: 768px) 90vw, 33vw"
-                              className="object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+                              className="object-contain p-4 sm:p-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.06]"
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
@@ -142,7 +142,7 @@ export default function FavoritesTemplate({
                           )}
                         </LocalizedClientLink>
                         <div
-                          className="absolute top-0 right-0 z-30 isolate pointer-events-auto"
+                          className="absolute top-3 right-3 z-30 isolate pointer-events-auto"
                           data-no-progress
                         >
                           <FavoriteButton
@@ -152,30 +152,35 @@ export default function FavoritesTemplate({
                         </div>
                       </div>
 
-                      <div className="flex items-end gap-3 mt-5 justify-between">
-                        <div className="min-w-0 flex-1 flex flex-col">
-                          <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
+                      <div className="flex flex-col gap-1.5 pt-4 px-1.5 pb-1">
+                        <div className="min-w-0 flex flex-col">
+                          <span className="block text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ms-fg-muted)] leading-tight truncate">
                             {product.categories?.[0]?.name ||
                               product.collection?.title ||
                               "MyStore"}
                           </span>
                           <LocalizedClientLink
                             href={`/products/${product.handle}`}
-                            className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
+                            className="text-[15px] font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5 transition-colors duration-300"
                           >
                             {product.title}
                           </LocalizedClientLink>
-                          {cheapestPrice && (
-                            <span className="text-sm font-semibold text-[var(--ms-fg-primary)] mt-0.5 tabular-nums">
-                              {cheapestPrice.calculated_price}
-                            </span>
-                          )}
                         </div>
 
-                        <QuickCartButton
-                          variantId={quickVariant?.id}
-                          productTitle={product.title}
-                        />
+                        <div className="flex items-center justify-between gap-3 min-h-[40px]">
+                          {cheapestPrice ? (
+                            <span className="text-sm font-medium text-[var(--ms-fg-primary)] tabular-nums">
+                              {cheapestPrice.calculated_price}
+                            </span>
+                          ) : (
+                            <span />
+                          )}
+
+                          <QuickCartButton
+                            variantId={quickVariant?.id}
+                            productTitle={product.title}
+                          />
+                        </div>
                       </div>
                     </ProductCard>
                   </article>

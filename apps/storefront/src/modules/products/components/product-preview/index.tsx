@@ -48,7 +48,7 @@ export default async function ProductPreview({
             />
           </LocalizedClientLink>
           <div
-            className="absolute top-0 right-0 z-30 isolate pointer-events-auto"
+            className="absolute top-3 right-3 z-30 isolate pointer-events-auto"
             data-no-progress
           >
             <FavoriteButton
@@ -58,19 +58,22 @@ export default async function ProductPreview({
           </div>
         </div>
 
-        <div className="flex items-end gap-3 mt-5 justify-between">
-          <div className="min-w-0 flex-1 flex flex-col">
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-[var(--ms-fg-muted)] leading-tight truncate">
+        <div className="flex flex-col gap-1.5 pt-4 px-1.5 pb-1">
+          <div className="min-w-0 flex flex-col">
+            <span className="block text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ms-fg-muted)] leading-tight truncate">
               {eyebrowLabel}
             </span>
             <LocalizedClientLink
               href={`/products/${product.handle}`}
-              className="text-[15px] font-semibold text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5"
+              className="text-[15px] sm:text-base font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5 transition-colors duration-300"
               data-testid="product-title"
             >
               {product.title}
             </LocalizedClientLink>
-            <div className="flex items-center gap-x-2 mt-0.5 tabular-nums">
+          </div>
+
+          <div className="flex items-center justify-between gap-3 min-h-[40px]">
+            <div className="flex items-center gap-x-2 tabular-nums min-w-0">
               {cheapestPrice && (
                 <>
                   {cheapestPrice.price_type === "sale" && (
@@ -82,7 +85,7 @@ export default async function ProductPreview({
                     </Text>
                   )}
                   <Text
-                    className={clx("text-sm font-semibold", {
+                    className={clx("text-sm font-medium", {
                       "text-[var(--ms-accent)]":
                         cheapestPrice.price_type === "sale",
                       "text-[var(--ms-fg-primary)]":
@@ -95,12 +98,12 @@ export default async function ProductPreview({
                 </>
               )}
             </div>
-          </div>
 
-          <QuickCartButton
-            variantId={quickVariant?.id}
-            productTitle={product.title}
-          />
+            <QuickCartButton
+              variantId={quickVariant?.id}
+              productTitle={product.title}
+            />
+          </div>
         </div>
       </ProductCard>
     </article>

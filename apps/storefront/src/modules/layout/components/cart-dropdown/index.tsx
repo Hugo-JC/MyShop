@@ -146,7 +146,7 @@ const CartDropdown = ({
     >
       <div className="relative h-full flex items-center">
         <LocalizedClientLink
-          className="relative inline-flex items-center gap-2 h-10 px-2.5 sm:px-3 rounded-md text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150 whitespace-nowrap shrink-0"
+          className="relative inline-flex items-center gap-3 h-10 px-2.5 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] hover:bg-[var(--ms-bg-subtle)] transition-colors duration-150 whitespace-nowrap shrink-0"
           href="/cart"
           aria-label={
             totalItems > 0
@@ -178,7 +178,7 @@ const CartDropdown = ({
                   animate={{ scale: 2.1, opacity: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.5, ease: "easeOut" }}
-                  className="pointer-events-none absolute -top-2 -right-2.5 h-[18px] w-[18px] rounded-full border-2 border-[var(--ms-accent)]"
+                  className="pointer-events-none absolute -top-1.5 -right-2 h-[17px] w-[17px] rounded-full border-2 border-[var(--ms-accent)]"
                 />
               )}
             </AnimatePresence>
@@ -188,7 +188,7 @@ const CartDropdown = ({
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ type: "spring", stiffness: 520, damping: 22 }}
               data-testid="nav-cart-count"
-              className={`absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-[18px] text-center tabular-nums transition-colors duration-200 ${
+              className={`absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold leading-[15px] text-center tabular-nums transition-colors duration-200 ${
                 totalItems > 0
                   ? "bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] shadow-sm"
                   : "bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)] border border-[var(--ms-border-subtle)]"
