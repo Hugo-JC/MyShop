@@ -10,3 +10,7 @@ allowBuilds:
   msgpackr-extract: true
   protobufjs: true
   unrs-resolver: true
+
+minimumReleaseAgeExclude:
+  - "@medusajs/icons@2.24.0"
+  - "@medusajs/ui@4.3.3"

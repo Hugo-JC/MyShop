@@ -26,11 +26,12 @@ export type ProvisionMyshopStoreInput = {
 export const provisionMyshopStoreWorkflow = createWorkflow(
   "provision-myshop-store",
   function (input: ProvisionMyshopStoreInput) {
-    const channelResult = ensureStoreSalesChannelStep({
-      store_name: input.name,
-      store_slug: input.slug,
-      sales_channel_id: input.sales_channel_id ?? null,
-    })
+    const channelInput = transform({ input }, (data) => ({
+      store_name: data.input.name,
+      store_slug: data.input.slug,
+      sales_channel_id: data.input.sales_channel_id ?? null,
+    }))
+    const channelResult = ensureStoreSalesChannelStep(channelInput)
 
     const storeInput = transform({ input, channelResult }, (data) => ({
       name: data.input.name,

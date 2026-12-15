@@ -2,7 +2,7 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import updateStoreStatusWorkflow from "../../../../../workflows/update-store-status"
+import updateStoreStatusWorkflow from "../../../../../../workflows/update-store-status"
 import { UpdateStoreStatusSchema } from "../../../middlewares"
 
 export async function POST(

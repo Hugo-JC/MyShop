@@ -1,14 +1,31 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import { readHydratedWishlist } from "../../../../lib/wishlist-helper"
 import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 import { resolveWishlistOwner } from "../../../../lib/wishlist-helper"
+import { normalizeSafeHost } from "../../../../lib/security"
+import { MYSHOP_MODULE } from "../../../../modules/myshop"
+import MyshopModuleService from "../../../../modules/myshop/service"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const tenant = await resolveTenantContext(
-    req.scope,
-    null,
-    req.headers as Record<string, string | string[] | undefined>
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const headerTenant = (
+    req.headers["x-myshop-tenant"] || req.headers["x-mystore-tenant"]
+  ) as string | undefined
+  const headerHost = normalizeSafeHost(
+    (req.headers["x-forwarded-host"] as string | undefined) ||
+      (req.headers.host as string | undefined)
   )
+  const resolved = await resolveTenantContext(myshopService, {
+    slug: headerTenant,
+    host: headerHost,
+  })
+
+  if (!resolved.ok) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, resolved.message)
+  }
+
+  const tenant = resolved.store
   const owner = resolveWishlistOwner(req)
   const wishlist = await readHydratedWishlist(req, {
     customerId: owner.customerId,

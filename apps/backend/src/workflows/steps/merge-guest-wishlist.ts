@@ -114,7 +114,6 @@ export const mergeGuestWishlistStep = createStep(
       invalidateWishlistOwnerCache({
         storeId: input.store_id ?? null,
         guestTokenHash: input.guest_token_hash,
-        storeId: input.store_id,
       }),
     ])
 

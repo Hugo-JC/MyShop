@@ -53,7 +53,7 @@ export const ensureStoreSalesChannelStep = createStep(
       })
 
       const activePublishableKeys = (apiKeys ?? []).filter(
-        (k: { revoked_at?: string | null }) => !k.revoked_at
+        (key) => !key.revoked_at
       )
 
       await Promise.all(
