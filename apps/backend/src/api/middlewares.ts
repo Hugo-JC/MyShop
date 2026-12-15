@@ -4,6 +4,13 @@ import {
   originGuardMiddleware,
   securityHeadersMiddleware,
 } from "../lib/security"
+import {
+  enforceTenantCartScopeMiddleware,
+  enforceTenantOrderScopeMiddleware,
+  enforceTenantProductScopeMiddleware,
+  enforceTenantSearchScopeMiddleware,
+  storeTenantContextMiddleware,
+} from "../lib/tenant-guard"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
 import { adminMystoreMiddlewares } from "./admin/mystore/middlewares"
 import { storeMyshopMiddlewares } from "./store/myshop/middlewares"
@@ -49,7 +56,11 @@ export default defineMiddlewares({
   routes: [
     {
       matcher: "/store/*",
-      middlewares: [securityHeadersMiddleware, originGuardMiddleware],
+      middlewares: [
+        securityHeadersMiddleware,
+        originGuardMiddleware,
+        storeTenantContextMiddleware,
+      ],
     },
     {
       matcher: "/admin/*",
@@ -60,8 +71,16 @@ export default defineMiddlewares({
       middlewares: [securityHeadersMiddleware, authRateLimiter],
     },
     {
+      matcher: "/store/products*",
+      middlewares: [enforceTenantProductScopeMiddleware],
+    },
+    {
       matcher: "/store/carts*",
-      middlewares: [cartRateLimiter],
+      middlewares: [cartRateLimiter, enforceTenantCartScopeMiddleware],
+    },
+    {
+      matcher: "/store/orders*",
+      middlewares: [enforceTenantOrderScopeMiddleware],
     },
     {
       matcher: "/store/mystore/wishlist*",
@@ -95,6 +114,7 @@ export default defineMiddlewares({
       method: ["POST"],
       matcher: "/store/search",
       middlewares: [
+        enforceTenantSearchScopeMiddleware,
         configureStoreSearch({
           allowed_indexes: {
             product: true,

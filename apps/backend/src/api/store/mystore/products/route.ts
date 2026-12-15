@@ -17,8 +17,14 @@ import {
   sortCatalogSummaries,
   summarizeProductRow,
 } from "../../../../lib/catalog-cache"
+import {
+  resolveRequestTenant,
+  TenantScopedRequest,
+} from "../../../../lib/tenant-guard"
+import { resolveTenantBySlug } from "../../../../lib/tenant-resolution"
+import { MYSHOP_MODULE } from "../../../../modules/myshop"
+import MyshopModuleService from "../../../../modules/myshop/service"
 import { ListStoreProductsQuerySchema } from "../middlewares"
-import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 
 const CATALOG_CACHE_TTL_SECONDS = 60
 const REGION_CURRENCY_TTL_SECONDS = 300
@@ -105,18 +111,46 @@ export async function GET(
   const categoryIds = normalizeStringArray(validated.category_id)
   const tagIds = normalizeStringArray(validated.tag_id)
   const regionId = validated.region_id ?? null
-  const tenant = await resolveTenantContext(
-    req.scope,
-    validated.tenant,
-    req.headers as Record<string, string | string[] | undefined>
-  )
-  if (!tenant.sales_channel_id) {
+
+  const publishableChannelId =
+    (
+      req as {
+        publishable_key_context?: { sales_channel_ids?: string[] }
+      }
+    ).publishable_key_context?.sales_channel_ids?.[0] ?? null
+
+  let tenant = (req as TenantScopedRequest).myshop_tenant ?? null
+  if (!tenant && validated.tenant) {
+    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+    const resolved = await resolveTenantBySlug(myshopService, validated.tenant)
+    if (!resolved.ok) {
+      throw new MedusaError(
+        resolved.status === "suspended"
+          ? MedusaError.Types.NOT_ALLOWED
+          : MedusaError.Types.NOT_FOUND,
+        resolved.message
+      )
+    }
+    tenant = resolved.store
+  } else if (!tenant) {
+    tenant = await resolveRequestTenant(req)
+  }
+
+  if (
+    tenant?.sales_channel_id &&
+    validated.sales_channel_id &&
+    validated.sales_channel_id !== tenant.sales_channel_id
+  ) {
     throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      `Loja '${tenant.slug}' nao possui canal de vendas configurado`
+      MedusaError.Types.NOT_ALLOWED,
+      "Canal de vendas nao pertence ao tenant ativo."
     )
   }
-  const salesChannelId = tenant.sales_channel_id
+
+  const salesChannelId =
+    tenant?.sales_channel_id ??
+    validated.sales_channel_id ??
+    publishableChannelId
 
   let currencyCode = validated.currency_code
     ? validated.currency_code.toLowerCase()
@@ -128,6 +162,7 @@ export async function GET(
   const version = await getCacheNamespaceVersion("catalog")
   const cacheKey = buildCatalogCacheKey({
     version,
+    storeId: tenant?.id ?? null,
     salesChannelId,
     regionId,
     currencyCode,

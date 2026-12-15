@@ -8,6 +8,7 @@ export type CatalogSortOption =
 
 export type CatalogCacheKeyInput = {
   version: number
+  storeId?: string | null
   salesChannelId?: string | null
   regionId?: string | null
   currencyCode?: string | null
@@ -86,6 +87,7 @@ function normalizeIdList(ids?: string[]): string {
 }
 
 export function buildCatalogCacheKey(input: CatalogCacheKeyInput): string {
+  const storePart = input.storeId?.trim() || "global"
   const channelPart = input.salesChannelId?.trim() || "default"
   const regionPart = input.regionId?.trim() || "none"
   const currencyPart = input.currencyCode?.trim().toLowerCase() || "none"
@@ -96,6 +98,7 @@ export function buildCatalogCacheKey(input: CatalogCacheKeyInput): string {
   return [
     "mystore:catalog",
     `v${input.version}`,
+    storePart,
     channelPart,
     regionPart,
     currencyPart,

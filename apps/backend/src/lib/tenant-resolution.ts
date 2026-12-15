@@ -1,154 +1,224 @@
-import {
-  ContainerRegistrationKeys,
-  MedusaError,
-} from "@medusajs/framework/utils"
-import { MYSHOP_MODULE } from "../modules/myshop"
+import { getCachedJson, setCachedJson } from "./cache"
+import { isTrustedHost, normalizeSafeHost } from "./security"
+import { validateStoreSlug } from "./tenant-slug"
 import MyshopModuleService from "../modules/myshop/service"
-import { isValidTenantSlug } from "./tenant-slugs"
 
-export type ResolvedTenantContext = {
+export type TenantResolutionStrategy = "slug" | "domain"
+
+export type ResolvedMyshopStore = {
   id: string
   name: string
   slug: string
   status: string
-  sales_channel_id: string | null
   primary_domain: string
+  medusa_store_id: string | null
+  sales_channel_id: string | null
+  default_country_code: string
 }
 
-type TenantGraphQuery = {
-  graph(input: {
-    entity: string
-    fields: string[]
-    filters: Record<string, string>
-  }): Promise<{ data: unknown[] }>
-}
-
-export async function validateTenantSalesChannelOwnership(
-  scope: {
-    resolve: <T>(name: string) => T
-  },
-  service: MyshopModuleService,
-  store: ResolvedTenantContext
-): Promise<void> {
-  const salesChannelId = store.sales_channel_id
-  if (!salesChannelId) {
-    return
-  }
-
-  const query = scope.resolve<TenantGraphQuery>(
-    ContainerRegistrationKeys.QUERY
-  )
-  const { data } = await query.graph({
-    entity: "myshop_store",
-    fields: ["id", "sales_channel.id"],
-    filters: { id: store.id },
-  })
-  const linkedStore = (data ?? [])[0] as
-    | {
-        sales_channel?: { id?: string } | { id?: string }[] | null
-      }
-    | undefined
-  const relatedChannels = Array.isArray(linkedStore?.sales_channel)
-    ? linkedStore.sales_channel
-    : linkedStore?.sales_channel
-      ? [linkedStore.sales_channel]
-      : []
-
-  if (!relatedChannels.some((channel) => channel.id === salesChannelId)) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Canal de vendas nao associado a esta loja"
-    )
-  }
-
-  const assignments = await service.listMyshopStores(
-    { sales_channel_id: salesChannelId },
-    { select: ["id"], take: 2 }
-  )
-  if (assignments.some((assignment) => assignment.id !== store.id)) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Canal de vendas associado a mais de uma loja"
-    )
-  }
-}
-
-export async function resolveTenantContext(
-  scope: {
-    resolve: <T>(name: string) => T
-  },
-  tenantSlug?: string | null,
-  headers?: Record<string, string | string[] | undefined>
-): Promise<ResolvedTenantContext> {
-  const headerSlug = Array.isArray(headers?.["x-mystore-tenant"])
-    ? headers?.["x-mystore-tenant"]?.[0]
-    : headers?.["x-mystore-tenant"]
-  const hasExplicitSlug = typeof tenantSlug === "string"
-  const hasHeaderSlug = typeof headerSlug === "string"
-  const explicitSlug = tenantSlug?.trim().toLowerCase()
-  const normalizedHeaderSlug =
-    hasHeaderSlug ? headerSlug.trim().toLowerCase() : undefined
-  if (
-    (hasExplicitSlug && !explicitSlug) ||
-    (hasHeaderSlug && !normalizedHeaderSlug)
-  ) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Identificador da loja invalido"
-    )
-  }
-  if (explicitSlug && normalizedHeaderSlug && explicitSlug !== normalizedHeaderSlug) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Tenant solicitado nao corresponde ao contexto do pedido"
-    )
-  }
-  const normalizedSlug =
-    (normalizedHeaderSlug ||
-      explicitSlug ||
-      process.env.DEFAULT_MYSTORE_SLUG ||
-      "myshop")
-      .trim()
-      .toLowerCase()
-
-  if (!isValidTenantSlug(normalizedSlug)) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Identificador da loja invalido"
-    )
-  }
-
-  const service =
-    scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-  const stores = await service.listMyshopStores(
-    { slug: normalizedSlug },
-    {
-      select: [
-        "id",
-        "name",
-        "slug",
-        "status",
-        "sales_channel_id",
-        "primary_domain",
-      ],
-      take: 1,
+export type TenantResolutionResult =
+  | {
+      ok: true
+      status: "active"
+      strategy: TenantResolutionStrategy
+      store: ResolvedMyshopStore
     }
-  )
+  | {
+      ok: false
+      status: "invalid_slug" | "reserved_slug" | "not_found" | "suspended"
+      message: string
+      store?: ResolvedMyshopStore | null
+    }
 
-  const store = stores[0]
-  if (
-    !store ||
-    store.status !== "active" ||
-    !isValidTenantSlug(store.slug) ||
-    store.slug !== normalizedSlug
-  ) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      "Loja nao encontrada ou suspensa"
-    )
+const TENANT_RESOLVE_CACHE_TTL_SECONDS = 60
+
+const STORE_SELECT_FIELDS = [
+  "id",
+  "name",
+  "slug",
+  "status",
+  "primary_domain",
+  "medusa_store_id",
+  "sales_channel_id",
+  "default_country_code",
+] as const
+
+function toResolvedStore(row: {
+  id: string
+  name: string
+  slug: string
+  status: string
+  primary_domain: string
+  medusa_store_id?: string | null
+  sales_channel_id?: string | null
+  default_country_code?: string | null
+}): ResolvedMyshopStore {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    status: row.status,
+    primary_domain: row.primary_domain,
+    medusa_store_id: row.medusa_store_id ?? null,
+    sales_channel_id: row.sales_channel_id ?? null,
+    default_country_code: (row.default_country_code || "dk").toLowerCase(),
+  }
+}
+
+export async function resolveTenantBySlug(
+  myshopService: MyshopModuleService,
+  rawSlug: string,
+  options?: { allowSuspended?: boolean }
+): Promise<TenantResolutionResult> {
+  const validation = validateStoreSlug(rawSlug)
+  if (!validation.valid) {
+    return {
+      ok: false,
+      status:
+        validation.code === "reserved" ? "reserved_slug" : "invalid_slug",
+      message: validation.reason,
+    }
   }
 
-  await validateTenantSalesChannelOwnership(scope, service, store)
+  const normalizedSlug = validation.normalized
+  const cacheKey = `mystore:tenant-resolve:slug:${normalizedSlug}`
+  let store = await getCachedJson<ResolvedMyshopStore>(cacheKey)
 
-  return store as ResolvedTenantContext
+  if (!store) {
+    const bySlug = await myshopService.listMyshopStores(
+      { slug: normalizedSlug },
+      {
+        select: [...STORE_SELECT_FIELDS],
+        take: 1,
+      }
+    )
+
+    if (!bySlug[0]) {
+      return {
+        ok: false,
+        status: "not_found",
+        message: `Loja '${normalizedSlug}' nao encontrada.`,
+      }
+    }
+
+    store = toResolvedStore(bySlug[0])
+    await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+  }
+
+  if (store.status !== "active" && !options?.allowSuspended) {
+    return {
+      ok: false,
+      status: "suspended",
+      message: `Loja '${normalizedSlug}' encontra-se suspensa ou indisponivel.`,
+      store,
+    }
+  }
+
+  return {
+    ok: true,
+    status: "active",
+    strategy: "slug",
+    store,
+  }
+}
+
+export async function resolveTenantByHost(
+  myshopService: MyshopModuleService,
+  rawHost: string,
+  options?: { allowSuspended?: boolean }
+): Promise<TenantResolutionResult> {
+  const normalizedHost = normalizeSafeHost(rawHost)
+  if (!normalizedHost) {
+    return {
+      ok: false,
+      status: "not_found",
+      message: "Dominio invalido para resolucao de loja.",
+    }
+  }
+
+  const cacheKey = `mystore:tenant-resolve:host:${normalizedHost}`
+  let store = await getCachedJson<ResolvedMyshopStore>(cacheKey)
+
+  if (!store) {
+    const domains = await myshopService.listStoreDomains(
+      {
+        hostname: normalizedHost,
+        verification_status: "verified",
+      },
+      { select: ["id", "store_id", "hostname"], take: 1 }
+    )
+
+    if (
+      domains.length > 0 &&
+      isTrustedHost(
+        normalizedHost,
+        domains.map((d) => d.hostname)
+      )
+    ) {
+      const found = await myshopService
+        .retrieveMyshopStore(domains[0].store_id)
+        .catch(() => null)
+
+      if (found) {
+        store = toResolvedStore(found)
+        await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+      }
+    }
+  }
+
+  if (!store) {
+    return {
+      ok: false,
+      status: "not_found",
+      message: `Nenhuma loja associada ao dominio '${normalizedHost}'.`,
+    }
+  }
+
+  if (store.status !== "active" && !options?.allowSuspended) {
+    return {
+      ok: false,
+      status: "suspended",
+      message: `Loja '${store.slug}' encontra-se suspensa ou indisponivel.`,
+      store,
+    }
+  }
+
+  return {
+    ok: true,
+    status: "active",
+    strategy: "domain",
+    store,
+  }
+}
+
+/**
+ * Centralized tenant resolution strategy:
+ * 1. Explicit slug (path-based multi-tenancy) - strict, never falls back to another tenant.
+ * 2. Verified custom host/domain (prepared for future custom-domain routing).
+ */
+export async function resolveTenantContext(
+  myshopService: MyshopModuleService,
+  input: {
+    slug?: string | null
+    host?: string | null
+    allowSuspended?: boolean
+  }
+): Promise<TenantResolutionResult> {
+  if (input.slug && input.slug.trim()) {
+    return resolveTenantBySlug(myshopService, input.slug, {
+      allowSuspended: input.allowSuspended,
+    })
+  }
+
+  if (input.host && input.host.trim()) {
+    return resolveTenantByHost(myshopService, input.host, {
+      allowSuspended: input.allowSuspended,
+    })
+  }
+
+  return {
+    ok: false,
+    status: "not_found",
+    message: "Identificador da loja (slug ou dominio) obrigatorio.",
+  }
 }

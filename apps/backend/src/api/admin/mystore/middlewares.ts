@@ -4,7 +4,7 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
-import { isValidTenantSlug } from "../../../lib/tenant-slugs"
+import { validateStoreSlug } from "../../../lib/tenant-slug"
 
 export const ListStoresQuerySchema = z.object({
   status: z.enum(["active", "suspended"]).optional(),
@@ -38,19 +38,37 @@ export const ProvisionStoreSchema = z.object({
     .string()
     .trim()
     .min(2)
-    .max(40)
-    .regex(
-      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-      "Slug deve usar letras minusculas, numeros e hifens sem separadores vazios"
-    )
-    .refine(isValidTenantSlug, "Slug reservado ou invalido"),
+    .max(48)
+    .transform((val) => val.toLowerCase())
+    .superRefine((val, ctx) => {
+      const check = validateStoreSlug(val)
+      if (!check.valid) {
+        ctx.addIssue({
+          code: "custom",
+          message: check.reason,
+        })
+      }
+    }),
   primary_domain: z.string().trim().min(3).max(120),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
   medusa_store_id: z.string().trim().optional(),
   sales_channel_id: z.string().trim().optional(),
+  default_country_code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(2)
+    .regex(/^[a-zA-Z]{2}$/, "Codigo de pais deve ter 2 letras ISO")
+    .transform((val) => val.toLowerCase())
+    .optional(),
 })
 export type ProvisionStoreSchema = z.infer<typeof ProvisionStoreSchema>
+
+export const UpdateStoreStatusSchema = z.object({
+  status: z.enum(["active", "suspended"]),
+})
+export type UpdateStoreStatusSchema = z.infer<typeof UpdateStoreStatusSchema>
 
 export const UpdateDraftSchema = z.object({
   settings: z.record(z.string(), z.unknown()),
@@ -123,6 +141,11 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/mystore/stores/:id/theme/rollback",
     method: "POST",
     middlewares: [validateAndTransformBody(RollbackThemeSchema)],
+  },
+  {
+    matcher: "/admin/mystore/stores/:id/status",
+    method: "POST",
+    middlewares: [validateAndTransformBody(UpdateStoreStatusSchema)],
   },
   {
     matcher: "/admin/mystore/health",

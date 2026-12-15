@@ -8,6 +8,7 @@ const MyshopStore = model.define("myshop_store", {
   primary_domain: model.text().unique(),
   medusa_store_id: model.text().nullable(),
   sales_channel_id: model.text().nullable(),
+  default_country_code: model.text().default("dk"),
 })
 
 export default MyshopStore

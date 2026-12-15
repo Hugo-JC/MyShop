@@ -10,6 +10,7 @@ import { MYSHOP_MODULE } from "../modules/myshop"
 import { createMyshopStoreStep } from "./steps/create-myshop-store"
 import { createStoreDomainStep } from "./steps/create-store-domain"
 import { createThemeInstallationStep } from "./steps/create-theme-installation"
+import { ensureStoreSalesChannelStep } from "./steps/ensure-store-sales-channel"
 
 export type ProvisionMyshopStoreInput = {
   name: string
@@ -19,18 +20,28 @@ export type ProvisionMyshopStoreInput = {
   theme_version?: string
   medusa_store_id?: string
   sales_channel_id?: string
+  default_country_code?: string
 }
 
 export const provisionMyshopStoreWorkflow = createWorkflow(
   "provision-myshop-store",
   function (input: ProvisionMyshopStoreInput) {
-    const store = createMyshopStoreStep({
-      name: input.name,
-      slug: input.slug,
-      primary_domain: input.primary_domain,
-      medusa_store_id: input.medusa_store_id,
-      sales_channel_id: input.sales_channel_id,
+    const channelResult = ensureStoreSalesChannelStep({
+      store_name: input.name,
+      store_slug: input.slug,
+      sales_channel_id: input.sales_channel_id ?? null,
     })
+
+    const storeInput = transform({ input, channelResult }, (data) => ({
+      name: data.input.name,
+      slug: data.input.slug,
+      primary_domain: data.input.primary_domain,
+      medusa_store_id: data.input.medusa_store_id ?? null,
+      sales_channel_id: data.channelResult.sales_channel_id,
+      default_country_code: data.input.default_country_code ?? "dk",
+    }))
+
+    const store = createMyshopStoreStep(storeInput)
 
     const domainInput = transform({ store, input }, (data) => ({
       store_id: data.store.id,
@@ -60,20 +71,18 @@ export const provisionMyshopStoreWorkflow = createWorkflow(
       createRemoteLinkStep(storeLinkData)
     })
 
-    when(input, (data) => Boolean(data.sales_channel_id)).then(() => {
-      const scLinkData = transform({ store, input }, (data) => [
-        {
-          [MYSHOP_MODULE]: {
-            myshop_store_id: data.store.id,
-          },
-          [Modules.SALES_CHANNEL]: {
-            sales_channel_id: data.input.sales_channel_id!,
-          },
+    const scLinkData = transform({ store, channelResult }, (data) => [
+      {
+        [MYSHOP_MODULE]: {
+          myshop_store_id: data.store.id,
         },
-      ])
-      createRemoteLinkStep(scLinkData).config({
-        name: "link-myshop-store-sales-channel",
-      })
+        [Modules.SALES_CHANNEL]: {
+          sales_channel_id: data.channelResult.sales_channel_id,
+        },
+      },
+    ])
+    createRemoteLinkStep(scLinkData).config({
+      name: "link-myshop-store-sales-channel",
     })
 
     return new WorkflowResponse({

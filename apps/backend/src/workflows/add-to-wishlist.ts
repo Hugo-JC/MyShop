@@ -30,6 +30,7 @@ export const addToWishlistWorkflow = createWorkflow(
       wishlist_id: data.wishlist.id,
       product_id: data.input.product_id,
       variant_id: data.input.variant_id ?? null,
+      sales_channel_id: data.input.sales_channel_id ?? null,
       metadata: data.input.metadata ?? null,
     }))
 

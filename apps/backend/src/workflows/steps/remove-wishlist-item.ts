@@ -11,9 +11,9 @@ import WishlistModuleService from "../../modules/wishlist/service"
 
 export type RemoveWishlistItemInput = {
   wishlist_id?: string | null
+  store_id?: string | null
   customer_id?: string | null
   guest_token_hash?: string | null
-  store_id?: string | null
   product_id: string
   variant_id?: string | null
 }
@@ -39,16 +39,17 @@ export const removeWishlistItemStep = createStep(
           "Identificador de cliente ou sessao de convidado obrigatorio"
         )
       }
-      const existing = input.customer_id
-        ? await wishlistService.listWishlists({
-            customer_id: input.customer_id,
-            ...(input.store_id ? { store_id: input.store_id } : {}),
-          })
-        : await wishlistService.listWishlists({
-            guest_token_hash: input.guest_token_hash!,
-            ...(input.store_id ? { store_id: input.store_id } : {}),
-          })
-      if (existing.length === 0) {
+      const filters: Record<string, string> = input.customer_id
+        ? { customer_id: input.customer_id }
+        : { guest_token_hash: input.guest_token_hash! }
+      if (input.store_id) {
+        filters.store_id = input.store_id
+      }
+      const existing = await wishlistService.listWishlists(filters)
+      const matched = input.store_id
+        ? existing.filter((w) => w.store_id === input.store_id)
+        : existing.filter((w) => !w.store_id)
+      if (matched.length === 0) {
         return new StepResponse(
           {
             wishlist_id: null as string | null,
@@ -58,7 +59,7 @@ export const removeWishlistItemStep = createStep(
           [] as RemovedItemSnapshot[]
         )
       }
-      wishlistId = existing[0].id
+      wishlistId = matched[0].id
     }
 
     const items = await wishlistService.listWishlistItems({
@@ -109,7 +110,7 @@ export const removeWishlistItemStep = createStep(
       last_synced_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:wishlist:v2:${wishlistId}:`)
+    await invalidateCachePrefix(`mystore:wishlist:${wishlistId}`)
     await enqueueBackgroundJob("wishlist-analytics", "wishlist.item_removed", {
       wishlist_id: wishlistId,
       product_id: input.product_id,
@@ -149,8 +150,6 @@ export const removeWishlistItemStep = createStep(
         },
       })
     }
-    await invalidateCachePrefix(
-      `mystore:wishlist:v2:${snapshots[0].wishlist_id}:`
-    )
+    await invalidateCachePrefix(`mystore:wishlist:${snapshots[0].wishlist_id}`)
   }
 )

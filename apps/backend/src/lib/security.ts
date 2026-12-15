@@ -300,27 +300,52 @@ function splitSignedToken(token?: string): [string, string] | null {
   return [payload, sig]
 }
 
-export function signGuestToken(rawId: string): string {
+export function signGuestToken(rawId: string, storeId?: string | null): string {
   const secret = getBackendEnv().COOKIE_SECRET
+  const normalizedStore = storeId?.trim() || ""
+  const message = normalizedStore ? `${normalizedStore}:${rawId}` : rawId
   const sig = crypto
     .createHmac("sha256", secret)
-    .update(rawId)
+    .update(message)
     .digest("base64url")
-  return `${rawId}.${sig}`
+  return normalizedStore ? `${rawId}.${normalizedStore}.${sig}` : `${rawId}.${sig}`
 }
 
-export function verifyGuestToken(signedToken?: string): string | null {
-  const parts = splitSignedToken(signedToken)
-  if (!parts) {
+export function verifyGuestToken(
+  signedToken?: string,
+  expectedStoreId?: string | null
+): string | null {
+  if (!signedToken) {
     return null
   }
-  const [rawId, sig] = parts
-  if (!/^[a-zA-Z0-9_-]{8,64}$/.test(rawId)) {
+  const segments = signedToken.split(".")
+  let rawId: string
+  let tokenStoreId = ""
+  let sig: string
+
+  if (segments.length === 2) {
+    ;[rawId, sig] = segments
+  } else if (segments.length === 3) {
+    ;[rawId, tokenStoreId, sig] = segments
+  } else {
     return null
   }
+
+  if (!rawId || !sig || !/^[a-zA-Z0-9_-]{8,64}$/.test(rawId)) {
+    return null
+  }
+
+  if (expectedStoreId && tokenStoreId && tokenStoreId !== expectedStoreId) {
+    return null
+  }
+  if (expectedStoreId && !tokenStoreId) {
+    return null
+  }
+
+  const message = tokenStoreId ? `${tokenStoreId}:${rawId}` : rawId
   const expected = crypto
     .createHmac("sha256", getBackendEnv().COOKIE_SECRET)
-    .update(rawId)
+    .update(message)
     .digest("base64url")
 
   const sigBuf = Buffer.from(sig)
@@ -339,9 +364,24 @@ export function hashGuestToken(rawId: string): string {
 }
 
 export const GUEST_WISHLIST_COOKIE = "_mystore_wl_guest"
+export const LEGACY_GUEST_WISHLIST_COOKIE = "_myshop_wl_guest"
 
-export function readVerifiedGuestId(req: MedusaRequest): string | null {
-  return verifyGuestToken(readCookie(req, GUEST_WISHLIST_COOKIE))
+export function getTenantGuestWishlistCookieName(storeSlug?: string | null): string {
+  const clean = storeSlug?.trim().toLowerCase()
+  return clean ? `_myshop_wl_guest_${clean}` : GUEST_WISHLIST_COOKIE
+}
+
+export function readVerifiedGuestId(
+  req: MedusaRequest,
+  expectedStoreId?: string | null,
+  storeSlug?: string | null
+): string | null {
+  const scopedName = storeSlug ? getTenantGuestWishlistCookieName(storeSlug) : null
+  const raw =
+    (scopedName ? readCookie(req, scopedName) : undefined) ||
+    readCookie(req, GUEST_WISHLIST_COOKIE) ||
+    readCookie(req, LEGACY_GUEST_WISHLIST_COOKIE)
+  return verifyGuestToken(raw, expectedStoreId)
 }
 
 export function createNewGuestId(): string {
@@ -351,17 +391,25 @@ export function createNewGuestId(): string {
 export function issueGuestWishlistCookie(
   req: MedusaRequest,
   res: MedusaResponse,
-  rawId: string
+  rawId: string,
+  storeId?: string | null,
+  storeSlug?: string | null
 ): void {
-  const signed = signGuestToken(rawId)
-  setIframeSafeCookie(req, res, GUEST_WISHLIST_COOKIE, signed, 60 * 60 * 24 * 30)
+  const signed = signGuestToken(rawId, storeId)
+  const cookieName = getTenantGuestWishlistCookieName(storeSlug)
+  setIframeSafeCookie(req, res, cookieName, signed, 60 * 60 * 24 * 30)
 }
 
 export function clearGuestWishlistCookie(
   req: MedusaRequest,
-  res: MedusaResponse
+  res: MedusaResponse,
+  storeSlug?: string | null
 ): void {
+  if (storeSlug) {
+    setIframeSafeCookie(req, res, getTenantGuestWishlistCookieName(storeSlug), "", 0)
+  }
   setIframeSafeCookie(req, res, GUEST_WISHLIST_COOKIE, "", 0)
+  setIframeSafeCookie(req, res, LEGACY_GUEST_WISHLIST_COOKIE, "", 0)
 }
 
 export function signPreviewToken(

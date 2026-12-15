@@ -7,21 +7,19 @@ import {
   hashGuestToken,
   readVerifiedGuestId,
 } from "../../../../../lib/security"
-import { readHydratedWishlist } from "../../../../../lib/wishlist-helper"
+import {
+  readHydratedWishlist,
+  resolveWishlistOwner,
+} from "../../../../../lib/wishlist-helper"
 import mergeWishlistWorkflow from "../../../../../workflows/merge-wishlist"
-import { resolveTenantContext } from "../../../../../lib/tenant-resolution"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ) {
-  const tenant = await resolveTenantContext(
-    req.scope,
-    null,
-    req.headers as Record<string, string | string[] | undefined>
-  )
   const customerId = req.auth_context.actor_id
-  const guestRawId = readVerifiedGuestId(req)
+  const owner = resolveWishlistOwner(req)
+  const guestRawId = readVerifiedGuestId(req, owner.storeId, owner.storeSlug)
   let mergedCount = 0
 
   if (guestRawId) {
@@ -29,19 +27,19 @@ export async function POST(
       input: {
         customer_id: customerId,
         guest_token_hash: hashGuestToken(guestRawId),
-        store_id: tenant.id,
-        sales_channel_id: tenant.sales_channel_id,
+        store_id: owner.storeId,
+        sales_channel_id: owner.salesChannelId,
       },
     })
     mergedCount = result.merged_count
-    clearGuestWishlistCookie(req, res)
+    clearGuestWishlistCookie(req, res, owner.storeSlug)
   }
 
   const wishlist = await readHydratedWishlist(req, {
     customerId,
     guestTokenHash: null,
-    storeId: tenant.id,
-    salesChannelId: tenant.sales_channel_id,
+    storeId: owner.storeId,
+    salesChannelId: owner.salesChannelId,
   })
 
   return res.status(200).json({

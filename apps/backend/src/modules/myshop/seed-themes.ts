@@ -43,24 +43,25 @@ export async function seedThemes(container: MedusaContainer) {
 
   const existingStores = await myshopService.listMyshopStores()
   if (existingStores.length === 0) {
-    const myshopStore = await myshopService.createMyshopStores({
-      name: "MyShop",
-      slug: "myshop",
+    const flagshipStore = await myshopService.createMyshopStores({
+      name: "Flagship Store",
+      slug: "flagship-store",
       status: "active",
-      primary_domain: "myshop.mindshop.local",
+      primary_domain: "flagship-store.myshop.local",
+      default_country_code: "dk",
     })
     await myshopService.createStoreDomains({
-      store_id: myshopStore.id,
-      hostname: "myshop.mindshop.local",
+      store_id: flagshipStore.id,
+      hostname: "flagship-store.myshop.local",
       is_primary: true,
       verification_status: "verified",
     })
-    const myshopValidation = validateMindshopTheme(
+    const flagshipValidation = validateMindshopTheme(
       OBSIDIAN_NOIR_DEFAULT_SETTINGS,
       DEFAULT_SECTIONS
     )
-    const myshopInstallation = await myshopService.createThemeInstallations({
-      store_id: myshopStore.id,
+    const flagshipInstallation = await myshopService.createThemeInstallations({
+      store_id: flagshipStore.id,
       theme_id: "obsidian-noir",
       theme_version: "1.0.0",
       status: "active",
@@ -73,11 +74,11 @@ export async function seedThemes(container: MedusaContainer) {
       sections_json: wrapSections(DEFAULT_SECTIONS),
       draft_sections_json: wrapSections(DEFAULT_SECTIONS),
       validation_report:
-        myshopValidation.report as unknown as Record<string, unknown>,
+        flagshipValidation.report as unknown as Record<string, unknown>,
     })
     await myshopService.createThemePublications({
-      store_id: myshopStore.id,
-      installation_id: myshopInstallation.id,
+      store_id: flagshipStore.id,
+      installation_id: flagshipInstallation.id,
       publication_number: 1,
       theme_id: "obsidian-noir",
       theme_version: "1.0.0",
@@ -85,7 +86,7 @@ export async function seedThemes(container: MedusaContainer) {
         OBSIDIAN_NOIR_DEFAULT_SETTINGS as unknown as Record<string, unknown>,
       sections_snapshot: wrapSections(DEFAULT_SECTIONS),
       validation_report:
-        myshopValidation.report as unknown as Record<string, unknown>,
+        flagshipValidation.report as unknown as Record<string, unknown>,
       published_by: "system",
       published_at: new Date(),
     })
@@ -94,11 +95,12 @@ export async function seedThemes(container: MedusaContainer) {
       name: "Aurora Cove",
       slug: "aurora-cove",
       status: "active",
-      primary_domain: "aurora-cove.mindshop.local",
+      primary_domain: "aurora-cove.myshop.local",
+      default_country_code: "dk",
     })
     await myshopService.createStoreDomains({
       store_id: aurora.id,
-      hostname: "aurora-cove.mindshop.local",
+      hostname: "aurora-cove.myshop.local",
       is_primary: true,
       verification_status: "verified",
     })
@@ -141,11 +143,12 @@ export async function seedThemes(container: MedusaContainer) {
       name: "Atelier Nord",
       slug: "atelier-nord",
       status: "active",
-      primary_domain: "atelier-nord.mindshop.local",
+      primary_domain: "atelier-nord.myshop.local",
+      default_country_code: "dk",
     })
     await myshopService.createStoreDomains({
       store_id: nord.id,
-      hostname: "atelier-nord.mindshop.local",
+      hostname: "atelier-nord.myshop.local",
       is_primary: true,
       verification_status: "verified",
     })
@@ -185,7 +188,7 @@ export async function seedThemes(container: MedusaContainer) {
     })
 
     logger.info(
-      "[myshop] Seeded multi-tenant demo stores (myshop, aurora-cove, atelier-nord)"
+      "[myshop] Seeded multi-tenant demo stores (flagship-store, aurora-cove, atelier-nord)"
     )
   }
 }

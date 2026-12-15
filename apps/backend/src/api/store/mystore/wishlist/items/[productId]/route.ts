@@ -5,17 +5,11 @@ import {
 } from "../../../../../../lib/wishlist-helper"
 import removeFromWishlistWorkflow from "../../../../../../workflows/remove-from-wishlist"
 import { RemoveWishlistItemQuerySchema } from "../../../middlewares"
-import { resolveTenantContext } from "../../../../../../lib/tenant-resolution"
 
 export async function DELETE(
   req: MedusaRequest<unknown, RemoveWishlistItemQuerySchema>,
   res: MedusaResponse
 ) {
-  const tenant = await resolveTenantContext(
-    req.scope,
-    null,
-    req.headers as Record<string, string | string[] | undefined>
-  )
   const { productId } = req.params
   const owner = resolveWishlistOwner(req)
 
@@ -23,6 +17,7 @@ export async function DELETE(
     return res.status(200).json({
       wishlist: {
         wishlist_id: null,
+        store_id: owner.storeId,
         owner_type: "none",
         product_ids: [],
         items: [],
@@ -33,9 +28,9 @@ export async function DELETE(
 
   await removeFromWishlistWorkflow(req.scope).run({
     input: {
+      store_id: owner.storeId,
       customer_id: owner.customerId,
       guest_token_hash: owner.customerId ? null : owner.guestTokenHash,
-      store_id: tenant.id,
       product_id: productId,
       variant_id: req.validatedQuery?.variant_id ?? null,
     },
@@ -44,8 +39,8 @@ export async function DELETE(
   const wishlist = await readHydratedWishlist(req, {
     customerId: owner.customerId,
     guestTokenHash: owner.customerId ? null : owner.guestTokenHash,
-    storeId: tenant.id,
-    salesChannelId: tenant.sales_channel_id,
+    storeId: owner.storeId,
+    salesChannelId: owner.salesChannelId,
   })
 
   return res.status(200).json({ wishlist })

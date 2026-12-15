@@ -27,7 +27,11 @@ export const mergeGuestWishlistStep = createStep(
       ...(input.store_id ? { store_id: input.store_id } : {}),
     })
 
-    if (guestLists.length === 0) {
+    const scopedGuestLists = input.store_id
+      ? guestLists.filter((w) => w.store_id === input.store_id)
+      : guestLists.filter((w) => !w.store_id)
+
+    if (scopedGuestLists.length === 0) {
       return new StepResponse(
         {
           merged_count: 0,
@@ -37,7 +41,7 @@ export const mergeGuestWishlistStep = createStep(
       )
     }
 
-    const guestList = guestLists[0]
+    const guestList = scopedGuestLists[0]
     const [guestItems, customerItems] = await Promise.all([
       wishlistService.listWishlistItems({ wishlist_id: guestList.id }),
       wishlistService.listWishlistItems({
@@ -108,6 +112,7 @@ export const mergeGuestWishlistStep = createStep(
       ),
       invalidateCachePrefix(`mystore:wishlist:v2:${guestList.id}:`),
       invalidateWishlistOwnerCache({
+        storeId: input.store_id ?? null,
         guestTokenHash: input.guest_token_hash,
         storeId: input.store_id,
       }),
