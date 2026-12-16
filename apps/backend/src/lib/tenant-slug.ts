@@ -86,6 +86,41 @@ export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
   ".well-known",
 ])
 
+export const STORE_NAME_MIN_LENGTH = 2
+export const STORE_NAME_MAX_LENGTH = 40
+
+export function normalizeStoreNameKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+export function normalizeStoreNameDisplay(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ")
+}
+
+export function hasUppercaseLetters(raw: string): boolean {
+  return /[A-Z]/.test(raw)
+}
+
+export function findDuplicateStoreName<
+  T extends { id: string; name: string },
+>(
+  candidateName: string,
+  stores: Iterable<T>,
+  excludeStoreId?: string
+): T | null {
+  const key = normalizeStoreNameKey(candidateName)
+  if (!key) return null
+
+  for (const store of stores) {
+    if (excludeStoreId && store.id === excludeStoreId) continue
+    if (normalizeStoreNameKey(store.name) === key) {
+      return store
+    }
+  }
+
+  return null
+}
+
 export function normalizeStoreSlug(raw: string): string {
   return raw.trim().toLowerCase()
 }
@@ -104,12 +139,26 @@ export type SlugValidationResult =
   | {
       valid: false
       normalized: string
-      code: "invalid_format" | "reserved"
+      code: "invalid_format" | "reserved" | "uppercase_not_allowed"
       reason: string
     }
 
-export function validateStoreSlug(raw: string): SlugValidationResult {
-  const normalized = normalizeStoreSlug(raw)
+export function validateStoreSlug(
+  raw: string,
+  options?: { strictLowercase?: boolean }
+): SlugValidationResult {
+  const trimmed = raw.trim()
+  const normalized = normalizeStoreSlug(trimmed)
+
+  if (options?.strictLowercase && hasUppercaseLetters(trimmed)) {
+    const suggested = slugifyStoreName(trimmed)
+    return {
+      valid: false,
+      normalized,
+      code: "uppercase_not_allowed",
+      reason: `O slug/URL nao pode conter letras maiusculas. O nome da loja no Admin pode usar maiusculas (ex: CapShop), mas o slug e a pesquisa aceitam apenas minusculas (ex: ${suggested || "capshop"}).`,
+    }
+  }
 
   if (
     normalized.length < STORE_SLUG_MIN_LENGTH ||

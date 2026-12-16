@@ -1,4 +1,10 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import {
+  findDuplicateStoreName,
+  normalizeStoreNameDisplay,
+  validateStoreSlug,
+} from "../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -23,15 +29,64 @@ export const updateMyshopStoreStep = createStep(
   async (input: UpdateMyshopStoreInput, { container }) => {
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
     const current = await myshopService.retrieveMyshopStore(input.store_id)
+
+    const allStores = await myshopService.listMyshopStores(
+      {},
+      { select: ["id", "name", "slug", "primary_domain"], take: 1000 }
+    )
+
+    let cleanedName: string | undefined
+    if (input.name !== undefined) {
+      cleanedName = normalizeStoreNameDisplay(input.name)
+      if (cleanedName.length < 2) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "O nome da loja deve ter pelo menos 2 caracteres."
+        )
+      }
+      const nameCollision = findDuplicateStoreName(
+        cleanedName,
+        allStores,
+        current.id
+      )
+      if (nameCollision) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          `O nome de loja '${cleanedName}' ja esta em uso por '${nameCollision.name}'. Escolha outro nome para continuar.`
+        )
+      }
+    }
+
+    let normalizedSlug: string | undefined
+    if (input.slug !== undefined) {
+      const slugCheck = validateStoreSlug(input.slug, {
+        strictLowercase: true,
+      })
+      if (!slugCheck.valid) {
+        throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
+      }
+      normalizedSlug = slugCheck.normalized
+      if (
+        allStores.some(
+          (s) => s.id !== current.id && s.slug.toLowerCase() === normalizedSlug
+        )
+      ) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          `Ja existe uma loja com o slug '${normalizedSlug}'.`
+        )
+      }
+    }
+
     const updated = await myshopService.updateMyshopStores({
       id: input.store_id,
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.slug !== undefined ? { slug: input.slug } : {}),
+      ...(cleanedName !== undefined ? { name: cleanedName } : {}),
+      ...(normalizedSlug !== undefined ? { slug: normalizedSlug } : {}),
       ...(input.primary_domain !== undefined
-        ? { primary_domain: input.primary_domain }
+        ? { primary_domain: input.primary_domain.trim().toLowerCase() }
         : {}),
       ...(input.default_country_code !== undefined
-        ? { default_country_code: input.default_country_code }
+        ? { default_country_code: input.default_country_code.trim().toLowerCase() }
         : {}),
     })
 

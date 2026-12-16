@@ -23,7 +23,12 @@ import {
   ThemeValidationReport,
 } from "@lib/theme-engine/contracts"
 import { validateMindshopTheme } from "@lib/theme-engine/validator"
-import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
+import {
+  DEFAULT_TENANT_SLUG,
+  findDuplicateStoreName,
+  slugifyStoreName,
+  validateExplicitStoreSlug,
+} from "@lib/tenant"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import React, { useMemo, useState, useTransition } from "react"
@@ -85,6 +90,8 @@ export default function StudioWorkbench({
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
+  const [slugTouched, setSlugTouched] = useState(false)
+  const [storeSearch, setStoreSearch] = useState("")
   const [newStore, setNewStore] = useState({
     name: "",
     slug: "",
@@ -92,6 +99,40 @@ export default function StudioWorkbench({
     theme_id: "sky-blue",
   })
   const [isPending, startTransition] = useTransition()
+
+  const cleanedNewName = newStore.name.trim().replace(/\s+/g, " ")
+  const newNameConflict = useMemo(
+    () =>
+      cleanedNewName ? findDuplicateStoreName(cleanedNewName, stores) : null,
+    [cleanedNewName, stores]
+  )
+  const newSlugValidation = useMemo(
+    () =>
+      newStore.slug.trim() ? validateExplicitStoreSlug(newStore.slug) : null,
+    [newStore.slug]
+  )
+  const newSlugConflict = useMemo(
+    () =>
+      Boolean(
+        newSlugValidation?.valid &&
+          stores.some((s) => s.slug.toLowerCase() === newSlugValidation.normalized)
+      ),
+    [newSlugValidation, stores]
+  )
+  const canCreateStore = Boolean(
+    cleanedNewName.length >= 2 &&
+      !newNameConflict &&
+      newSlugValidation?.valid &&
+      !newSlugConflict
+  )
+  const filteredStores = useMemo(() => {
+    const q = storeSearch.trim().toLowerCase()
+    if (!q) return stores
+    return stores.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q)
+    )
+  }, [stores, storeSearch])
 
   const syncStoreIntoDraft = (store: AdminMyshopStoreDTO) => {
     if (!store.installation) return
@@ -246,21 +287,50 @@ export default function StudioWorkbench({
 
   const handleCreateStore = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newStore.name.trim() || !newStore.slug.trim()) return
+    if (!cleanedNewName || cleanedNewName.length < 2) {
+      setErrorMessage("Informe um nome de loja com pelo menos 2 caracteres.")
+      return
+    }
+    if (newNameConflict) {
+      setErrorMessage(
+        `O nome de loja '${cleanedNewName}' ja esta em uso por '${newNameConflict.name}'. Escolha outro nome para continuar.`
+      )
+      return
+    }
+    if (!newSlugValidation || !newSlugValidation.valid) {
+      setErrorMessage(
+        newSlugValidation?.reason ||
+          "Informe um slug valido usando apenas letras minusculas."
+      )
+      return
+    }
+    if (newSlugConflict) {
+      setErrorMessage(
+        `Ja existe uma loja com o slug '/${newSlugValidation.normalized}'.`
+      )
+      return
+    }
+
     setStatusMessage(null)
     setErrorMessage(null)
     startTransition(async () => {
       try {
         const res = await provisionTenantStoreAction({
-          name: newStore.name.trim(),
-          slug: newStore.slug.trim().toLowerCase(),
+          name: cleanedNewName,
+          slug: newSlugValidation.normalized,
           primary_domain:
-            newStore.primary_domain.trim() ||
-            `${newStore.slug.trim().toLowerCase()}.mindshop.local`,
+            newStore.primary_domain.trim().toLowerCase() ||
+            `${newSlugValidation.normalized}.myshop.local`,
           theme_id: newStore.theme_id,
         })
         setShowCreateForm(false)
-        setNewStore({ name: "", slug: "", primary_domain: "", theme_id: "sky-blue" })
+        setSlugTouched(false)
+        setNewStore({
+          name: "",
+          slug: "",
+          primary_domain: "",
+          theme_id: "sky-blue",
+        })
         await refreshState(res.store.slug)
         router.refresh()
         setStatusMessage(`Loja ${res.store.name} criada e ativada.`)
@@ -361,37 +431,98 @@ export default function StudioWorkbench({
             {showCreateForm && (
               <form
                 onSubmit={handleCreateStore}
+                data-testid="studio-create-store-form"
                 className="flex flex-col gap-2.5 p-3 rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] border border-[var(--ms-border-subtle)]"
               >
-                <input
-                  type="text"
-                  required
-                  placeholder="Nome da loja"
-                  value={newStore.name}
-                  onChange={(e) =>
-                    setNewStore((p) => ({
-                      ...p,
-                      name: e.target.value,
-                      slug:
-                        p.slug ||
-                        e.target.value
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, "-")
-                          .replace(/^-|-$/g, ""),
-                    }))
-                  }
-                  className="px-2.5 py-1.5 text-xs rounded border border-[var(--ms-border-subtle)] bg-white text-zinc-900"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="slug-da-loja"
-                  value={newStore.slug}
-                  onChange={(e) =>
-                    setNewStore((p) => ({ ...p, slug: e.target.value }))
-                  }
-                  className="px-2.5 py-1.5 text-xs rounded border border-[var(--ms-border-subtle)] bg-white text-zinc-900"
-                />
+                <div className="flex flex-col gap-1">
+                  <input
+                    type="text"
+                    required
+                    data-testid="studio-store-name-input"
+                    placeholder="Nome da loja (ex: CapShop)"
+                    value={newStore.name}
+                    onChange={(e) => {
+                      const nextName = e.target.value
+                      const autoSlug = slugifyStoreName(nextName)
+                      setNewStore((p) => ({
+                        ...p,
+                        name: nextName,
+                        slug: slugTouched ? p.slug : autoSlug,
+                        primary_domain: slugTouched
+                          ? p.primary_domain
+                          : autoSlug
+                            ? `${autoSlug}.myshop.local`
+                            : "",
+                      }))
+                    }}
+                    className="px-2.5 py-1.5 text-xs rounded border border-[var(--ms-border-subtle)] bg-white text-zinc-900"
+                  />
+                  {newNameConflict && (
+                    <p
+                      role="alert"
+                      data-testid="studio-name-conflict-warning"
+                      className="text-[11px] font-medium text-red-700 leading-snug"
+                    >
+                      O nome &quot;{cleanedNewName}&quot; já está em uso por{" "}
+                      &quot;{newNameConflict.name}&quot;. Escolha outro nome para
+                      continuar.
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <input
+                    type="text"
+                    required
+                    data-testid="studio-store-slug-input"
+                    placeholder="slug-da-loja (apenas minúsculas)"
+                    value={newStore.slug}
+                    onChange={(e) => {
+                      setSlugTouched(true)
+                      const nextSlug = e.target.value.replace(/[^a-zA-Z0-9-]/g, "")
+                      setNewStore((p) => ({ ...p, slug: nextSlug }))
+                    }}
+                    className="px-2.5 py-1.5 text-xs rounded border border-[var(--ms-border-subtle)] bg-white text-zinc-900"
+                  />
+                  {newSlugValidation && !newSlugValidation.valid ? (
+                    <div
+                      role="alert"
+                      data-testid="studio-slug-warning"
+                      className="flex flex-col gap-1 text-[11px] text-red-700 leading-snug"
+                    >
+                      <span>{newSlugValidation.reason}</span>
+                      {newSlugValidation.code === "uppercase_not_allowed" &&
+                        newSlugValidation.suggested && (
+                          <button
+                            type="button"
+                            data-testid="studio-slug-lowercase-fix"
+                            onClick={() =>
+                              setNewStore((p) => ({
+                                ...p,
+                                slug: newSlugValidation.suggested,
+                              }))
+                            }
+                            className="self-start font-semibold text-zinc-900 underline"
+                          >
+                            Usar em minúsculas ({newSlugValidation.suggested})
+                          </button>
+                        )}
+                    </div>
+                  ) : newSlugConflict ? (
+                    <p
+                      role="alert"
+                      data-testid="studio-slug-warning"
+                      className="text-[11px] font-medium text-red-700 leading-snug"
+                    >
+                      O slug &apos;{newStore.slug}&apos; já está em uso.
+                    </p>
+                  ) : (
+                    <span className="text-[10px] text-[var(--ms-fg-muted)]">
+                      Nome aceita maiúsculas (CapShop); slug/URL usa apenas minúsculas (capshop).
+                    </span>
+                  )}
+                </div>
+
                 <select
                   value={newStore.theme_id}
                   onChange={(e) =>
@@ -407,37 +538,60 @@ export default function StudioWorkbench({
                 </select>
                 <button
                   type="submit"
-                  disabled={isPending}
-                  className="px-3 py-1.5 text-xs font-semibold rounded bg-[var(--ms-accent)] text-[var(--ms-accent-fg)]"
+                  data-testid="studio-create-store-submit"
+                  disabled={isPending || !canCreateStore}
+                  className="px-3 py-1.5 text-xs font-semibold rounded bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   Criar Loja
                 </button>
               </form>
             )}
 
+            <div className="flex flex-col gap-1">
+              <input
+                type="search"
+                data-testid="studio-store-search"
+                value={storeSearch}
+                onChange={(e) => setStoreSearch(e.target.value)}
+                placeholder="Pesquisar loja (ex: capshop)"
+                className="px-2.5 py-1.5 text-xs rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-canvas)] text-[var(--ms-fg-primary)]"
+              />
+              {/[A-Z]/.test(storeSearch) && (
+                <span className="text-[10px] text-[var(--ms-fg-muted)]">
+                  Pesquisa aceita minúsculas — na URL use /{storeSearch.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-")}.
+                </span>
+              )}
+            </div>
+
             <div className="flex flex-col gap-2">
-              {stores.map((store) => {
-                const isSelected = store.id === activeStore.id
-                return (
-                  <button
-                    key={store.id}
-                    type="button"
-                    onClick={() => handleSelectStore(store)}
-                    className={`text-left p-3 rounded-[var(--ms-radius)] border transition-colors ${
-                      isSelected
-                        ? "border-[var(--ms-accent)] bg-[var(--ms-accent-soft)]"
-                        : "border-[var(--ms-border-subtle)] hover:bg-[var(--ms-bg-subtle)]"
-                    }`}
-                  >
-                    <div className="text-xs font-semibold text-[var(--ms-fg-primary)]">
-                      {store.name}
-                    </div>
-                    <div className="text-[11px] text-[var(--ms-fg-muted)] mt-0.5">
-                      {store.slug} · {store.installation?.theme_id || "—"}
-                    </div>
-                  </button>
-                )
-              })}
+              {filteredStores.length === 0 ? (
+                <p className="text-xs text-[var(--ms-fg-muted)] py-2">
+                  Nenhuma loja encontrada para &quot;{storeSearch}&quot;.
+                </p>
+              ) : (
+                filteredStores.map((store) => {
+                  const isSelected = store.id === activeStore.id
+                  return (
+                    <button
+                      key={store.id}
+                      type="button"
+                      onClick={() => handleSelectStore(store)}
+                      className={`text-left p-3 rounded-[var(--ms-radius)] border transition-colors ${
+                        isSelected
+                          ? "border-[var(--ms-accent)] bg-[var(--ms-accent-soft)]"
+                          : "border-[var(--ms-border-subtle)] hover:bg-[var(--ms-bg-subtle)]"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-[var(--ms-fg-primary)]">
+                        {store.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--ms-fg-muted)] mt-0.5">
+                        {store.slug} · {store.installation?.theme_id || "—"}
+                      </div>
+                    </button>
+                  )
+                })
+              )}
             </div>
           </div>
 

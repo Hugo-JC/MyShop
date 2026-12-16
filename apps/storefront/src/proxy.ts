@@ -241,11 +241,20 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathResolution.kind === "not-found") {
-    return rewriteStoreNotFound(
-      request,
-      pathResolution.requestedSlug || firstSegment,
-      pathResolution.reason
-    )
+    const rawFirst = segments[0] || ""
+    const hasUppercase = /[A-Z]/.test(rawFirst)
+    const displaySlug =
+      rawFirst && rawFirst.toLowerCase() === pathResolution.requestedSlug
+        ? rawFirst
+        : pathResolution.requestedSlug || rawFirst || firstSegment
+    const effectiveReason =
+      pathResolution.reason === "reserved"
+        ? "reserved"
+        : hasUppercase
+          ? "uppercase"
+          : pathResolution.reason
+
+    return rewriteStoreNotFound(request, displaySlug, effectiveReason)
   }
 
   const pathTenant =
@@ -324,6 +333,33 @@ export async function proxy(request: NextRequest) {
   const canonicalTenant = tenantSlug || DEFAULT_TENANT_SLUG
 
   if (pathResolution.kind === "tenant") {
+    const hasNonCanonicalCase =
+      segments[0] !== canonicalTenant || segments[1] !== country
+    if (hasNonCanonicalCase) {
+      const canonicalUrl = new URL(
+        `/${canonicalTenant}/${country}${
+          pathResolution.routeSegments.length > 0
+            ? `/${pathResolution.routeSegments.join("/")}`
+            : ""
+        }`,
+        request.url
+      )
+      canonicalUrl.search = request.nextUrl.search
+      canonicalUrl.searchParams.delete("tenant")
+      const redirectRes = NextResponse.redirect(canonicalUrl, 308)
+      redirectRes.cookies.set("_mystore_tenant", canonicalTenant, {
+        ...cookieFlags,
+        maxAge: 60 * 60 * 24 * 30,
+      })
+      if (!cacheIdCookie) {
+        redirectRes.cookies.set("_mystore_cache_id", cacheId, {
+          ...cookieFlags,
+          maxAge: 60 * 60 * 24,
+        })
+      }
+      return redirectRes
+    }
+
     const internalPath = [
       country,
       ...pathResolution.routeSegments,

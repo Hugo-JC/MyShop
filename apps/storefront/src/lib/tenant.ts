@@ -27,6 +27,94 @@ const RESERVED_TENANT_SLUGS = new Set([
   "well-known",
 ])
 
+export const normalizeStoreNameKey = (value?: string | null): string => {
+  if (!value) return ""
+  return value.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+export const findDuplicateStoreName = <
+  T extends { id: string; name: string },
+>(
+  candidateName: string,
+  stores: Iterable<T>,
+  excludeStoreId?: string
+): T | null => {
+  const key = normalizeStoreNameKey(candidateName)
+  if (!key) return null
+  for (const store of stores) {
+    if (excludeStoreId && store.id === excludeStoreId) continue
+    if (normalizeStoreNameKey(store.name) === key) {
+      return store
+    }
+  }
+  return null
+}
+
+export const slugifyStoreName = (rawName: string): string => {
+  const ascii = rawName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-")
+
+  let candidate = ascii.slice(0, 48).replace(/-+$/g, "")
+  if (!candidate) return ""
+
+  if (RESERVED_TENANT_SLUGS.has(candidate)) {
+    const prefixed = `loja-${candidate}`.slice(0, 48).replace(/-+$/g, "")
+    candidate = RESERVED_TENANT_SLUGS.has(prefixed) ? "loja-comercial" : prefixed
+  }
+
+  return candidate
+}
+
+export type ExplicitSlugValidation =
+  | { valid: true; normalized: string }
+  | {
+      valid: false
+      code: "uppercase_not_allowed" | "invalid_format" | "reserved"
+      reason: string
+      suggested: string
+    }
+
+export const validateExplicitStoreSlug = (raw: string): ExplicitSlugValidation => {
+  const trimmed = raw.trim()
+  const lower = trimmed.toLowerCase()
+  const suggested = slugifyStoreName(trimmed)
+
+  if (/[A-Z]/.test(trimmed)) {
+    return {
+      valid: false,
+      code: "uppercase_not_allowed",
+      reason: `O slug/URL nao pode conter letras maiusculas. O nome no Admin aceita maiusculas (ex: CapShop), mas o endereco e a pesquisa usam apenas minusculas (ex: ${suggested || "capshop"}).`,
+      suggested,
+    }
+  }
+
+  if (isReservedTenantSlug(lower)) {
+    return {
+      valid: false,
+      code: "reserved",
+      reason: `O slug '${lower}' e reservado pela plataforma MyShop.`,
+      suggested: suggested || "loja-comercial",
+    }
+  }
+
+  if (!normalizeTenantSlug(lower)) {
+    return {
+      valid: false,
+      code: "invalid_format",
+      reason:
+        "O slug deve ter entre 2 e 48 caracteres, usando apenas letras minusculas, numeros e hifens internos.",
+      suggested,
+    }
+  }
+
+  return { valid: true, normalized: lower }
+}
+
 export const isReservedTenantSlug = (value?: string | null): boolean => {
   if (!value) return false
   return RESERVED_TENANT_SLUGS.has(value.trim().toLowerCase())

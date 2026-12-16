@@ -33,12 +33,29 @@ const EnvSchema = z.object({
   TRUSTED_HOSTS: z
     .string()
     .trim()
-    .default("localhost,127.0.0.1,myshop.mystore.local,mystore.local"),
+    .default(
+      "localhost,127.0.0.1,myshop.ao,flagship-store.myshop.local,myshop.mystore.local,mystore.local"
+    ),
   STOREFRONT_URL: z.string().trim().default("http://localhost:3000"),
   COOKIE_SAME_SITE: z.enum(["auto", "none", "lax"]).default("auto"),
+  APPYPAY_BASE_URL: z
+    .string()
+    .trim()
+    .default("https://gwy-api.appypay.co.ao/v2.0"),
+  APPYPAY_CLIENT_ID: z.string().trim().optional(),
+  APPYPAY_CLIENT_SECRET: z.string().trim().optional(),
+  APPYPAY_RESOURCE: z.string().trim().optional(),
+  APPYPAY_WEBHOOK_SECRET: z.string().trim().optional(),
 })
 
 export type BackendEnv = z.infer<typeof EnvSchema>
+
+export function isAppyPayConfigured(): boolean {
+  const env = getBackendEnv()
+  return Boolean(
+    env.APPYPAY_CLIENT_ID && env.APPYPAY_CLIENT_SECRET && env.APPYPAY_RESOURCE
+  )
+}
 
 let cachedEnv: BackendEnv | null = null
 

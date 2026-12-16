@@ -14,7 +14,12 @@ import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
 import { SLATE_MINIMAL_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/slate-minimal"
 import { getRegisteredTheme, THEME_REGISTRY } from "@lib/theme-engine/registry"
 import { validateMindshopTheme } from "@lib/theme-engine/validator"
-import { isReservedTenantSlug, normalizeTenantSlug } from "@lib/tenant"
+import {
+  findDuplicateStoreName,
+  isReservedTenantSlug,
+  normalizeTenantSlug,
+  validateExplicitStoreSlug,
+} from "@lib/tenant"
 
 export const MOCK_DEFAULT_POLICIES = {
   return_window_days: 30,
@@ -1628,35 +1633,49 @@ export async function mockMyStoreFetch<T>(
   }
 
   if (pathname === "/admin/mystore/stores" && method === "POST") {
-    const name = String(body.name || "").trim()
-    const rawSlugInput = String(body.slug || name)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-    const rawSlug = normalizeTenantSlug(rawSlugInput)
-    const primaryDomain =
-      String(body.primary_domain || "").trim().toLowerCase() ||
-      `${rawSlug || "store"}.myshop.local`
-    const themeId = String(body.theme_id || "obsidian-noir")
-    const themeVersion = String(body.theme_version || "1.0.0")
+    const name = String(body.name || "").trim().replace(/\s+/g, " ")
+    const rawSlugProvided =
+      typeof body.slug === "string" ? body.slug.trim() : ""
 
-    if (!name || !rawSlugInput) {
+    if (!name || !rawSlugProvided) {
       throw new Error("Informe o nome da loja e o identificador (slug).")
     }
 
-    if (isReservedTenantSlug(rawSlugInput)) {
+    if (name.length < 2 || name.length > 40) {
+      throw new Error("O nome da loja deve ter entre 2 e 40 caracteres.")
+    }
+
+    const nameCollision = findDuplicateStoreName(name, state.myshopStores)
+    if (nameCollision) {
       throw new Error(
-        `O slug '${rawSlugInput}' e reservado pela plataforma MyShop.`
+        `O nome de loja '${name}' ja esta em uso por '${nameCollision.name}'. Escolha outro nome para continuar.`
       )
     }
 
-    if (!rawSlug) {
-      throw new Error("Identificador (slug) da loja invalido.")
+    const slugValidation = validateExplicitStoreSlug(rawSlugProvided)
+    if (!slugValidation.valid) {
+      throw new Error(slugValidation.reason)
     }
 
-    if (state.myshopStores.some((s) => s.slug === rawSlug)) {
+    const rawSlug = slugValidation.normalized
+    const primaryDomain =
+      String(body.primary_domain || "").trim().toLowerCase() ||
+      `${rawSlug}.myshop.local`
+    const themeId = String(body.theme_id || "obsidian-noir")
+    const themeVersion = String(body.theme_version || "1.0.0")
+
+    if (state.myshopStores.some((s) => s.slug.toLowerCase() === rawSlug)) {
       throw new Error(`Ja existe uma loja com o slug '${rawSlug}'.`)
+    }
+
+    if (
+      state.myshopStores.some(
+        (s) => s.primary_domain.toLowerCase() === primaryDomain
+      )
+    ) {
+      throw new Error(
+        `O dominio '${primaryDomain}' ja esta em uso por outra loja.`
+      )
     }
 
     const registered =
@@ -1710,6 +1729,73 @@ export async function mockMyStoreFetch<T>(
       store: createdStore,
       installation: createdStore.installation,
     } as T
+  }
+
+  if (
+    pathname.startsWith("/admin/mystore/stores/") &&
+    !pathname.includes("/theme/") &&
+    !pathname.endsWith("/status") &&
+    !pathname.endsWith("/publications") &&
+    method === "PATCH"
+  ) {
+    const storeId = pathname.split("/")[4]
+    const existing = state.myshopStores.find((s) => s.id === storeId)
+    if (!existing) {
+      throw new Error(`Loja '${storeId}' nao encontrada.`)
+    }
+
+    if (typeof body.name === "string") {
+      const cleanedName = body.name.trim().replace(/\s+/g, " ")
+      if (cleanedName.length < 2 || cleanedName.length > 40) {
+        throw new Error("O nome da loja deve ter entre 2 e 40 caracteres.")
+      }
+      const duplicate = findDuplicateStoreName(
+        cleanedName,
+        state.myshopStores,
+        existing.id
+      )
+      if (duplicate) {
+        throw new Error(
+          `O nome de loja '${cleanedName}' ja esta em uso por '${duplicate.name}'. Escolha outro nome para continuar.`
+        )
+      }
+      existing.name = cleanedName
+      if (existing.installation) {
+        existing.installation.settings_json.brand.store_name = cleanedName
+        existing.installation.draft_settings_json.brand.store_name = cleanedName
+      }
+    }
+
+    if (typeof body.slug === "string") {
+      const slugValidation = validateExplicitStoreSlug(body.slug)
+      if (!slugValidation.valid) {
+        throw new Error(slugValidation.reason)
+      }
+      if (
+        state.myshopStores.some(
+          (s) => s.id !== existing.id && s.slug === slugValidation.normalized
+        )
+      ) {
+        throw new Error(
+          `Ja existe uma loja com o slug '${slugValidation.normalized}'.`
+        )
+      }
+      existing.slug = slugValidation.normalized
+    }
+
+    if (typeof body.primary_domain === "string") {
+      const nextDomain = body.primary_domain.trim().toLowerCase()
+      if (
+        state.myshopStores.some(
+          (s) => s.id !== existing.id && s.primary_domain === nextDomain
+        )
+      ) {
+        throw new Error(`O dominio '${nextDomain}' ja esta em uso.`)
+      }
+      existing.primary_domain = nextDomain
+    }
+
+    return { store: existing } as T
   }
 
   if (

@@ -33,22 +33,29 @@ export const ListThemesQuerySchema = z.object({
 export type ListThemesQuerySchema = z.infer<typeof ListThemesQuerySchema>
 
 export const ProvisionStoreSchema = z.object({
-  name: z.string().trim().min(2).max(40),
+  name: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/\s+/g, " "))
+    .refine(
+      (val) => val.length >= 2 && val.length <= 40,
+      "O nome da loja deve ter entre 2 e 40 caracteres."
+    ),
   slug: z
     .string()
     .trim()
     .min(2)
     .max(48)
-    .transform((val) => val.toLowerCase())
     .superRefine((val, ctx) => {
-      const check = validateStoreSlug(val)
+      const check = validateStoreSlug(val, { strictLowercase: true })
       if (!check.valid) {
         ctx.addIssue({
           code: "custom",
           message: check.reason,
         })
       }
-    }),
+    })
+    .transform((val) => val.toLowerCase()),
   primary_domain: z.string().trim().min(3).max(120),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
@@ -66,15 +73,22 @@ export const ProvisionStoreSchema = z.object({
 export type ProvisionStoreSchema = z.infer<typeof ProvisionStoreSchema>
 
 export const UpdateStoreSchema = z.object({
-  name: z.string().trim().min(2).max(40).optional(),
+  name: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/\s+/g, " "))
+    .refine(
+      (val) => val.length >= 2 && val.length <= 40,
+      "O nome da loja deve ter entre 2 e 40 caracteres."
+    )
+    .optional(),
   slug: z
     .string()
     .trim()
     .min(2)
     .max(48)
-    .transform((val) => val.toLowerCase())
     .superRefine((val, ctx) => {
-      const check = validateStoreSlug(val)
+      const check = validateStoreSlug(val, { strictLowercase: true })
       if (!check.valid) {
         ctx.addIssue({
           code: "custom",
@@ -82,6 +96,7 @@ export const UpdateStoreSchema = z.object({
         })
       }
     })
+    .transform((val) => val.toLowerCase())
     .optional(),
   primary_domain: z.string().trim().min(3).max(120).optional(),
   default_country_code: z

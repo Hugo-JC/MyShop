@@ -5,7 +5,11 @@ import {
   deleteCachedKey,
   invalidateCachePrefix,
 } from "../../lib/cache"
-import { validateStoreSlug } from "../../lib/tenant-slug"
+import {
+  findDuplicateStoreName,
+  normalizeStoreNameDisplay,
+  validateStoreSlug,
+} from "../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -21,7 +25,17 @@ type CreateMyshopStoreInput = {
 export const createMyshopStoreStep = createStep(
   "create-myshop-store",
   async (input: CreateMyshopStoreInput, { container }) => {
-    const slugValidation = validateStoreSlug(input.slug)
+    const cleanedName = normalizeStoreNameDisplay(input.name)
+    if (cleanedName.length < 2) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "O nome da loja deve ter pelo menos 2 caracteres."
+      )
+    }
+
+    const slugValidation = validateStoreSlug(input.slug, {
+      strictLowercase: true,
+    })
     if (!slugValidation.valid) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
@@ -30,23 +44,45 @@ export const createMyshopStoreStep = createStep(
     }
 
     const normalizedSlug = slugValidation.normalized
+    const normalizedDomain = input.primary_domain.trim().toLowerCase()
     const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
 
-    const existing = await myshopService.listMyshopStores({
-      slug: normalizedSlug,
-    })
-    if (existing.length > 0) {
+    const allStores = await myshopService.listMyshopStores(
+      {},
+      { select: ["id", "name", "slug", "primary_domain"], take: 1000 }
+    )
+
+    const nameCollision = findDuplicateStoreName(cleanedName, allStores)
+    if (nameCollision) {
       throw new MedusaError(
         MedusaError.Types.DUPLICATE_ERROR,
-        `Ja existe uma loja com o slug '${normalizedSlug}'`
+        `O nome de loja '${cleanedName}' ja esta em uso por '${nameCollision.name}'. Escolha outro nome para continuar.`
+      )
+    }
+
+    if (allStores.some((s) => s.slug.toLowerCase() === normalizedSlug)) {
+      throw new MedusaError(
+        MedusaError.Types.DUPLICATE_ERROR,
+        `Ja existe uma loja com o slug '${normalizedSlug}'.`
+      )
+    }
+
+    if (
+      allStores.some(
+        (s) => s.primary_domain.toLowerCase() === normalizedDomain
+      )
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.DUPLICATE_ERROR,
+        `O dominio '${normalizedDomain}' ja esta em uso por outra loja.`
       )
     }
 
     const store = await myshopService.createMyshopStores({
-      name: input.name,
+      name: cleanedName,
       slug: normalizedSlug,
       status: "active",
-      primary_domain: input.primary_domain.toLowerCase(),
+      primary_domain: normalizedDomain,
       medusa_store_id: input.medusa_store_id ?? null,
       sales_channel_id: input.sales_channel_id ?? null,
       default_country_code: (input.default_country_code || "dk").toLowerCase(),

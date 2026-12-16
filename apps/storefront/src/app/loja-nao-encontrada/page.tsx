@@ -2,6 +2,7 @@ import { ArrowRight, Buildings } from "@medusajs/icons"
 import MyShopLogo from "@modules/common/components/myshop-logo"
 import { Metadata } from "next"
 import Link from "next/link"
+import PossibleCausesDropdown from "./possible-causes-dropdown"
 
 export const metadata: Metadata = {
   title: "Loja não encontrada | MyShop Angola",
@@ -15,16 +16,19 @@ export default async function StoreNotFoundPage(props: {
   const search = props.searchParams ? await props.searchParams : {}
   const requestedSlug = search.slug?.trim()
   const reason = search.reason?.trim()
+  const hasUppercase = Boolean(requestedSlug && /[A-Z]/.test(requestedSlug))
 
   const subtitle =
     reason === "reserved"
       ? `O endereço "/${requestedSlug}" é reservado pela plataforma MyShop e não pertence a nenhuma loja.`
-      : requestedSlug
-        ? `Não encontramos nenhuma loja ativa com o endereço "/${requestedSlug}". Verifique o nome digitado ou crie a sua própria loja.`
-        : "A loja que tentou aceder não existe ou não está disponível neste momento."
+      : hasUppercase && requestedSlug
+        ? `Não encontramos nenhuma loja em "/${requestedSlug}". Na URL e na pesquisa o slug aceita apenas letras minúsculas (ex: /${requestedSlug.toLowerCase()}).`
+        : requestedSlug
+          ? `Não encontramos nenhuma loja ativa com o endereço "/${requestedSlug}". Verifique o nome digitado ou consulte as possíveis causas abaixo.`
+          : "A loja que tentou aceder não existe ou não está disponível neste momento."
 
   return (
-    <main className="min-h-screen bg-[#FAF9F7] text-[#1A1C20] flex flex-col justify-between px-6 py-10">
+    <div className="min-h-screen bg-[#FAF9F7] text-[#1A1C20] flex flex-col justify-between px-6 py-10">
       <div className="mx-auto w-full max-w-[1160px]">
         <Link
           href="/"
@@ -34,7 +38,7 @@ export default async function StoreNotFoundPage(props: {
         </Link>
       </div>
 
-      <section className="mx-auto w-full max-w-lg py-16 text-center flex flex-col items-center gap-5">
+      <section className="mx-auto w-full max-w-lg py-12 text-center flex flex-col items-center gap-5">
         <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06)] text-[#1F2937]">
           <Buildings className="h-6 w-6" />
         </span>
@@ -47,7 +51,7 @@ export default async function StoreNotFoundPage(props: {
           {subtitle}
         </p>
 
-        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/"
             data-testid="store-not-found-cta"
@@ -57,11 +61,18 @@ export default async function StoreNotFoundPage(props: {
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
+
+        <div className="pt-2 w-full flex justify-center">
+          <PossibleCausesDropdown
+            requestedSlug={requestedSlug}
+            reason={reason}
+          />
+        </div>
       </section>
 
       <footer className="mx-auto w-full max-w-[1160px] text-center text-xs text-[#9CA3AF]">
         MyShop Angola · Plataforma de Lojas Online
       </footer>
-    </main>
+    </div>
   )
 }

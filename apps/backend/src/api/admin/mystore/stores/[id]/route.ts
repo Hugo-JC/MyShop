@@ -8,7 +8,11 @@ import {
   pushNameToMedusaStore,
   syncThemeBrandName,
 } from "../../../../../lib/store-sync"
-import { validateStoreSlug } from "../../../../../lib/tenant-slug"
+import {
+  findDuplicateStoreName,
+  normalizeStoreNameDisplay,
+  validateStoreSlug,
+} from "../../../../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
 import updateMyshopStoreWorkflow from "../../../../../workflows/update-myshop-store"
@@ -90,12 +94,30 @@ export async function PATCH(
 
   const patch: Omit<UpdateMyshopStoreInput, "store_id"> = {}
 
-  if (body.name && body.name !== existing.name) {
-    patch.name = body.name
+  if (body.name !== undefined) {
+    const cleanedName = normalizeStoreNameDisplay(body.name)
+    if (cleanedName !== existing.name) {
+      const allStores = await myshopService.listMyshopStores(
+        {},
+        { select: ["id", "name"], take: 1000 }
+      )
+      const duplicate = findDuplicateStoreName(
+        cleanedName,
+        allStores,
+        existing.id
+      )
+      if (duplicate) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          `O nome de loja '${cleanedName}' ja esta em uso por '${duplicate.name}'. Escolha outro nome para continuar.`
+        )
+      }
+      patch.name = cleanedName
+    }
   }
 
   if (body.slug && body.slug !== existing.slug) {
-    const slugCheck = validateStoreSlug(body.slug)
+    const slugCheck = validateStoreSlug(body.slug, { strictLowercase: true })
     if (!slugCheck.valid) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
     }

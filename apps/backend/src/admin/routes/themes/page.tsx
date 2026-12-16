@@ -176,6 +176,63 @@ function slugifyAdminInput(raw: string): string {
   return RESERVED_SLUGS.has(clean) ? `loja-${clean}` : clean
 }
 
+function normalizeAdminNameKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+function validateAdminSlug(raw: string): {
+  valid: boolean
+  reason: string | null
+  hasUppercase: boolean
+  suggested: string
+} {
+  const trimmed = raw.trim()
+  const suggested = slugifyAdminInput(trimmed)
+  if (!trimmed) {
+    return {
+      valid: false,
+      reason: "Informe o slug da rota em letras minusculas.",
+      hasUppercase: false,
+      suggested,
+    }
+  }
+  if (/[A-Z]/.test(trimmed)) {
+    return {
+      valid: false,
+      reason: `O slug/URL aceita apenas letras minusculas (ex: ${suggested || "capshop"}). O nome da loja pode ter maiusculas (ex: CapShop), mas a URL e pesquisa usam minusculas.`,
+      hasUppercase: true,
+      suggested,
+    }
+  }
+  if (RESERVED_SLUGS.has(trimmed)) {
+    return {
+      valid: false,
+      reason: `O slug '${trimmed}' e reservado pela plataforma MyShop.`,
+      hasUppercase: false,
+      suggested: suggested || "loja-comercial",
+    }
+  }
+  if (
+    trimmed.length < 2 ||
+    trimmed.length > 48 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)
+  ) {
+    return {
+      valid: false,
+      reason:
+        "Use apenas letras minusculas, numeros e hifens internos (2 a 48 caracteres).",
+      hasUppercase: false,
+      suggested,
+    }
+  }
+  return {
+    valid: true,
+    reason: null,
+    hasUppercase: false,
+    suggested: trimmed,
+  }
+}
+
 const STOREFRONT_BASE_URL =
   import.meta.env.VITE_STOREFRONT_URL || "http://localhost:3000"
 
@@ -190,6 +247,7 @@ const ThemesStudioPage = () => {
     "published"
   )
   const [slugTouched, setSlugTouched] = useState(false)
+  const [storeSearchQuery, setStoreSearchQuery] = useState("")
   const [newStore, setNewStore] = useState({
     name: "",
     slug: "",
@@ -238,6 +296,58 @@ const ThemesStudioPage = () => {
     stores.find((s: AdminMystoreStore) => s.id === selectedStoreId) ??
     stores[0] ??
     null
+
+  const normalizedSearch = storeSearchQuery.trim().toLowerCase()
+  const filteredStores = normalizedSearch
+    ? stores.filter(
+        (store) =>
+          store.name.toLowerCase().includes(normalizedSearch) ||
+          store.slug.toLowerCase().includes(normalizedSearch)
+      )
+    : stores
+
+  const createCleanName = newStore.name.trim().replace(/\s+/g, " ")
+  const createNameConflict = createCleanName
+    ? stores.find(
+        (s) => normalizeAdminNameKey(s.name) === normalizeAdminNameKey(createCleanName)
+      ) ?? null
+    : null
+  const createSlugValidation = validateAdminSlug(newStore.slug)
+  const createSlugConflict =
+    createSlugValidation.valid &&
+    stores.some((s) => s.slug.toLowerCase() === newStore.slug.trim())
+  const canSubmitCreate =
+    createCleanName.length >= 2 &&
+    !createNameConflict &&
+    createSlugValidation.valid &&
+    !createSlugConflict &&
+    newStore.primary_domain.trim().length >= 3
+
+  const editCleanName = editStoreForm.name.trim().replace(/\s+/g, " ")
+  const editNameConflict =
+    activeStore && editCleanName
+      ? stores.find(
+          (s) =>
+            s.id !== activeStore.id &&
+            normalizeAdminNameKey(s.name) === normalizeAdminNameKey(editCleanName)
+        ) ?? null
+      : null
+  const editSlugValidation = validateAdminSlug(editStoreForm.slug)
+  const editSlugConflict =
+    Boolean(activeStore) &&
+    editSlugValidation.valid &&
+    stores.some(
+      (s) =>
+        s.id !== activeStore!.id &&
+        s.slug.toLowerCase() === editStoreForm.slug.trim()
+    )
+  const canSubmitEdit =
+    Boolean(activeStore) &&
+    editCleanName.length >= 2 &&
+    !editNameConflict &&
+    editSlugValidation.valid &&
+    !editSlugConflict &&
+    editStoreForm.primary_domain.trim().length >= 3
 
   const createStoreMutation = useMutation({
     mutationFn: (payload: {
@@ -509,25 +619,40 @@ const ThemesStudioPage = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {stores.length > 0 && activeStore && (
-              <Select
-                value={activeStore.id}
-                onValueChange={(value) => {
-                  setSelectedStoreId(value)
-                  setPreviewMode("published")
-                  setPreviewToken(null)
-                }}
-              >
-                <Select.Trigger>
-                  <Select.Value placeholder="Selecionar loja" />
-                </Select.Trigger>
-                <Select.Content>
-                  {stores.map((store: AdminMystoreStore) => (
-                    <Select.Item key={store.id} value={store.id}>
-                      {store.name} (/{store.slug})
-                    </Select.Item>
-                  ))}
-                </Select.Content>
-              </Select>
+              <>
+                <Input
+                  size="small"
+                  value={storeSearchQuery}
+                  onChange={(e) => setStoreSearchQuery(e.target.value)}
+                  placeholder="Pesquisar loja (ex: capshop)"
+                  className="w-48"
+                />
+                <Select
+                  value={activeStore.id}
+                  onValueChange={(value) => {
+                    setSelectedStoreId(value)
+                    setPreviewMode("published")
+                    setPreviewToken(null)
+                  }}
+                >
+                  <Select.Trigger>
+                    <Select.Value placeholder="Selecionar loja" />
+                  </Select.Trigger>
+                  <Select.Content>
+                    {filteredStores.length > 0 ? (
+                      filteredStores.map((store: AdminMystoreStore) => (
+                        <Select.Item key={store.id} value={store.id}>
+                          {store.name} (/{store.slug})
+                        </Select.Item>
+                      ))
+                    ) : (
+                      <div className="px-3 py-2 text-xs text-ui-fg-subtle">
+                        Nenhuma loja para &quot;{storeSearchQuery}&quot;
+                      </div>
+                    )}
+                  </Select.Content>
+                </Select>
+              </>
             )}
             <Button
               size="small"
@@ -793,13 +918,32 @@ const ThemesStudioPage = () => {
               <Button
                 size="small"
                 isLoading={createStoreMutation.isPending}
-                onClick={() =>
+                disabled={!canSubmitCreate || createStoreMutation.isPending}
+                onClick={() => {
+                  if (createNameConflict) {
+                    toast.error(
+                      `O nome '${createCleanName}' ja esta em uso por '${createNameConflict.name}'.`
+                    )
+                    return
+                  }
+                  if (!createSlugValidation.valid) {
+                    toast.error(createSlugValidation.reason || "Slug invalido.")
+                    return
+                  }
+                  if (createSlugConflict) {
+                    toast.error(
+                      `O slug '/${newStore.slug}' ja esta em uso por outra loja.`
+                    )
+                    return
+                  }
                   createStoreMutation.mutate({
                     ...newStore,
+                    name: createCleanName,
+                    slug: newStore.slug.trim(),
                     theme_id: "obsidian-noir",
                     theme_version: "1.0.0",
                   })
-                }
+                }}
               >
                 Criar Loja com Obsidian Noir
               </Button>
@@ -826,32 +970,74 @@ const ThemesStudioPage = () => {
                           : "",
                     }))
                   }}
-                  placeholder="Ex.: Mar Azul Studio"
+                  placeholder="Ex.: CapShop"
                 />
+                {createNameConflict ? (
+                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
+                    O nome &quot;{createCleanName}&quot; ja esta em uso por{" "}
+                    &quot;{createNameConflict.name}&quot;. Escolha outro nome para
+                    continuar.
+                  </Text>
+                ) : (
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    Pode usar maiusculas no nome exibido (ex: CapShop). Cada
+                    loja deve ter um nome exclusivo.
+                  </Text>
+                )}
               </div>
               <div className="flex flex-col gap-y-2">
-                <Label>Slug da Rota (/{newStore.slug || "sua-loja"})</Label>
+                <Label>
+                  Slug da Rota (/{newStore.slug ? newStore.slug.toLowerCase() : "capshop"})
+                </Label>
                 <Input
                   value={newStore.slug}
                   onChange={(e) => {
                     setSlugTouched(true)
-                    const nextSlug = e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9-]/g, "")
+                    const nextSlug = e.target.value.replace(/[^a-zA-Z0-9-]/g, "")
+                    const lowerSlug = nextSlug.toLowerCase()
                     setNewStore((prev) => ({
                       ...prev,
                       slug: nextSlug,
-                      primary_domain: nextSlug
-                        ? `${nextSlug}.myshop.local`
+                      primary_domain: lowerSlug
+                        ? `${lowerSlug}.myshop.local`
                         : prev.primary_domain,
                     }))
                   }}
-                  placeholder="mar-azul-studio"
+                  placeholder="capshop (apenas minusculas)"
                 />
-                <Text size="xsmall" className="text-ui-fg-subtle">
-                  O nome reservado &apos;myshop&apos; nao pode ser usado como
-                  rota de loja.
-                </Text>
+                {!createSlugValidation.valid && newStore.slug.length > 0 ? (
+                  <div className="flex flex-col gap-1" role="alert">
+                    <Text size="xsmall" className="text-ui-fg-error">
+                      {createSlugValidation.reason}
+                    </Text>
+                    {createSlugValidation.hasUppercase &&
+                      createSlugValidation.suggested && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewStore((prev) => ({
+                              ...prev,
+                              slug: createSlugValidation.suggested,
+                              primary_domain: `${createSlugValidation.suggested}.myshop.local`,
+                            }))
+                          }
+                          className="self-start text-xs font-medium text-ui-fg-interactive hover:underline"
+                        >
+                          Usar em minusculas ({createSlugValidation.suggested})
+                        </button>
+                      )}
+                  </div>
+                ) : createSlugConflict ? (
+                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
+                    O slug &apos;{newStore.slug}&apos; ja esta em uso por outra
+                    loja.
+                  </Text>
+                ) : (
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    Na URL e na pesquisa aceita apenas minusculas (ex: /capshop).
+                    O slug reservado &apos;myshop&apos; e bloqueado.
+                  </Text>
+                )}
               </div>
               <div className="flex flex-col gap-y-2">
                 <Label>Dominio Principal</Label>
@@ -896,12 +1082,30 @@ const ThemesStudioPage = () => {
               <Button
                 size="small"
                 isLoading={editStoreMutation.isPending}
-                disabled={!activeStore}
+                disabled={!canSubmitEdit || editStoreMutation.isPending}
                 onClick={() => {
                   if (!activeStore) return
+                  if (editNameConflict) {
+                    toast.error(
+                      `O nome '${editCleanName}' ja esta em uso por '${editNameConflict.name}'.`
+                    )
+                    return
+                  }
+                  if (!editSlugValidation.valid) {
+                    toast.error(editSlugValidation.reason || "Slug invalido.")
+                    return
+                  }
+                  if (editSlugConflict) {
+                    toast.error(
+                      `O slug '/${editStoreForm.slug}' ja esta em uso.`
+                    )
+                    return
+                  }
                   editStoreMutation.mutate({
                     storeId: activeStore.id,
                     ...editStoreForm,
+                    name: editCleanName,
+                    slug: editStoreForm.slug.trim(),
                   })
                 }}
               >
@@ -923,20 +1127,56 @@ const ThemesStudioPage = () => {
                     })
                   }
                 />
+                {editNameConflict && (
+                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
+                    O nome &quot;{editCleanName}&quot; ja esta em uso por{" "}
+                    &quot;{editNameConflict.name}&quot;. Escolha outro nome.
+                  </Text>
+                )}
               </div>
               <div className="flex flex-col gap-y-2">
-                <Label>Slug da Rota (/{editStoreForm.slug})</Label>
+                <Label>Slug da Rota (/{editStoreForm.slug.toLowerCase()})</Label>
                 <Input
                   value={editStoreForm.slug}
                   onChange={(e) =>
                     setEditStoreForm({
                       ...editStoreForm,
-                      slug: e.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9-]/g, ""),
+                      slug: e.target.value.replace(/[^a-zA-Z0-9-]/g, ""),
                     })
                   }
                 />
+                {!editSlugValidation.valid ? (
+                  <div className="flex flex-col gap-1" role="alert">
+                    <Text size="xsmall" className="text-ui-fg-error">
+                      {editSlugValidation.reason}
+                    </Text>
+                    {editSlugValidation.hasUppercase &&
+                      editSlugValidation.suggested && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditStoreForm((prev) => ({
+                              ...prev,
+                              slug: editSlugValidation.suggested,
+                            }))
+                          }
+                          className="self-start text-xs font-medium text-ui-fg-interactive hover:underline"
+                        >
+                          Usar em minusculas ({editSlugValidation.suggested})
+                        </button>
+                      )}
+                  </div>
+                ) : editSlugConflict ? (
+                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
+                    O slug &apos;{editStoreForm.slug}&apos; ja esta em uso por
+                    outra loja.
+                  </Text>
+                ) : (
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    O slug da URL aceita apenas letras minusculas, numeros e
+                    hifens.
+                  </Text>
+                )}
               </div>
               <div className="flex flex-col gap-y-2">
                 <Label>Dominio Principal</Label>

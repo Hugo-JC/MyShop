@@ -13,7 +13,11 @@ import {
   deleteCachedKey,
   invalidateCachePrefix,
 } from "./cache"
-import { deriveUniqueStoreSlug, validateStoreSlug } from "./tenant-slug"
+import {
+  deriveUniqueStoreSlug,
+  findDuplicateStoreName,
+  validateStoreSlug,
+} from "./tenant-slug"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
 import provisionMyshopStoreWorkflow from "../workflows/provision-myshop-store"
@@ -210,6 +214,11 @@ export async function syncMedusaStoreRecord(
       return { action: "skipped" }
     }
 
+    // Never auto-provision a duplicate store name
+    if (findDuplicateStoreName(normalizedIncomingName, allStores)) {
+      return { action: "skipped" }
+    }
+
     const desiredSlug = deriveUniqueStoreSlug(normalizedIncomingName, takenSlugs)
     const primaryDomain = `${desiredSlug}.myshop.local`
     const channelId =
@@ -250,7 +259,8 @@ export async function syncMedusaStoreRecord(
   if (
     normalizedIncomingName &&
     normalizedIncomingName !== matched.name &&
-    !isIncomingPlaceholder
+    !isIncomingPlaceholder &&
+    !findDuplicateStoreName(normalizedIncomingName, allStores, matched.id)
   ) {
     patch.name = normalizedIncomingName.slice(0, 40)
     changed = true
