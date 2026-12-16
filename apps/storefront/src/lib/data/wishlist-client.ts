@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { resolveTenantSlug } from "@lib/tenant"
+import { normalizeTenantSlug, resolveTenantSlug } from "@lib/tenant"
 
 export const FAVORITES_STORAGE_KEY = "mystore_favorites_v1"
 export const LEGACY_FAVORITES_STORAGE_KEY = "myshop_favorites_v1"
@@ -21,8 +21,12 @@ const completedInitialSync = new Set<string>()
 
 function getCurrentTenantSlug(): string {
   if (typeof window === "undefined") return resolveTenantSlug([])
-  const [firstSegment] = window.location.pathname.split("/").filter(Boolean)
-  return resolveTenantSlug([firstSegment])
+  const segments = window.location.pathname.split("/").filter(Boolean)
+  const candidate = normalizeTenantSlug(segments[0])
+  if (candidate && segments[1] && /^[a-z]{2}$/i.test(segments[1])) {
+    return candidate
+  }
+  return resolveTenantSlug([segments[0]])
 }
 
 function getFavoritesStorageKey(tenantSlug: string): string {

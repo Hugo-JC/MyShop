@@ -9,8 +9,12 @@ import {
 } from "@medusajs/icons"
 import { Button, Input, Label, Select } from "@medusajs/ui"
 import React, { useState } from "react"
-import { ANGOLA_PROVINCE_OPTIONS } from "../lib/migration-logic"
-import { validateOnboardingForm } from "../lib/routing"
+import {
+  ANGOLA_PROVINCE_OPTIONS,
+  MYSHOP_PLANS,
+  MyShopPlanId,
+} from "../lib/migration-logic"
+import { formatKwanza, validateOnboardingForm } from "../lib/routing"
 
 type MigrationSubmission = {
   storeName: string
@@ -18,10 +22,19 @@ type MigrationSubmission = {
   email: string
   province: string
   currentChannel: string
+  planName: string
   submittedAt: string
 }
 
-export function MigrationLeadSection() {
+type MigrationLeadSectionProps = {
+  selectedPlanId?: MyShopPlanId
+  onPlanChange?: (planId: MyShopPlanId) => void
+}
+
+export function MigrationLeadSection({
+  selectedPlanId = "crescimento",
+  onPlanChange,
+}: MigrationLeadSectionProps) {
   const [storeName, setStoreName] = useState("")
   const [whatsapp, setWhatsapp] = useState("")
   const [email, setEmail] = useState("")
@@ -29,6 +42,9 @@ export function MigrationLeadSection() {
   const [currentChannel, setCurrentChannel] = useState("Instagram & WhatsApp")
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState<MigrationSubmission | null>(null)
+
+  const selectedPlan =
+    MYSHOP_PLANS.find((plan) => plan.id === selectedPlanId) ?? MYSHOP_PLANS[1]
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -51,6 +67,7 @@ export function MigrationLeadSection() {
       email: email.trim(),
       province,
       currentChannel,
+      planName: selectedPlan.name,
       submittedAt: new Date().toLocaleTimeString("pt-AO", {
         hour: "2-digit",
         minute: "2-digit",
@@ -67,7 +84,7 @@ export function MigrationLeadSection() {
   }
 
   return (
-    <section id="comecar" className="bg-[#FAF9F7] py-20 sm:py-28">
+    <section id="comecar" className="scroll-mt-20 bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Explicação direta */}
@@ -84,7 +101,7 @@ export function MigrationLeadSection() {
 
             <div className="pt-3 space-y-4 text-xs sm:text-sm text-[#4B5563]">
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1F2937] shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F6F6F4] text-[#1F2937]">
                   <BuildingStorefront className="w-4 h-4" />
                 </span>
                 <span className="pt-1">
@@ -92,15 +109,15 @@ export function MigrationLeadSection() {
                 </span>
               </div>
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1F2937] shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F6F6F4] text-[#1F2937]">
                   <Phone className="w-4 h-4" />
                 </span>
                 <span className="pt-1">
-                  Acompanhamento próximo via WhatsApp com a nossa equipa em Luanda
+                  Apoio para ligar a sua conta e app da AppyPay (Multicaixa Express e Referência)
                 </span>
               </div>
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1F2937] shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F6F6F4] text-[#1F2937]">
                   <ShieldCheck className="w-4 h-4" />
                 </span>
                 <span className="pt-1">
@@ -110,9 +127,9 @@ export function MigrationLeadSection() {
             </div>
           </div>
 
-          {/* Formulário orgânico Medusa UI */}
+          {/* Formulário orgânico Medusa UI sobre cartão stone suave */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl bg-white p-7 sm:p-9 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
+            <div className="rounded-3xl bg-[#F6F6F4] p-7 sm:p-9">
               {submitted ? (
                 <div
                   data-testid="migration-success-state"
@@ -125,12 +142,13 @@ export function MigrationLeadSection() {
                         Pedido registado para {submitted.storeName}
                       </h3>
                       <p className="text-xs text-[#6B7280] mt-0.5">
-                        {submitted.province} · {submitted.currentChannel} · {submitted.submittedAt}
+                        Plano {submitted.planName} · {submitted.province} ·{" "}
+                        {submitted.currentChannel} · {submitted.submittedAt}
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-[#F6F6F4] p-5 space-y-2 text-xs sm:text-sm text-[#4B5563]">
+                  <div className="rounded-2xl bg-white p-5 space-y-2 text-xs sm:text-sm text-[#4B5563]">
                     <p>
                       A nossa equipa vai entrar em contacto pelo WhatsApp{" "}
                       <span className="font-semibold text-[#1A1C20]">
@@ -140,7 +158,7 @@ export function MigrationLeadSection() {
                       <span className="font-semibold text-[#1A1C20]">
                         {submitted.email}
                       </span>{" "}
-                      para recolher as fotos e os preços iniciais da sua loja.
+                      para recolher as fotos, os preços iniciais e orientar a ligação com a sua app AppyPay.
                     </p>
                   </div>
 
@@ -149,7 +167,7 @@ export function MigrationLeadSection() {
                       type="button"
                       variant="secondary"
                       onClick={resetForm}
-                      className="h-10 rounded-xl bg-[#F6F6F4] text-[#1A1C20] hover:bg-[#EAEAE6] border-0 shadow-none text-xs font-medium px-4"
+                      className="h-10 rounded-xl bg-white text-[#1A1C20] hover:bg-[#FAF9F7] border-0 shadow-none text-xs font-medium px-4"
                     >
                       Enviar outro pedido
                     </Button>
@@ -162,6 +180,49 @@ export function MigrationLeadSection() {
                   className="space-y-5"
                   data-testid="migration-lead-form"
                 >
+                  {/* Seletor interativo do plano desejado */}
+                  <div className="space-y-2">
+                    <span className="block text-xs font-medium text-[#374151]">
+                      Plano de interesse
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Escolher plano de interesse"
+                      className="grid grid-cols-3 gap-2"
+                    >
+                      {MYSHOP_PLANS.map((plan) => {
+                        const active = plan.id === selectedPlanId
+                        return (
+                          <button
+                            key={plan.id}
+                            type="button"
+                            onClick={() => onPlanChange?.(plan.id)}
+                            aria-pressed={active}
+                            data-testid={`lead-plan-${plan.id}`}
+                            className={`h-11 px-3 rounded-xl text-left transition-all duration-150 flex flex-col justify-center ${
+                              active
+                                ? "bg-[#1F2937] text-white shadow-sm"
+                                : "bg-white text-[#4B5563] hover:text-[#1A1C20]"
+                            }`}
+                          >
+                            <span className="text-xs font-semibold leading-tight truncate">
+                              {plan.name}
+                            </span>
+                            {plan.monthlyPriceAOA !== null && (
+                              <span
+                                className={`text-[10px] tabular-nums ${
+                                  active ? "text-[#D1D5DB]" : "text-[#6B7280]"
+                                }`}
+                              >
+                                {formatKwanza(plan.monthlyPriceAOA)}/mês
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="ms-store-name"
@@ -178,7 +239,7 @@ export function MigrationLeadSection() {
                         setStoreName(e.target.value)
                         if (errorMsg) setErrorMsg(null)
                       }}
-                      className="rounded-xl bg-[#FAF9F7]"
+                      className="rounded-xl bg-white"
                     />
                   </div>
 
@@ -200,7 +261,7 @@ export function MigrationLeadSection() {
                           setWhatsapp(e.target.value)
                           if (errorMsg) setErrorMsg(null)
                         }}
-                        className="rounded-xl bg-[#FAF9F7]"
+                        className="rounded-xl bg-white"
                       />
                     </div>
 
@@ -221,7 +282,7 @@ export function MigrationLeadSection() {
                           setEmail(e.target.value)
                           if (errorMsg) setErrorMsg(null)
                         }}
-                        className="rounded-xl bg-[#FAF9F7]"
+                        className="rounded-xl bg-white"
                       />
                     </div>
                   </div>
@@ -235,7 +296,10 @@ export function MigrationLeadSection() {
                         Província principal
                       </Label>
                       <Select value={province} onValueChange={setProvince}>
-                        <Select.Trigger id="ms-province" className="w-full">
+                        <Select.Trigger
+                          id="ms-province"
+                          className="w-full bg-white"
+                        >
                           <Select.Value placeholder="Selecione a província" />
                         </Select.Trigger>
                         <Select.Content>
@@ -259,7 +323,10 @@ export function MigrationLeadSection() {
                         value={currentChannel}
                         onValueChange={setCurrentChannel}
                       >
-                        <Select.Trigger id="ms-channel" className="w-full">
+                        <Select.Trigger
+                          id="ms-channel"
+                          className="w-full bg-white"
+                        >
                           <Select.Value placeholder="Canal atual" />
                         </Select.Trigger>
                         <Select.Content>

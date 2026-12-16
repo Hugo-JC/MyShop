@@ -23,6 +23,7 @@ import {
   ThemeValidationReport,
 } from "@lib/theme-engine/contracts"
 import { validateMindshopTheme } from "@lib/theme-engine/validator"
+import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import React, { useMemo, useState, useTransition } from "react"
@@ -46,7 +47,7 @@ export default function StudioWorkbench({
     initialTenantSlug &&
       initialStores.some((s) => s.slug === initialTenantSlug)
       ? initialTenantSlug
-      : initialStores[0]?.slug || "myshop"
+      : initialStores[0]?.slug || DEFAULT_TENANT_SLUG
   )
 
   const activeStore = useMemo(

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
-    <html lang="pt" data-mode="light">
+    <html lang="pt" data-mode="light" data-scroll-behavior="smooth">
       <head>
         <link rel="ucp" href="/.well-known/ucp" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

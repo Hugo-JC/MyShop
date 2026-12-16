@@ -5,7 +5,7 @@ import { MyShopLogo } from "./MyShopLogo"
 
 export function LandingFooter() {
   return (
-    <footer className="bg-white text-[#5A606D]">
+    <footer className="bg-[#FAF9F7] text-[#5A606D]">
       <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-14">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-2.5 max-w-sm">
@@ -24,6 +24,9 @@ export function LandingFooter() {
             </a>
             <a href="#simulador" className="hover:text-[#1A1C20] transition-colors">
               Simulador
+            </a>
+            <a href="#planos" className="hover:text-[#1A1C20] transition-colors">
+              Planos
             </a>
             <a href="#faq" className="hover:text-[#1A1C20] transition-colors">
               FAQ

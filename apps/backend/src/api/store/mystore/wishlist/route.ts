@@ -1,9 +1,11 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
-import { readHydratedWishlist } from "../../../../lib/wishlist-helper"
-import { resolveTenantContext } from "../../../../lib/tenant-resolution"
-import { resolveWishlistOwner } from "../../../../lib/wishlist-helper"
 import { normalizeSafeHost } from "../../../../lib/security"
+import { resolveTenantContext } from "../../../../lib/tenant-resolution"
+import {
+  readHydratedWishlist,
+  resolveWishlistOwner,
+} from "../../../../lib/wishlist-helper"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 
@@ -12,13 +14,17 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const headerTenant = (
     req.headers["x-myshop-tenant"] || req.headers["x-mystore-tenant"]
   ) as string | undefined
+  const queryTenant =
+    typeof req.query?.tenant === "string" ? req.query.tenant : undefined
   const headerHost = normalizeSafeHost(
     (req.headers["x-forwarded-host"] as string | undefined) ||
       (req.headers.host as string | undefined)
   )
   const resolved = await resolveTenantContext(myshopService, {
-    slug: headerTenant,
+    slug: queryTenant,
+    headerSlug: headerTenant,
     host: headerHost,
+    scope: req.scope,
   })
 
   if (!resolved.ok) {

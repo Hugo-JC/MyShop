@@ -136,17 +136,36 @@ describe("resolveTenantContext", () => {
       countryCode: "dk",
       suffix: ["products"],
     })
+    expect(resolveTenantPath([], countries)).toEqual({ kind: "root" })
+    expect(resolveTenantPath(["lndpage"], countries)).toEqual({
+      kind: "landing",
+    })
+    expect(resolveTenantPath(["myshop", "dk"], countries)).toEqual({
+      kind: "not-found",
+      reason: "reserved",
+      requestedSlug: "myshop",
+    })
     expect(resolveTenantPath(["missing-shop", "dk"], countries)).toEqual({
       kind: "not-found",
+      reason: "missing",
+      requestedSlug: "missing-shop",
     })
     expect(resolveTenantPath(["zz", "dk"], countries)).toEqual({
       kind: "not-found",
+      reason: "missing",
+      requestedSlug: "zz",
     })
     expect(resolveTenantPath(["api", "dk"], countries)).toEqual({
       kind: "not-found",
+      reason: "reserved",
+      requestedSlug: "api",
     })
     expect(normalizeTenantSlug("api")).toBeNull()
+    expect(normalizeTenantSlug("myshop")).toBeNull()
     for (const reservedSlug of [
+      "myshop",
+      "mystore",
+      "lndpage",
       "admin",
       "login",
       "register",
@@ -159,6 +178,8 @@ describe("resolveTenantContext", () => {
       expect(normalizeTenantSlug(reservedSlug)).toBeNull()
       expect(resolveTenantPath([reservedSlug, "dk"], countries)).toEqual({
         kind: "not-found",
+        reason: "reserved",
+        requestedSlug: reservedSlug,
       })
     }
     expect(resolveTenantPath(["zz", "products"], countries)).toEqual({

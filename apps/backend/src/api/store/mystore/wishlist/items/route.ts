@@ -1,10 +1,12 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createNewGuestId,
   hashGuestToken,
   issueGuestWishlistCookie,
 } from "../../../../../lib/security"
 import {
+  assertWishlistProductForTenant,
   readHydratedWishlist,
   resolveWishlistOwner,
 } from "../../../../../lib/wishlist-helper"
@@ -16,6 +18,22 @@ export async function POST(
   res: MedusaResponse
 ) {
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Loja ativa e canal de vendas obrigatorios"
+    )
+  }
+
+  const { product_id, variant_id, metadata } = req.validatedBody
+
+  await assertWishlistProductForTenant(
+    req,
+    owner.salesChannelId,
+    product_id,
+    variant_id ?? null
+  )
+
   let guestTokenHash = owner.guestTokenHash
 
   if (!owner.customerId && !owner.guestRawId) {
@@ -29,8 +47,6 @@ export async function POST(
     )
     guestTokenHash = hashGuestToken(newGuestId)
   }
-
-  const { product_id, variant_id, metadata } = req.validatedBody
 
   await addToWishlistWorkflow(req.scope).run({
     input: {

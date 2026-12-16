@@ -1,8 +1,47 @@
 import { listProducts } from "@lib/data/products"
 import { listRegions } from "@lib/data/regions"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
-import { getConfiguredTenantSlugs } from "@lib/tenant"
+import { getConfiguredTenantSlugs, normalizeTenantSlug } from "@lib/tenant"
 import type { MetadataRoute } from "next"
+
+const BACKEND_URL =
+  process.env.MEDUSA_BACKEND_URL ||
+  process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
+  "http://localhost:9000"
+
+const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
+
+async function listActiveTenantSlugs(): Promise<string[]> {
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 1500)
+    const response = await fetch(`${BACKEND_URL}/store/myshop/stores`, {
+      method: "GET",
+      headers: {
+        ...(PUBLISHABLE_KEY
+          ? { "x-publishable-api-key": PUBLISHABLE_KEY }
+          : {}),
+      },
+      signal: controller.signal,
+      cache: "no-store",
+    }).finally(() => clearTimeout(timer))
+
+    if (response.ok) {
+      const payload = (await response.json()) as {
+        stores?: Array<{ slug?: string }>
+      }
+      const normalized = (payload.stores ?? [])
+        .map((s) => normalizeTenantSlug(s.slug))
+        .filter((slug): slug is string => Boolean(slug))
+      if (normalized.length > 0) {
+        return Array.from(new Set(normalized))
+      }
+    }
+  } catch {
+    // Fallback to configured slugs when backend is offline during build
+  }
+  return getConfiguredTenantSlugs()
+}
 
 const STATIC_PATHS = [
   "",
@@ -36,7 +75,11 @@ type Entry = {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const [origin, regions, tenantSlugs] = await Promise.all([
+    getSiteOrigin(),
+    listRegions(),
+    listActiveTenantSlugs(),
+  ])
 
   const toEntries = (base: string, prefix: string, items: Entry[]) =>
     items
@@ -46,7 +89,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: item.updated_at ? new Date(item.updated_at) : undefined,
       }))
 
-  const tenantSlugs = getConfiguredTenantSlugs()
   const countryCodes = listCountryCodes(regions)
   const productCountry = countryCodes[0]
   const productsByTenant = await Promise.all(

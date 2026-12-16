@@ -1,0 +1,557 @@
+PS C:\Users\Hugoc\Documents\GitHub\MyShop> pnpm --filter @dtc/storefront run dev
+$ next dev -p 3000 -H 0.0.0.0
+▲ Next.js 16.3.8 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://0.0.0.0:3000
+- Environments: .env.local
+✓ Ready in 8.3s
+✓ Running next.config.js took 385ms
+○ Compiling proxy ...
+
+○ Compiling /[countryCode] ...
+
+warn - The class `ease-[cubic-bezier(0.16,1,0.3,1)]` is ambiguous and matches multiple utilities.
+warn - If this is content and not a class, replace it with `ease-&lsqb;cubic-bezier(0.16,1,0.3,1)&rsqb;` to silence this warning.
+
+warn - The class `ease-[cubic-bezier(0.22,1,0.36,1)]` is ambiguous and matches multiple utilities.
+warn - If this is content and not a class, replace it with `ease-&lsqb;cubic-bezier(0.22,1,0.36,1)&rsqb;` to silence this warning.
+
+warn - The class `ease-[cubic-bezier(0.16,1,0.3,1)]` is ambiguous and matches multiple utilities.
+warn - If this is content and not a class, replace it with `ease-&lsqb;cubic-bezier(0.16,1,0.3,1)&rsqb;` to silence this warning.
+
+warn - The class `ease-[cubic-bezier(0.22,1,0.36,1)]` is ambiguous and matches multiple utilities.
+warn - If this is content and not a class, replace it with `ease-&lsqb;cubic-bezier(0.22,1,0.36,1)&rsqb;` to silence this warning.
+✓ Finished writing to filesystem cache in 11.8s
+ GET /myshop/dk 200 in 2.1min (next.js: 115s, proxy.ts: 156ms, application-code: 14.0s)
+✓ Finished filesystem cache database compaction in 15.3s
+○ Compiling /api/mystore/wishlist ...
+[browser] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <Home>
+      <script>
+      <section>
+      <section className="py-6 small...">
+        <ul className="flex flex-...">
+          <FeaturedProducts>
+            <li id="featured-p..." className="scroll-mt-24">
+              <ProductRail>
+                <div className="content-co...">
+                  <div>
+                  <ul className="grid grid-..." data-testid="featured-p...">                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar MyStore T-Shirt como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add MyStore T-Shirt to Cart"
+                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar MyStore Sweatshirt como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add MyStore Sweatshirt to Cart"
+                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar MyStore Sweatpants como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add MyStore Sweatpants to Cart"
+                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar MyStore Shorts como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add MyStore Shorts to Cart"
+                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar MyStore Coffee Mug como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add MyStore Coffee Mug to Cart"
+                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                    ...
+                      <ProductCard>
+                        <div className="h-full fle..." data-testid="product-wr...">
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onClick={function handleToggle}
+                                aria-pressed={false}
+                                aria-label="Marcar Essential White Tee como favorito"
+                                data-testid="favorite-button"
+                                className={"relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex item..."}
+                                style={{}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+                          ...
+                            <motion.button type="button" data-no-progress={true} ...>
+                              <button
+                                type="button"
+                                data-no-progress={true}
+                                onPointerDown={function stopEventPropagation}
+                                onMouseDown={function stopEventPropagation}
+                                onTouchStart={function stopEventPropagation}                                onMouseEnter={function onMouseEnter}
+                                onMouseLeave={function onMouseLeave}
+                                onFocus={function onFocus}
+                                onBlur={function onBlur}
+                                onClick={function handleQuickAdd}
+                                aria-label="Add Essential White Tee to Cart"                                data-testid="quick-cart-button"
+                                data-status="idle"
+                                data-expanded="false"
+                                className="absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover..."
+                                style={{width:"40px"}}
+                                ref={function useMotionRef.useCallback}
+-                               tabindex="0"
+                              >
+      ...
+ 
+ GET /api/mystore/wishlist 200 in 15.7s (next.js: 14.4s, application-code: 1299ms)
+ POST /myshop/dk 200 in 12.7s (next.js: 1422ms, proxy.ts: 239ms, application-code: 11.0s)
+  └─ ƒ retrieveCart() in 31ms src/lib/data/cart.ts
+ POST /myshop/dk 200 in 7.2s (next.js: 582ms, proxy.ts: 119ms, application-code: 6.5s)
+  └─ ƒ retrieveCart() in 412ms src/lib/data/cart.ts
+[browser] You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled (src/modules/layout/components/side-menu/index.tsx:53:48)
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '76493831'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+ POST /myshop/dk 500 in 4.7s (next.js: 1194ms, proxy.ts: 140ms, application-code: 3.4s)
+  └─ ƒ addToCart({"countryCode":"dk","quantity":1,"variantId":"prod_sweatshirt_var_s"}) in 483ms src/lib/data/cart.ts
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 370ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/customers/me?fields=%2Aorder.. 404 in 514ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 614ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 662ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/collections?fields=id%2C%20.. 404 in 967ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 1014ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 1007ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 985ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+○ Compiling /api/mystore/wishlist/items ...
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+    at <unknown> (HTTPAccessFallbackBoundary@http://localhost:3000/_next/static/chunks/013m_next_dist_client_1wq4kgw._.js:2634:50)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+    at <unknown> (HTTPAccessFallbackBoundary@http://localhost:3000/_next/static/chunks/013m_next_dist_client_1wq4kgw._.js:2634:50)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?253:16232:32)
+    at <unknown> (HTTPAccessFallbackBoundary@http://localhost:3000/_next/static/chunks/013m_next_dist_client_1wq4kgw._.js:2634:50)
+ POST /api/mystore/wishlist/items 404 in 13.3s (next.js: 12.2s, application-code: 1162ms)
+ │ POST http://localhost:9000/store/mystore/wishlist/.. 404 in 809ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ POST /api/mystore/wishlist/items 404 in 11.1s (next.js: 10.2s, application-code: 907ms)
+ │ POST http://localhost:9000/store/mystore/wishlist/.. 404 in 692ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+ GET /myshop/dk? 500 in 2.1s (next.js: 82ms, proxy.ts: 42ms, application-code: 1976ms)
+ │ GET http://localhost:9000/store/customers/me?fields=%2Aorder.. 404 in 166ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 159ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 158ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 157ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 558ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/collections?fields=id%2C%20.. 404 in 596ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 1091ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 247ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 455ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?1:16232:32)
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '76493831'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+ GET /myshop/dk 500 in 1969ms (next.js: 71ms, proxy.ts: 55ms, application-code: 1843ms)
+ │ GET http://localhost:9000/store/customers/me?fields=%2Aorder.. 404 in 109ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 134ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 204ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/collections?fields=id%2C%20.. 404 in 245ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 246ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 246ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 245ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 81ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 251ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?1:16232:32)
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+ GET /myshop/dk 500 in 17.7s (next.js: 172ms, proxy.ts: 23ms, application-code: 17.6s)
+ │ GET http://localhost:9000/store/customers/me?fields=%2Aorder.. 404 in 10869ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 11131ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 11125ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 11119ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 12908ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/collections?fields=id%2C%20.. 404 in 12920ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 13291ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 3219ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?1:16232:32)
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+⨯ Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at Generator.next (<anonymous>)
+    at fulfilled (C:\Users\Hugoc\Documents\GitHub\MyShop\apps\storefront\.next\dev\server\chunks\ssr\0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js:16232:32) {
+  statusText: 'Not Found',
+  status: 404,
+  digest: '2417603848'
+}
+ GET /myshop/dk 500 in 3.7s (next.js: 410ms, proxy.ts: 34ms, application-code: 3.3s)
+ │ GET http://localhost:9000/store/regions 404 in 519ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/collections?fields=id%2C%20.. 404 in 990ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/regions 404 in 1104ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 1071ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 1072ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 1076ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/customers/me?fields=%2Aorder.. 404 in 1353ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+ │ GET http://localhost:9000/store/regions 404 in 109ms (cache skip)
+ │ │ Cache skipped reason: (cache-control: no-cache (hard refresh))
+ │ GET http://localhost:9000/store/mystore/theme?tenant=myshop&h.. 404 in 197ms (cache skip)
+ │ │ Cache skipped reason: (cache: no-store)
+[browser] Uncaught Error: O slug 'myshop' e reservado pela plataforma MyShop.
+    at <anonymous> (..\..\node_modules\.pnpm\@medusajs+js-sdk@2.23.2\node_modules\@medusajs\js-sdk\src\client.ts:101:11)
+    at Generator.next (<anonymous>:1:23)
+    at fulfilled (about://React/Server/C:%5CUsers%5CHugoc%5CDocuments%5CGitHub%5CMyShop%5Capps%5Cstorefront%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C0cy0_@medusajs_js-sdk_dist_esm_0sgi-hr._.js?1:16232:32)
+
+Terminate batch job (Y/N)? 

@@ -1,31 +1,13 @@
-const RESERVED_TENANT_SLUGS = new Set([
-  "api",
-  "ucp",
-  "buy",
-  "admin",
-  "login",
-  "register",
-  "dashboard",
-  "account",
-  "auth",
-  "checkout",
-  "settings",
-  "_next",
-  "images",
-  "assets",
-  "robots",
-  "sitemap",
-  "favicon",
-  "llms",
-  "opengraph-image",
-  "twitter-image",
-  "well-known",
-])
-
-export function isValidTenantSlug(value: string): boolean {
-  const normalized = value.trim().toLowerCase()
-  return (
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) &&
-    !RESERVED_TENANT_SLUGS.has(normalized)
-  )
-}
+export {
+  RESERVED_STORE_SLUGS,
+  STORE_SLUG_MAX_LENGTH,
+  STORE_SLUG_MIN_LENGTH,
+  STORE_SLUG_PATTERN,
+  deriveUniqueStoreSlug,
+  isReservedStoreSlug,
+  isValidTenantSlug,
+  normalizeStoreSlug,
+  slugifyStoreName,
+  validateStoreSlug,
+  type SlugValidationResult,
+} from "./tenant-slug"

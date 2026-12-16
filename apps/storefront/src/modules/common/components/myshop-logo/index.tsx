@@ -57,7 +57,7 @@ export default function MyShopLogo({
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className={clx(
-          "shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]",
+          "shrink-0 transition-transform duration-200 ease-out-expo group-hover:scale-[1.03]",
           size === "sm" ? "h-8 w-8" : "h-9 w-9"
         )}
       >

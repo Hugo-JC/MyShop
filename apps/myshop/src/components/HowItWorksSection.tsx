@@ -7,7 +7,7 @@ export function HowItWorksSection() {
   return (
     <section
       id="como-funciona"
-      className="bg-[#FAF9F7] py-20 sm:py-28"
+      className="scroll-mt-20 bg-[#FAF9F7] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
         <div className="max-w-2xl">

@@ -136,8 +136,15 @@ export async function GET(
     tenant = await resolveRequestTenant(req)
   }
 
+  if (!tenant) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "Loja ativa obrigatoria para consultar o catalogo."
+    )
+  }
+
   if (
-    tenant?.sales_channel_id &&
+    tenant.sales_channel_id &&
     validated.sales_channel_id &&
     validated.sales_channel_id !== tenant.sales_channel_id
   ) {
@@ -147,10 +154,13 @@ export async function GET(
     )
   }
 
-  const salesChannelId =
-    tenant?.sales_channel_id ??
-    validated.sales_channel_id ??
-    publishableChannelId
+  const salesChannelId = tenant.sales_channel_id || validated.sales_channel_id || null
+  if (!salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      `A loja '${tenant.slug}' nao possui canal de vendas configurado.`
+    )
+  }
 
   let currencyCode = validated.currency_code
     ? validated.currency_code.toLowerCase()

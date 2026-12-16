@@ -180,7 +180,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                     <div className="relative">
                       <LocalizedClientLink
                         href={`/products/${hit.handle}`}
-                        className="relative z-0 block aspect-[4/5] w-full overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="relative z-0 block aspect-[4/5] w-full overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-500 ease-smooth"
                       >
                         {hit.thumbnail ? (
                           <SmartImage
@@ -189,7 +189,7 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                             priority={idx < 4}
                             fill
                             sizes="(max-width: 768px) 50vw, 25vw"
-                            className="object-contain p-4 sm:p-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.06]"
+                            className="object-contain p-4 sm:p-5 transition-transform duration-500 ease-smooth will-change-transform group-hover:scale-[1.06]"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">

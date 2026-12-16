@@ -7,8 +7,10 @@ import {
 } from "./routing"
 import {
   calculateMigrationImpact,
+  FAQ_CATEGORIES,
   HOW_IT_WORKS_STEPS,
   LANDING_FAQ_ITEMS,
+  MYSHOP_PLANS,
 } from "./migration-logic"
 
 test("validateAngolaPhone validates 9-digit local numbers and +244 international format", () => {
@@ -59,21 +61,67 @@ test("validateOnboardingForm validates store name, Angola phone, and email", () 
   )
 })
 
-test("calculateMigrationImpact computes deterministic GMV, saved hours, and recovery", () => {
-  const result = calculateMigrationImpact({
+test("calculateMigrationImpact computes deterministic GMV, saved hours, annual gain, and AppyPay toggle delta", () => {
+  const withAppyPay = calculateMigrationImpact({
     monthlyOrders: 100,
     averageTicketAOA: 25000,
     currentChannel: "whatsapp",
+    appypayEnabled: true,
   })
 
-  assert.equal(result.monthlyGMV, 2500000)
-  assert.equal(result.hoursSavedPerMonth, 23)
-  assert.equal(result.recoveredRevenueAOA, 600000)
-  assert.equal(result.estimatedLaunchHours, 24)
+  const withoutAppyPay = calculateMigrationImpact({
+    monthlyOrders: 100,
+    averageTicketAOA: 25000,
+    currentChannel: "whatsapp",
+    appypayEnabled: false,
+  })
+
+  assert.equal(withAppyPay.monthlyGMV, 2500000)
+  assert.equal(withAppyPay.hoursSavedPerMonth, 23)
+  assert.equal(withAppyPay.recoveredRevenueAOA, 600000)
+  assert.equal(withAppyPay.annualRecoveredRevenueAOA, 7200000)
+  assert.equal(withAppyPay.checkoutSpeedMultiplier, "4.5x mais rápido")
+  assert.equal(withAppyPay.estimatedLaunchHours, 24)
+
+  assert.ok(withoutAppyPay.hoursSavedPerMonth < withAppyPay.hoursSavedPerMonth)
+  assert.ok(
+    withoutAppyPay.recoveredRevenueAOA < withAppyPay.recoveredRevenueAOA
+  )
+  assert.equal(withoutAppyPay.checkoutSpeedMultiplier, "2.0x mais rápido")
 })
 
-test("HOW_IT_WORKS_STEPS and LANDING_FAQ_ITEMS contain complete merchant content", () => {
+test("MYSHOP_PLANS defines complete editable Kwanza tiers and privileges", () => {
+  assert.equal(MYSHOP_PLANS.length, 3)
+  assert.deepEqual(
+    MYSHOP_PLANS.map((p) => p.id),
+    ["essencial", "crescimento", "escala"]
+  )
+  assert.ok(
+    MYSHOP_PLANS.every(
+      (plan) =>
+        plan.name &&
+        plan.tagline &&
+        plan.monthlyPriceAOA !== null &&
+        plan.annualMonthlyPriceAOA !== null &&
+        plan.annualMonthlyPriceAOA < plan.monthlyPriceAOA &&
+        plan.features.length >= 4
+    )
+  )
+})
+
+test("HOW_IT_WORKS_STEPS, FAQ_CATEGORIES, and LANDING_FAQ_ITEMS cover AppyPay and core flows", () => {
   assert.equal(HOW_IT_WORKS_STEPS.length, 3)
-  assert.ok(LANDING_FAQ_ITEMS.length >= 6)
+  assert.ok(
+    HOW_IT_WORKS_STEPS.some((step) =>
+      step.description.toLowerCase().includes("appypay")
+    )
+  )
+  assert.ok(FAQ_CATEGORIES.length >= 4)
+  assert.ok(LANDING_FAQ_ITEMS.length >= 8)
+
+  const appypayFaq = LANDING_FAQ_ITEMS.find((item) => item.id === "faq-appypay")
+  assert.ok(appypayFaq, "Expected dedicated AppyPay FAQ item")
+  assert.ok(appypayFaq.answer.toLowerCase().includes("conta"))
+  assert.ok(appypayFaq.answer.toLowerCase().includes("app"))
   assert.ok(LANDING_FAQ_ITEMS.every((item) => item.question && item.answer))
 })

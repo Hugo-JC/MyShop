@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { label: "Vantagens", href: "#vantagens" },
   { label: "Como funciona", href: "#como-funciona" },
   { label: "Simulador", href: "#simulador" },
+  { label: "Planos", href: "#planos" },
   { label: "FAQ", href: "#faq" },
 ]
 

@@ -1,3 +1,4 @@
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getCachedJson, setCachedJson } from "./cache"
 import { isTrustedHost, normalizeSafeHost } from "./security"
 import { validateStoreSlug } from "./tenant-slug"
@@ -25,7 +26,12 @@ export type TenantResolutionResult =
     }
   | {
       ok: false
-      status: "invalid_slug" | "reserved_slug" | "not_found" | "suspended"
+      status:
+        | "invalid_slug"
+        | "reserved_slug"
+        | "not_found"
+        | "suspended"
+        | "channel_conflict"
       message: string
       store?: ResolvedMyshopStore | null
     }
@@ -42,6 +48,18 @@ const STORE_SELECT_FIELDS = [
   "sales_channel_id",
   "default_country_code",
 ] as const
+
+type GraphQueryable = {
+  graph: (args: {
+    entity: string
+    fields: string[]
+    filters?: Record<string, unknown>
+  }) => Promise<{ data?: unknown[] }>
+}
+
+type ResolverScopeLike = {
+  resolve?: <T = unknown>(key: string) => T
+}
 
 function toResolvedStore(row: {
   id: string
@@ -65,10 +83,72 @@ function toResolvedStore(row: {
   }
 }
 
+async function verifySalesChannelIsolation(
+  myshopService: MyshopModuleService,
+  store: ResolvedMyshopStore,
+  scope?: ResolverScopeLike
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!store.sales_channel_id) {
+    return { ok: true }
+  }
+
+  const channelStores = await myshopService.listMyshopStores(
+    { sales_channel_id: store.sales_channel_id },
+    { select: ["id", "slug", "status"], take: 5 }
+  )
+
+  const conflicting = channelStores.filter((row) => row.id !== store.id)
+  if (conflicting.length > 0) {
+    return {
+      ok: false,
+      message: "Canal de vendas associado a mais de uma loja.",
+    }
+  }
+
+  if (scope?.resolve) {
+    try {
+      const query = scope.resolve<GraphQueryable>(ContainerRegistrationKeys.QUERY)
+      if (query?.graph) {
+        const { data } = await query.graph({
+          entity: "myshop_store",
+          fields: ["id", "sales_channel.id"],
+          filters: { id: store.id },
+        })
+        const linked = (data?.[0] as
+          | {
+              id?: string
+              sales_channel?:
+                | { id?: string | null }
+                | { id?: string | null }[]
+                | null
+            }
+          | undefined)?.sales_channel
+
+        if (linked !== undefined && linked !== null) {
+          const linkedList = Array.isArray(linked) ? linked : [linked]
+          if (
+            linkedList.length > 0 &&
+            !linkedList.some((sc) => sc?.id === store.sales_channel_id)
+          ) {
+            return {
+              ok: false,
+              message: "Canal de vendas nao associado a esta loja.",
+            }
+          }
+        }
+      }
+    } catch {
+      // Link graph may be unavailable outside full Medusa container
+    }
+  }
+
+  return { ok: true }
+}
+
 export async function resolveTenantBySlug(
   myshopService: MyshopModuleService,
   rawSlug: string,
-  options?: { allowSuspended?: boolean }
+  options?: { allowSuspended?: boolean; scope?: ResolverScopeLike }
 ): Promise<TenantResolutionResult> {
   const validation = validateStoreSlug(rawSlug)
   if (!validation.valid) {
@@ -102,7 +182,35 @@ export async function resolveTenantBySlug(
     }
 
     store = toResolvedStore(bySlug[0])
+    const isolationCheck = await verifySalesChannelIsolation(
+      myshopService,
+      store,
+      options?.scope
+    )
+    if (!isolationCheck.ok) {
+      return {
+        ok: false,
+        status: "channel_conflict",
+        message: isolationCheck.message,
+        store,
+      }
+    }
+
     await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+  } else if (options?.scope) {
+    const isolationCheck = await verifySalesChannelIsolation(
+      myshopService,
+      store,
+      options.scope
+    )
+    if (!isolationCheck.ok) {
+      return {
+        ok: false,
+        status: "channel_conflict",
+        message: isolationCheck.message,
+        store,
+      }
+    }
   }
 
   if (store.status !== "active" && !options?.allowSuspended) {
@@ -125,7 +233,7 @@ export async function resolveTenantBySlug(
 export async function resolveTenantByHost(
   myshopService: MyshopModuleService,
   rawHost: string,
-  options?: { allowSuspended?: boolean }
+  options?: { allowSuspended?: boolean; scope?: ResolverScopeLike }
 ): Promise<TenantResolutionResult> {
   const normalizedHost = normalizeSafeHost(rawHost)
   if (!normalizedHost) {
@@ -160,7 +268,21 @@ export async function resolveTenantByHost(
         .catch(() => null)
 
       if (found) {
-        store = toResolvedStore(found)
+        const candidate = toResolvedStore(found)
+        const isolationCheck = await verifySalesChannelIsolation(
+          myshopService,
+          candidate,
+          options?.scope
+        )
+        if (!isolationCheck.ok) {
+          return {
+            ok: false,
+            status: "channel_conflict",
+            message: isolationCheck.message,
+            store: candidate,
+          }
+        }
+        store = candidate
         await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
       }
     }
@@ -194,25 +316,43 @@ export async function resolveTenantByHost(
 /**
  * Centralized tenant resolution strategy:
  * 1. Explicit slug (path-based multi-tenancy) - strict, never falls back to another tenant.
- * 2. Verified custom host/domain (prepared for future custom-domain routing).
+ * 2. Verified custom host/domain (for custom domain routing).
  */
 export async function resolveTenantContext(
   myshopService: MyshopModuleService,
   input: {
     slug?: string | null
+    headerSlug?: string | null
     host?: string | null
     allowSuspended?: boolean
+    scope?: ResolverScopeLike
   }
 ): Promise<TenantResolutionResult> {
-  if (input.slug && input.slug.trim()) {
-    return resolveTenantBySlug(myshopService, input.slug, {
+  const querySlug = input.slug?.trim() || ""
+  const headerSlug = input.headerSlug?.trim() || ""
+
+  if (querySlug && headerSlug) {
+    if (querySlug.toLowerCase() !== headerSlug.toLowerCase()) {
+      return {
+        ok: false,
+        status: "invalid_slug",
+        message: "Tenant solicitado nao corresponde ao contexto do pedido.",
+      }
+    }
+  }
+
+  const effectiveSlug = headerSlug || querySlug
+  if (effectiveSlug) {
+    return resolveTenantBySlug(myshopService, effectiveSlug, {
       allowSuspended: input.allowSuspended,
+      scope: input.scope,
     })
   }
 
   if (input.host && input.host.trim()) {
     return resolveTenantByHost(myshopService, input.host, {
       allowSuspended: input.allowSuspended,
+      scope: input.scope,
     })
   }
 

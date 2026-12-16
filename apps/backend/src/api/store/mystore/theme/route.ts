@@ -32,12 +32,19 @@ export async function GET(
   )
 
   const resolved = await resolveTenantContext(myshopService, {
-    slug: tenant || headerTenant || undefined,
+    slug: tenant || undefined,
+    headerSlug: headerTenant || undefined,
     host: normalizeSafeHost(queryHost) || headerHost,
+    scope: req.scope,
   })
 
   if (!resolved.ok) {
-    throw new MedusaError(MedusaError.Types.NOT_FOUND, resolved.message)
+    throw new MedusaError(
+      resolved.status === "suspended" || resolved.status === "channel_conflict"
+        ? MedusaError.Types.NOT_ALLOWED
+        : MedusaError.Types.NOT_FOUND,
+      resolved.message
+    )
   }
 
   const store = resolved.store

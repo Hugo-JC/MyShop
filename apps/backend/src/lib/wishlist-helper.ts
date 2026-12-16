@@ -2,8 +2,16 @@ import {
   AuthenticatedMedusaRequest,
   MedusaRequest,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { deleteCachedKey, getCachedJson, setCachedJson } from "./cache"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+} from "@medusajs/framework/utils"
+import {
+  deleteCachedKey,
+  getCachedJson,
+  invalidateCachePrefix,
+  setCachedJson,
+} from "./cache"
 import { hashGuestToken, readVerifiedGuestId } from "./security"
 import { TenantScopedRequest } from "./tenant-guard"
 import { WISHLIST_MODULE } from "../modules/wishlist"
@@ -47,14 +55,72 @@ export function buildWishlistOwnerCacheKey(params: {
   customerId?: string | null
   guestTokenHash?: string | null
 }): string | null {
-  const storeScope = params.storeId?.trim() || "global"
+  const storeScope = params.storeId?.trim() || "default"
   if (params.customerId) {
-    return `mystore:wishlist-owner:${storeScope}:customer:${params.customerId}`
+    return `mystore:wishlist-owner:v2:store:${storeScope}:customer:${params.customerId}`
   }
   if (params.guestTokenHash) {
-    return `mystore:wishlist-owner:${storeScope}:guest:${params.guestTokenHash}`
+    return `mystore:wishlist-owner:v2:store:${storeScope}:guest:${params.guestTokenHash}`
   }
   return null
+}
+
+export function buildHydratedWishlistCacheKey(params: {
+  wishlistId: string
+  storeId?: string | null
+  salesChannelId?: string | null
+}): string {
+  const storeScope = params.storeId?.trim() || "default"
+  const channelScope = params.salesChannelId?.trim() || "default"
+  return `mystore:wishlist:v2:${params.wishlistId}:store:${storeScope}:sc:${channelScope}`
+}
+
+export async function assertWishlistProductForTenant(
+  req: MedusaRequest,
+  salesChannelId: string | null | undefined,
+  productId: string,
+  variantId?: string | null
+): Promise<void> {
+  if (!salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Produto ou variante nao disponivel nesta loja"
+    )
+  }
+
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "product",
+    fields: ["id", "variants.id"],
+    filters: {
+      id: productId,
+      status: "published",
+      sales_channels: { id: salesChannelId },
+    },
+  })
+
+  const product = data?.[0] as
+    | { id: string; variants?: { id?: string | null }[] }
+    | undefined
+
+  if (!product) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Produto ou variante nao disponivel nesta loja"
+    )
+  }
+
+  if (variantId) {
+    const hasVariant = (product.variants ?? []).some(
+      (variant) => variant?.id === variantId
+    )
+    if (!hasVariant) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Produto ou variante nao disponivel nesta loja"
+      )
+    }
+  }
 }
 
 export async function invalidateWishlistOwnerCache(params: {
@@ -74,7 +140,7 @@ export async function invalidateWishlistOwnerCache(params: {
     tasks.push(deleteCachedKey(ownerKey))
   }
   if (params.wishlistId) {
-    tasks.push(deleteCachedKey(`mystore:wishlist:${params.wishlistId}`))
+    tasks.push(invalidateCachePrefix(`mystore:wishlist:v2:${params.wishlistId}:`))
   }
 
   await Promise.all(tasks)
@@ -197,7 +263,7 @@ export async function readHydratedWishlist(
 
     const lists = await wishlistService.listWishlists(ownerFilter, {
       select: ["id", "store_id"],
-      take: 1,
+      take: 5,
     })
 
     const matched = storeId
@@ -232,7 +298,11 @@ export async function readHydratedWishlist(
     }
   }
 
-  const cacheKey = `mystore:wishlist:${wishlistId}`
+  const cacheKey = buildHydratedWishlistCacheKey({
+    wishlistId,
+    storeId,
+    salesChannelId,
+  })
   const cached = await getCachedJson<HydratedWishlistPayload>(cacheKey)
   if (cached) {
     return cached

@@ -1,4 +1,5 @@
 import { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
@@ -25,8 +26,12 @@ export default async function PageLayout(
   const [customer, cart, tenantTheme] = await Promise.all([
     retrieveCustomer(),
     retrieveCart(),
-    resolveTenantTheme(),
+    resolveTenantTheme().catch(() => null),
   ])
+
+  if (!tenantTheme) {
+    redirect("/loja-nao-encontrada")
+  }
 
   let shippingOptions: StoreCartShippingOption[] = []
 

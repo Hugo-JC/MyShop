@@ -9,6 +9,7 @@ import {
   enforceTenantOrderScopeMiddleware,
   enforceTenantProductScopeMiddleware,
   enforceTenantSearchScopeMiddleware,
+  requireTenantContextMiddleware,
   storeTenantContextMiddleware,
 } from "../lib/tenant-guard"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
@@ -84,11 +85,11 @@ export default defineMiddlewares({
     },
     {
       matcher: "/store/mystore/wishlist*",
-      middlewares: [wishlistRateLimiter],
+      middlewares: [wishlistRateLimiter, requireTenantContextMiddleware],
     },
     {
       matcher: "/store/customers/me/wishlist*",
-      middlewares: [wishlistRateLimiter],
+      middlewares: [wishlistRateLimiter, requireTenantContextMiddleware],
     },
     {
       matcher: "/store/mystore/theme*",
@@ -96,7 +97,7 @@ export default defineMiddlewares({
     },
     {
       matcher: "/store/mystore/products*",
-      middlewares: [catalogRateLimiter],
+      middlewares: [catalogRateLimiter, requireTenantContextMiddleware],
     },
     {
       matcher: "/store/myshop*",

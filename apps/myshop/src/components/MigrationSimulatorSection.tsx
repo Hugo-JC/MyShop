@@ -1,6 +1,11 @@
 "use client"
 
-import { ChartActivity, CheckMini, Clock, CurrencyDollar } from "@medusajs/icons"
+import {
+  ChartActivity,
+  CheckMini,
+  Clock,
+  CurrencyDollar,
+} from "@medusajs/icons"
 import { Button, Tabs } from "@medusajs/ui"
 import React, { useMemo, useState } from "react"
 import {
@@ -24,6 +29,7 @@ export function MigrationSimulatorSection({
   const [averageTicketAOA, setAverageTicketAOA] = useState(35000)
   const [currentChannel, setCurrentChannel] =
     useState<CurrentChannelKey>("whatsapp")
+  const [appypayEnabled, setAppypayEnabled] = useState(true)
   const [compareFocus, setCompareFocus] = useState<
     "myshop" | "whatsapp" | "marketplace"
   >("myshop")
@@ -34,12 +40,13 @@ export function MigrationSimulatorSection({
         monthlyOrders,
         averageTicketAOA,
         currentChannel,
+        appypayEnabled,
       }),
-    [monthlyOrders, averageTicketAOA, currentChannel]
+    [monthlyOrders, averageTicketAOA, currentChannel, appypayEnabled]
   )
 
   return (
-    <section id="simulador" className="bg-white py-20 sm:py-28">
+    <section id="simulador" className="scroll-mt-20 bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Coluna Esquerda: Simulador em Kwanza */}
@@ -72,6 +79,7 @@ export function MigrationSimulatorSection({
                       key={opt.key}
                       type="button"
                       onClick={() => setCurrentChannel(opt.key)}
+                      aria-pressed={currentChannel === opt.key}
                       data-testid={`sim-channel-${opt.key}`}
                       className={`h-10 px-3 rounded-xl text-xs font-medium transition-all duration-150 whitespace-nowrap truncate ${
                         currentChannel === opt.key
@@ -86,22 +94,40 @@ export function MigrationSimulatorSection({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-medium text-[#4B5563]">
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    htmlFor="sim-orders-range"
+                    className="text-xs font-medium text-[#4B5563]"
+                  >
                     Pedidos por mês
-                  </span>
-                  <span className="text-xs font-semibold text-[#1A1C20] tabular-nums">
+                  </label>
+                  <span
+                    data-testid="sim-orders-value"
+                    className="text-xs font-semibold text-[#1A1C20] tabular-nums"
+                  >
                     {monthlyOrders} pedidos/mês
                   </span>
                 </div>
+                <input
+                  id="sim-orders-range"
+                  type="range"
+                  min={10}
+                  max={600}
+                  step={10}
+                  value={monthlyOrders}
+                  onChange={(e) => setMonthlyOrders(Number(e.target.value))}
+                  data-testid="sim-orders-slider"
+                  className="w-full h-2 mb-3 rounded-full bg-white accent-[#1F2937] cursor-pointer"
+                />
                 <div className="grid grid-cols-4 gap-2">
                   {ORDER_VOLUME_PRESETS.map((qty) => (
                     <button
                       key={qty}
                       type="button"
                       onClick={() => setMonthlyOrders(qty)}
+                      aria-pressed={monthlyOrders === qty}
                       data-testid={`sim-orders-${qty}`}
-                      className={`h-10 rounded-xl text-xs font-medium tabular-nums transition-all duration-150 ${
+                      className={`h-9 rounded-xl text-xs font-medium tabular-nums transition-all duration-150 ${
                         monthlyOrders === qty
                           ? "bg-[#1F2937] text-white shadow-sm"
                           : "bg-white text-[#4B5563] hover:text-[#1A1C20]"
@@ -114,22 +140,40 @@ export function MigrationSimulatorSection({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-medium text-[#4B5563]">
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    htmlFor="sim-ticket-range"
+                    className="text-xs font-medium text-[#4B5563]"
+                  >
                     Valor médio por encomenda
-                  </span>
-                  <span className="text-xs font-semibold text-[#1A1C20] tabular-nums">
+                  </label>
+                  <span
+                    data-testid="sim-ticket-value"
+                    className="text-xs font-semibold text-[#1A1C20] tabular-nums"
+                  >
                     {formatKwanza(averageTicketAOA)}
                   </span>
                 </div>
+                <input
+                  id="sim-ticket-range"
+                  type="range"
+                  min={5000}
+                  max={200000}
+                  step={5000}
+                  value={averageTicketAOA}
+                  onChange={(e) => setAverageTicketAOA(Number(e.target.value))}
+                  data-testid="sim-ticket-slider"
+                  className="w-full h-2 mb-3 rounded-full bg-white accent-[#1F2937] cursor-pointer"
+                />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {TICKET_PRESETS.map((val) => (
                     <button
                       key={val}
                       type="button"
                       onClick={() => setAverageTicketAOA(val)}
+                      aria-pressed={averageTicketAOA === val}
                       data-testid={`sim-ticket-${val}`}
-                      className={`h-10 px-2 rounded-xl text-xs font-medium tabular-nums transition-all duration-150 whitespace-nowrap ${
+                      className={`h-9 px-2 rounded-xl text-xs font-medium tabular-nums transition-all duration-150 whitespace-nowrap ${
                         averageTicketAOA === val
                           ? "bg-[#1F2937] text-white shadow-sm"
                           : "bg-white text-[#4B5563] hover:text-[#1A1C20]"
@@ -140,44 +184,88 @@ export function MigrationSimulatorSection({
                   ))}
                 </div>
               </div>
+
+              {/* Switch AppyPay */}
+              <div className="rounded-2xl bg-white p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#1A1C20]">
+                    Pagamentos automáticos via AppyPay
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#6B7280]">
+                    Ative com a sua conta e app AppyPay (Multicaixa Express / Referência) para menos desistências fora de hora.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={appypayEnabled}
+                  aria-label="Ativar pagamentos automáticos via AppyPay na simulação"
+                  onClick={() => setAppypayEnabled((prev) => !prev)}
+                  data-testid="sim-appypay-toggle"
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937]/30 ${
+                    appypayEnabled ? "bg-[#1F2937]" : "bg-[#D1D5DB]"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                      appypayEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
-            <div className="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)]">
-                <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-                  <Clock className="w-3.5 h-3.5" />
+            <div className="mt-7 grid grid-cols-1 sm:grid-cols-[0.9fr_1.35fr_1.15fr] gap-3">
+              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Tempo poupado</span>
                 </div>
                 <p
                   data-testid="sim-hours-saved"
-                  className="mt-2 text-xl font-semibold text-[#1A1C20] tabular-nums"
+                  className="mt-2.5 text-base sm:text-[17px] font-semibold text-[#1A1C20] tabular-nums whitespace-nowrap"
                 >
                   {impact.hoursSavedPerMonth}h/mês
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)]">
-                <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-                  <CurrencyDollar className="w-3.5 h-3.5" />
-                  <span>Receita extra</span>
+              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] whitespace-nowrap">
+                  <CurrencyDollar className="w-3.5 h-3.5 shrink-0" />
+                  <span>Receita extra/mês</span>
                 </div>
                 <p
                   data-testid="sim-recovered-aoa"
-                  className="mt-2 text-lg font-semibold text-[#1A1C20] tabular-nums"
+                  className="mt-2.5 text-[15px] sm:text-base font-semibold text-[#1A1C20] tabular-nums whitespace-nowrap"
                 >
                   +{formatKwanza(impact.recoveredRevenueAOA)}
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)]">
-                <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-                  <ChartActivity className="w-3.5 h-3.5" />
-                  <span>Entrada no ar</span>
+              <div className="rounded-2xl bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] whitespace-nowrap">
+                  <ChartActivity className="w-3.5 h-3.5 shrink-0" />
+                  <span>Checkout</span>
                 </div>
-                <p className="mt-2 text-xl font-semibold text-[#1A1C20] tabular-nums">
-                  {impact.estimatedLaunchHours}h
+                <p
+                  data-testid="sim-speed-multiplier"
+                  className="mt-2.5 text-[15px] sm:text-base font-semibold text-[#1A1C20] tabular-nums whitespace-nowrap"
+                >
+                  {impact.checkoutSpeedMultiplier}
                 </p>
               </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl bg-white/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[#5A606D]">
+                Potencial recuperado em 12 meses:
+              </span>
+              <span
+                data-testid="sim-annual-recovered"
+                className="font-semibold text-[#1A1C20] tabular-nums"
+              >
+                +{formatKwanza(impact.annualRecoveredRevenueAOA)}
+              </span>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4">

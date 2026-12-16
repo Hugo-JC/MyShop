@@ -14,6 +14,7 @@ import { SKY_BLUE_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/sky-blue"
 import { SLATE_MINIMAL_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/slate-minimal"
 import { getRegisteredTheme, THEME_REGISTRY } from "@lib/theme-engine/registry"
 import { validateMindshopTheme } from "@lib/theme-engine/validator"
+import { isReservedTenantSlug, normalizeTenantSlug } from "@lib/tenant"
 
 export const MOCK_DEFAULT_POLICIES = {
   return_window_days: 30,
@@ -477,14 +478,14 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
 
   return [
     {
-      id: "mstore_myshop",
-      name: "MyShop",
-      slug: "myshop",
+      id: "mstore_flagship",
+      name: "Flagship Store",
+      slug: "flagship-store",
       status: "active",
-      primary_domain: "myshop.mystore.local",
-      sales_channel_id: "sc_myshop",
+      primary_domain: "flagship-store.myshop.local",
+      sales_channel_id: "sc_flagship",
       installation: {
-        id: "tinst_myshop",
+        id: "tinst_flagship",
         theme_id: "obsidian-noir",
         theme_version: "1.0.0",
         published_revision: 1,
@@ -496,7 +497,7 @@ function buildSeedMyshopStores(): AdminMyshopStoreDTO[] {
       },
       publications: [
         {
-          id: "tpub_myshop_1",
+          id: "tpub_flagship_1",
           publication_number: 1,
           theme_id: "obsidian-noir",
           theme_version: "1.0.0",
@@ -1464,6 +1465,75 @@ export async function mockMyStoreFetch<T>(
     }
   }
 
+  // MyShop Public Store Lookup
+  if (pathname === "/store/mystore/stores" && method === "GET") {
+    const activeStores = state.myshopStores
+      .filter((s) => s.status === "active")
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        primary_domain: s.primary_domain,
+        status: s.status,
+      }))
+    return { stores: activeStores } as T
+  }
+
+  if (pathname.startsWith("/store/mystore/stores/") && method === "GET") {
+    const candidateSlug = decodeURIComponent(
+      pathname.split("/").slice(4).join("/")
+    )
+      .trim()
+      .toLowerCase()
+
+    if (isReservedTenantSlug(candidateSlug)) {
+      return {
+        exists: false,
+        status: "reserved_slug",
+        message: `O slug '${candidateSlug}' e reservado pela plataforma MyShop.`,
+      } as T
+    }
+
+    const normalized = normalizeTenantSlug(candidateSlug)
+    if (!normalized) {
+      return {
+        exists: false,
+        status: "invalid_slug",
+        message: "Identificador da loja invalido.",
+      } as T
+    }
+
+    const match = state.myshopStores.find(
+      (s) => s.slug.toLowerCase() === normalized
+    )
+    if (!match) {
+      return {
+        exists: false,
+        status: "not_found",
+        message: `Loja '${normalized}' nao encontrada.`,
+      } as T
+    }
+
+    if (match.status !== "active") {
+      return {
+        exists: false,
+        status: "suspended",
+        message: `Loja '${normalized}' encontra-se suspensa.`,
+      } as T
+    }
+
+    return {
+      exists: true,
+      store: {
+        id: match.id,
+        name: match.name,
+        slug: match.slug,
+        primary_domain: match.primary_domain,
+        status: match.status,
+      },
+    } as T
+  }
+
   // MyStore Multi-Tenant Themes (Storefront)
   if (pathname === "/store/mystore/themes" && method === "GET") {
     return { themes: listMockThemeReleases() } as T
@@ -1476,24 +1546,33 @@ export async function mockMyStoreFetch<T>(
       : ""
     const previewMode = String(query.preview || "") === "draft"
 
+    if (tenantSlug) {
+      if (isReservedTenantSlug(tenantSlug)) {
+        throw new Error(`O slug '${tenantSlug}' e reservado pela plataforma MyShop.`)
+      }
+      if (!normalizeTenantSlug(tenantSlug)) {
+        throw new Error("Identificador da loja invalido.")
+      }
+    }
+
     let store = tenantSlug
       ? state.myshopStores.find((s) => s.slug.toLowerCase() === tenantSlug)
       : undefined
 
-    if (!store && hostParam) {
+    if (!store && !tenantSlug && hostParam) {
       store = state.myshopStores.find(
         (s) => s.primary_domain.toLowerCase() === hostParam
       )
     }
 
-    if (!store) {
+    if (!store && !tenantSlug) {
       store =
         state.myshopStores.find((s) => s.status === "active") ||
         state.myshopStores[0]
     }
 
-    if (!store || !store.installation) {
-      throw new Error("Loja ou tema ativo nao encontrado")
+    if (!store || !store.installation || store.status !== "active") {
+      throw new Error("Loja nao encontrada ou suspensa.")
     }
 
     const registered = getRegisteredTheme(
@@ -1541,21 +1620,39 @@ export async function mockMyStoreFetch<T>(
     } as T
   }
 
+  if (pathname === "/admin/mystore/stores/sync" && method === "POST") {
+    return {
+      synced_count: state.myshopStores.length,
+      stores: state.myshopStores,
+    } as T
+  }
+
   if (pathname === "/admin/mystore/stores" && method === "POST") {
     const name = String(body.name || "").trim()
-    const rawSlug = String(body.slug || "")
+    const rawSlugInput = String(body.slug || name)
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/^-|-$/g, "")
+      .replace(/^-+|-+$/g, "")
+    const rawSlug = normalizeTenantSlug(rawSlugInput)
     const primaryDomain =
       String(body.primary_domain || "").trim().toLowerCase() ||
-      `${rawSlug}.mystore.local`
+      `${rawSlug || "store"}.myshop.local`
     const themeId = String(body.theme_id || "obsidian-noir")
     const themeVersion = String(body.theme_version || "1.0.0")
 
-    if (!name || !rawSlug) {
+    if (!name || !rawSlugInput) {
       throw new Error("Informe o nome da loja e o identificador (slug).")
+    }
+
+    if (isReservedTenantSlug(rawSlugInput)) {
+      throw new Error(
+        `O slug '${rawSlugInput}' e reservado pela plataforma MyShop.`
+      )
+    }
+
+    if (!rawSlug) {
+      throw new Error("Identificador (slug) da loja invalido.")
     }
 
     if (state.myshopStores.some((s) => s.slug === rawSlug)) {

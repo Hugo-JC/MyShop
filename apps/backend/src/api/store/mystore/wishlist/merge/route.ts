@@ -19,6 +19,12 @@ export async function POST(
 ) {
   const customerId = req.auth_context.actor_id
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    return res.status(404).json({
+      type: "tenant_required",
+      message: "Loja ativa obrigatoria para mesclar favoritos.",
+    })
+  }
   const guestRawId = readVerifiedGuestId(req, owner.storeId, owner.storeSlug)
   let mergedCount = 0
 

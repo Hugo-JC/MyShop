@@ -1,4 +1,5 @@
 import { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import { listCollections } from "@lib/data/collections"
 import { getRegion, listRegions } from "@lib/data/regions"
@@ -19,8 +20,15 @@ export async function generateMetadata(props: {
   const [origin, regions, tenantTheme] = await Promise.all([
     getSiteOrigin(),
     listRegions(),
-    resolveTenantTheme(),
+    resolveTenantTheme().catch(() => null),
   ])
+
+  if (!tenantTheme) {
+    return {
+      title: "Loja não encontrada | MyShop",
+      description: "Esta loja não existe ou está indisponível.",
+    }
+  }
 
   const storeName =
     tenantTheme.theme.settings.brand.store_name || tenantTheme.store.name
@@ -28,10 +36,10 @@ export async function generateMetadata(props: {
   const canonical = `${origin}/${tenantPrefix}/${countryCode}`
 
   return {
-    title: `${storeName} | Mindshop`,
+    title: `${storeName} | MyShop`,
     description:
       tenantTheme.theme.settings.hero.subheadline ||
-      "Loja multi-tenant Mindshop com tema validado.",
+      "Loja multi-tenant MyShop com tema validado.",
     alternates: {
       canonical,
       languages: {
@@ -64,8 +72,12 @@ export default async function Home(props: {
       resolveTenantTheme({
         tenant: search?.tenant,
         preview: search?.preview === "draft",
-      }),
+      }).catch(() => null),
     ])
+
+  if (!tenantTheme) {
+    redirect("/loja-nao-encontrada")
+  }
 
   if (!region) {
     return null

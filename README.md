@@ -1,80 +1,126 @@
 <div align="center">
 
-# 🛍️ MyShop
+# MyShop
 
-### Uma loja digital moderna construída com Medusa e Next.js
+### Plataforma multi-loja para comércio digital em Angola — construída com Medusa 2.x e Next.js
 
 [![Licença: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-blue.svg)](./LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-98.6%25-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Medusa](https://img.shields.io/badge/Medusa-Commerce-4F46E5.svg)](https://medusajs.com)
-[![Next.js](https://img.shields.io/badge/Next.js-Storefront-000000.svg?logo=nextdotjs)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Monorepo-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Medusa](https://img.shields.io/badge/Medusa-2.x-4F46E5.svg)](https://medusajs.com)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000.svg?logo=nextdotjs)](https://nextjs.org)
 
-**MyShop** é uma plataforma de e-commerce completa, dividida entre backend comercial e loja virtual, preparada para oferecer uma experiência rápida, segura e escalável.
+**MyShop** é uma plataforma de e-commerce multi-tenant pensada para comerciantes e marcas independentes em Angola. Combina uma Landing Page pública na raiz (`/`), lojas independentes por caminho (`/{slug-da-loja}/{país}`), Painel Administrativo com Estúdio de Temas no Medusa e preparação para pagamentos locais em Kwanza (AOA) via **AppyPay**.
 
 </div>
 
-## Sobre o projeto
+---
 
-O MyShop utiliza o ecossistema **Medusa** para gerir catálogo, clientes, pedidos, regiões e pagamentos, e o **Next.js** para entregar uma experiência moderna de navegação aos utilizadores.
+## Arquitetura e Rotas Principais
 
-O projeto foi pensado como uma base produtiva para lojas direct-to-consumer e pode ser adaptado para diferentes mercados, produtos e modelos de pagamento.
+| Rota | Função |
+| :--- | :--- |
+| `/` e `/lndpage` | Landing Page oficial da MyShop Angola (vantagens, simulador de impacto em Kz, planos, FAQ e formulário de adesão). |
+| `/{slug-da-loja}/{país}` | Storefront público da loja do comerciante (ex: `/flagship-store/dk`, `/aurora-cove/dk`, `/atelier-nord/dk` ou qualquer loja criada no Admin). |
+| `/{slug-inexistente}` ou `/myshop` | Página dedicada **"Esta loja não existe"** (`HTTP 404`) com explicação clara e CTA para regressar à Landing Page (`/`). |
+| `http://localhost:9000/app` | Painel Administrativo Medusa com módulo de gestão de lojas, criação/edição de slugs, sincronização e Estúdio de Temas. |
 
-## Tenancy por caminho
+### Regras de Tenancy, Slugs e Isolamento
 
-As lojas usam URLs canónicas no formato `/{tenantSlug}/{countryCode}/...`, por
-exemplo `/aurora-cove/dk/products/...`. O `proxy` do Next.js valida o slug,
-injeta `x-mystore-tenant` nos pedidos internos e reencaminha o caminho para a
-árvore de rotas existente. URLs antigas no formato `/{countryCode}/...` são
-redirecionadas para a loja predefinida.
+1. **Rota pelo nome da loja**: Ao criar uma loja no Admin Panel, o slug é gerado automaticamente a partir do nome escolhido (sem acentos nem espaços), determinando o endereço canónico `/{slug-da-loja}/{país}`.
+2. **Slugs reservados da plataforma**: Identificadores como `myshop`, `mystore`, `lndpage`, `loja-nao-encontrada`, `admin`, `api`, `checkout` e `dashboard` são estritamente reservados e nunca podem ser atribuídos a nenhuma loja.
+3. **Isolamento completo por loja**:
+   - Cada loja recebe o seu próprio `sales_channel_id` no Medusa, associado automaticamente às Publishable API Keys ativas.
+   - Carrinhos (`_mystore_cart_id_{slug}`), listas de favoritos / wishlists (`_myshop_wl_guest_{slug}` e chaves de cache), temas publicados, domínios e encomendas são isolados por tenant com validação fail-closed no backend.
+   - Veja os detalhes técnicos em [docs/relatorio-migracao-tenancy.md](docs/relatorio-migracao-tenancy.md).
 
-Configure `NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG` e a lista separada por vírgulas
-`NEXT_PUBLIC_MYSTORE_TENANTS` no storefront; configure `DEFAULT_MYSTORE_SLUG`
-no backend com o mesmo tenant predefinido. Cada loja deve estar ativa e ter um
-`sales_channel_id` associado. O catálogo, carrinhos e favoritos usam o canal
-de vendas da loja resolvida.
+---
 
-Os cookies e favoritos do navegador são separados por tenant. Cookies globais
-antigos de carrinho ou favoritos não são reutilizados, para evitar que uma
-sessão de uma loja seja aplicada noutra; os clientes podem ter de iniciar um
-novo carrinho e voltar a guardar favoritos após a atualização.
+## Pagamentos em Angola (AppyPay)
 
-Veja o [relatório técnico de migração](docs/relatorio-migracao-tenancy.md) para
-os detalhes de isolamento, SEO, validação e limitações conhecidas.
+Para receber pagamentos online automáticos na loja (**Multicaixa Express** e **Referência de Pagamento** em AOA), o comerciante precisa de:
 
-## Funcionalidades
+1. Ter uma **conta comercial ativa na AppyPay**;
+2. Criar uma **aplicação (app) na AppyPay** e obter as credenciais (`APPYPAY_CLIENT_ID`, `APPYPAY_CLIENT_SECRET`, `APPYPAY_RESOURCE` e `APPYPAY_WEBHOOK_SECRET`);
+3. Preencher essas variáveis no ficheiro `.env` do backend (`apps/backend/.env`).
 
-- Catálogo de produtos com variantes
-- Carrinho de compras e códigos promocionais
-- Checkout em várias etapas
-- Envios e métodos de pagamento configuráveis
-- Contas de cliente com histórico de pedidos
-- Gestão de moradas
-- Transferência de pedidos entre contas
-- Suporte a várias regiões e moedas
-- Detecção automática de país
-- Painel administrativo do Medusa
-- Estrutura preparada para agentes de inteligência artificial
+> Enquanto as credenciais da AppyPay não estiverem configuradas, a loja pode operar em desenvolvimento com provedor padrão ou Pagamento na Entrega.
 
-## 🧰 Tecnologias
+---
 
-| Área | Tecnologia |
-| --- | --- |
-| Backend | Medusa.js |
-| Loja virtual | Next.js |
-| Linguagem | TypeScript |
-| Estilos | Tailwind CSS |
-| Base de dados | PostgreSQL |
-| Gestão do monorepo | pnpm e Turborepo |
-| Qualidade de código | ESLint |
-
-## 📁 Estrutura do projeto
+## Estrutura do Monorepo
 
 ```text
 MyShop/
 ├── apps/
-│   ├── backend/      # API, painel administrativo e regras comerciais
-│   └── storefront/   # Loja virtual desenvolvida com Next.js
-├── src/              # Recursos adicionais do monorepo
-├── package.json      # Scripts e dependências raiz
+│   ├── backend/          # Medusa 2.x API, Admin Dashboard, módulos `myshop` e `wishlist`, sync e segurança
+│   ├── storefront/       # Next.js 16 (App Router), proxy multi-tenant, Theme Engine, carrinho e favoritos
+│   └── myshop/           # Pacote da Landing Page (componentes, simulador, planos, FAQ e lógica Angola)
+├── docs/
+│   ├── design/           # Guia visual oficial, tokens CSS/JSON e variantes do logotipo
+│   └── relatorio-migracao-tenancy.md
+├── .env.example          # Modelo consolidado de variáveis de ambiente na raiz
+├── package.json          # Scripts do workspace
 ├── pnpm-workspace.yaml
-└── turbo.json        # Configuração das tarefas do monorepo
+└── turbo.json
+```
+
+---
+
+## Configuração Rápida
+
+### 1. Variáveis de Ambiente
+
+Copie os modelos de ambiente e preencha com os seus dados locais:
+
+```bash
+# Raiz (referência geral)
+cp .env.example .env
+
+# Backend Medusa
+cp apps/backend/.env.template apps/backend/.env
+
+# Storefront Next.js
+cp apps/storefront/.env.template apps/storefront/.env.local
+```
+
+> **Modo Mock Automático:** Se `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` estiver vazio no storefront, a aplicação arranca em modo mock em memória com as lojas e produtos de demonstração, útil para testar interface e fluxos sem base de dados ligada.
+
+### 2. Instalar Dependências e Preparar Base de Dados
+
+```bash
+# Na raiz (ou usando pnpm se configurado no seu ambiente)
+npm install
+
+# Migrações e seed inicial do backend (requer PostgreSQL 15+ ativo em DATABASE_URL)
+cd apps/backend
+npx medusa db:migrate
+npx medusa user -e admin@myshop.ao -p supersecret
+```
+
+### 3. Executar em Desenvolvimento
+
+```bash
+# Storefront + Landing Page (porta 3000)
+npm run dev
+
+# Backend Medusa + Painel Admin (porta 9000 -> /app)
+cd apps/backend && npm run dev
+```
+
+---
+
+## Funcionalidades Principais
+
+- **Landing Page Comercial (Angola)**: Hero em Kwanza, pilares de migração com destaque AppyPay, simulador de impacto interativo, comparativo operacional, planos configuráveis, FAQ pesquisável e formulário de adesão.
+- **Multi-Loja Real**: Criação, edição de slug, suspensão/ativação e sincronização automática no Admin Panel com reflexão imediata no storefront.
+- **Theme Engine Validado (WCAG AA)**: Temas oficiais (`Obsidian Noir`, `Sky Blue`, `Slate Minimal`), rascunho vs. publicação, histórico com rollback e Estúdio de Temas.
+- **Catálogo, Carrinho e Favoritos**: Adição rápida ao carrinho com micro-interação suave, lista de desejos persistente (convidado e cliente autenticado com merge no login), variantes e regiões/moedas.
+
+---
+
+## Documentação Complementar
+
+- **Tokens de Design & Logotipo**: [docs/design/README.md](docs/design/README.md) e [docs/design/LOGO.md](docs/design/LOGO.md)
+- **Pacote da Landing Page**: [apps/myshop/README.md](apps/myshop/README.md)
+- **Backend Medusa**: [apps/backend/README.md](apps/backend/README.md)
+- **Arquitetura Multi-Tenant**: [docs/relatorio-migracao-tenancy.md](docs/relatorio-migracao-tenancy.md)

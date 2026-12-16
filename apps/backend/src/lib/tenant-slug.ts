@@ -4,7 +4,7 @@ export const STORE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
  * Reserved top-level route segments that cannot be claimed as merchant store slugs.
- * Includes platform routes, auth/admin paths, commerce endpoints, and static assets.
+ * Includes platform routes, auth/admin paths, commerce endpoints, landing routes, and static assets.
  */
 export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
   "admin",
@@ -27,6 +27,7 @@ export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
   "dashboard",
   "docs",
   "error",
+  "favicon",
   "favicon.ico",
   "favorites",
   "favoritos",
@@ -36,13 +37,16 @@ export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
   "legal",
   "llms",
   "llms.txt",
+  "lndpage",
   "login",
   "logout",
+  "loja-nao-encontrada",
   "mail",
   "media",
   "myshop",
   "mystore",
   "not-found",
+  "opengraph-image",
   "order",
   "orders",
   "p",
@@ -71,9 +75,11 @@ export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
   "terms",
   "theme-studio",
   "themes",
+  "twitter-image",
   "ucp",
   "uploads",
   "verify-account",
+  "well-known",
   "wishlist",
   "www",
   "_next",
@@ -87,6 +93,10 @@ export function normalizeStoreSlug(raw: string): string {
 export function isReservedStoreSlug(raw: string): boolean {
   const normalized = normalizeStoreSlug(raw)
   return RESERVED_STORE_SLUGS.has(normalized)
+}
+
+export function isValidTenantSlug(value: string): boolean {
+  return validateStoreSlug(value).valid
 }
 
 export type SlugValidationResult =
@@ -127,4 +137,64 @@ export function validateStoreSlug(raw: string): SlugValidationResult {
     valid: true,
     normalized,
   }
+}
+
+/**
+ * Converts an arbitrary merchant store name (e.g. "Boutique Luanda & Co.")
+ * into a clean, valid, non-reserved store slug.
+ */
+export function slugifyStoreName(rawName: string): string {
+  const ascii = rawName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-")
+
+  let candidate = ascii.slice(0, STORE_SLUG_MAX_LENGTH).replace(/-+$/g, "")
+
+  if (candidate.length < STORE_SLUG_MIN_LENGTH) {
+    candidate = `loja-${candidate || "01"}`
+  }
+
+  if (RESERVED_STORE_SLUGS.has(candidate)) {
+    const prefixed = `loja-${candidate}`
+      .slice(0, STORE_SLUG_MAX_LENGTH)
+      .replace(/-+$/g, "")
+    candidate = RESERVED_STORE_SLUGS.has(prefixed) ? "loja-comercial" : prefixed
+  }
+
+  return candidate
+}
+
+/**
+ * Generates a unique, non-reserved slug given a desired name and a set of taken slugs.
+ */
+export function deriveUniqueStoreSlug(
+  rawName: string,
+  existingSlugs: Iterable<string>
+): string {
+  const taken = new Set(
+    Array.from(existingSlugs, (s) => normalizeStoreSlug(s)).filter(Boolean)
+  )
+  const base = slugifyStoreName(rawName)
+  if (!taken.has(base) && !RESERVED_STORE_SLUGS.has(base)) {
+    return base
+  }
+
+  let counter = 2
+  while (counter < 10_000) {
+    const suffix = `-${counter}`
+    const trimmedBase = base
+      .slice(0, Math.max(STORE_SLUG_MIN_LENGTH, STORE_SLUG_MAX_LENGTH - suffix.length))
+      .replace(/-+$/g, "")
+    const candidate = `${trimmedBase}${suffix}`
+    if (!taken.has(candidate) && !RESERVED_STORE_SLUGS.has(candidate)) {
+      return candidate
+    }
+    counter += 1
+  }
+
+  return `${base.slice(0, 32)}-${Date.now().toString(36)}`
 }

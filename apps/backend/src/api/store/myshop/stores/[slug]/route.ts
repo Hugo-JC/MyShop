@@ -1,5 +1,4 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MedusaError } from "@medusajs/framework/utils"
 import { resolveTenantBySlug } from "../../../../../lib/tenant-resolution"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
@@ -8,12 +7,21 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { slug } = req.params
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
 
-  const resolved = await resolveTenantBySlug(myshopService, slug)
+  const resolved = await resolveTenantBySlug(myshopService, slug, {
+    scope: req.scope,
+  })
+
   if (!resolved.ok) {
-    throw new MedusaError(MedusaError.Types.NOT_FOUND, resolved.message)
+    const httpStatus = resolved.status === "suspended" ? 403 : 404
+    return res.status(httpStatus).json({
+      exists: false,
+      status: resolved.status,
+      message: resolved.message,
+    })
   }
 
   return res.status(200).json({
+    exists: true,
     store: {
       id: resolved.store.id,
       name: resolved.store.name,

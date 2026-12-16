@@ -1,7 +1,7 @@
 import "server-only"
 import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
 import {
-  getConfiguredTenantSlugs,
+  isReservedTenantSlug,
   normalizeTenantSlug,
   resolveTenantSlug,
 } from "@lib/tenant"
@@ -9,7 +9,9 @@ import {
 export const WISHLIST_GUEST_COOKIE = "_mystore_wl_guest"
 
 export function getWishlistGuestCookieName(tenantSlug: string): string {
-  return `${WISHLIST_GUEST_COOKIE}_${resolveTenantSlug([tenantSlug])}`
+  const safeSlug =
+    normalizeTenantSlug(tenantSlug) || resolveTenantSlug([tenantSlug])
+  return `${WISHLIST_GUEST_COOKIE}_${safeSlug}`
 }
 
 export async function removeWishlistGuestCookie(): Promise<void> {
@@ -237,11 +239,8 @@ export const setCartId = async (cartId: string, tenantSlug?: string) => {
     tenantSlug === undefined
       ? await getCurrentTenantSlug()
       : normalizeTenantSlug(tenantSlug)
-  if (
-    !resolvedTenantSlug ||
-    !getConfiguredTenantSlugs().includes(resolvedTenantSlug)
-  ) {
-    throw new Error("Cannot store a cart for an unconfigured tenant")
+  if (!resolvedTenantSlug || isReservedTenantSlug(resolvedTenantSlug)) {
+    throw new Error("Cannot store a cart for an invalid or reserved tenant")
   }
   cookies.set(`_mystore_cart_id_${resolvedTenantSlug}`, cartId, opts)
 }
@@ -253,11 +252,8 @@ export const removeCartId = async (tenantSlug?: string) => {
     tenantSlug === undefined
       ? await getCurrentTenantSlug()
       : normalizeTenantSlug(tenantSlug)
-  if (
-    !resolvedTenantSlug ||
-    !getConfiguredTenantSlugs().includes(resolvedTenantSlug)
-  ) {
-    throw new Error("Cannot remove a cart for an unconfigured tenant")
+  if (!resolvedTenantSlug || isReservedTenantSlug(resolvedTenantSlug)) {
+    throw new Error("Cannot remove a cart for an invalid or reserved tenant")
   }
   cookies.set(`_mystore_cart_id_${resolvedTenantSlug}`, "", opts)
   cookies.set(`_medusa_cart_id_${resolvedTenantSlug}`, "", opts)

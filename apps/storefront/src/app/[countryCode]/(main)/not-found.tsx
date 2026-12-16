@@ -1,20 +1,28 @@
 import { Metadata } from "next"
-
-import InteractiveLink from "@modules/common/components/interactive-link"
+import Link from "next/link"
+import { ArrowUpRightMini } from "@medusajs/icons"
 
 export const metadata: Metadata = {
-  title: "404",
-  description: "Something went wrong",
+  title: "Página não encontrada | MyShop",
+  description: "A página que procurou não foi encontrada nesta loja.",
 }
 
 export default function NotFound() {
   return (
-    <div className="flex flex-col gap-4 items-center justify-center min-h-[calc(100vh-64px)]">
-      <h1 className="text-2xl-semi text-ui-fg-base">Page not found</h1>
-      <p className="text-small-regular text-ui-fg-base">
-        The page you tried to access does not exist.
+    <div className="flex flex-col gap-4 items-center justify-center min-h-[calc(100vh-64px)] px-6 text-center">
+      <h1 className="text-2xl-semi text-ui-fg-base">
+        Página não encontrada
+      </h1>
+      <p className="text-small-regular text-ui-fg-subtle max-w-md">
+        A página que tentou aceder não existe nesta loja.
       </p>
-      <InteractiveLink href="/">Go to frontpage</InteractiveLink>
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1F2937] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#111827] transition-colors"
+      >
+        <span>Ir para a Landing Page</span>
+        <ArrowUpRightMini className="w-4 h-4" />
+      </Link>
     </div>
   )
 }

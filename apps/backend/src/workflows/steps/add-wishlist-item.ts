@@ -38,7 +38,7 @@ export const addWishlistItemStep = createStep(
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
     const { data: products } = await query.graph({
       entity: "product",
-      fields: ["id", "sales_channels.id", "variants.id"],
+      fields: ["id", "status", "sales_channels.id", "variants.id"],
       filters: { id: input.product_id },
     })
 
@@ -49,17 +49,22 @@ export const addWishlistItemStep = createStep(
       )
     }
 
-    const product = products[0] as ProductWithVariants
-    if (input.sales_channel_id) {
-      const belongsToChannel = (product.sales_channels ?? []).some(
-        (sc) => sc?.id === input.sales_channel_id
+    const product = products[0] as ProductWithVariants & { status?: string }
+    if (!input.sales_channel_id) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Loja sem canal de vendas configurado para favoritos"
       )
-      if (!belongsToChannel) {
-        throw new MedusaError(
-          MedusaError.Types.NOT_ALLOWED,
-          `Produto '${input.product_id}' nao pertence a esta loja`
-        )
-      }
+    }
+
+    const belongsToChannel = (product.sales_channels ?? []).some(
+      (sc) => sc?.id === input.sales_channel_id
+    )
+    if (!belongsToChannel || (product.status && product.status !== "published")) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `Produto '${input.product_id}' nao pertence a esta loja`
+      )
     }
 
     const targetVariant = input.variant_id ?? null

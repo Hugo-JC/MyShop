@@ -110,7 +110,7 @@ export const removeWishlistItemStep = createStep(
       last_synced_at: new Date(),
     })
 
-    await invalidateCachePrefix(`mystore:wishlist:${wishlistId}`)
+    await invalidateCachePrefix(`mystore:wishlist:v2:${wishlistId}:`)
     await enqueueBackgroundJob("wishlist-analytics", "wishlist.item_removed", {
       wishlist_id: wishlistId,
       product_id: input.product_id,
@@ -150,6 +150,6 @@ export const removeWishlistItemStep = createStep(
         },
       })
     }
-    await invalidateCachePrefix(`mystore:wishlist:${snapshots[0].wishlist_id}`)
+    await invalidateCachePrefix(`mystore:wishlist:v2:${snapshots[0].wishlist_id}:`)
   }
 )

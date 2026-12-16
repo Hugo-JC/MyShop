@@ -6,10 +6,13 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
+import { normalizeSafeHost } from "./security"
 import {
   ResolvedMyshopStore,
+  resolveTenantByHost,
   resolveTenantBySlug,
 } from "./tenant-resolution"
+import { normalizeStoreSlug } from "./tenant-slug"
 
 export type TenantScopedRequest = MedusaRequest & {
   myshop_tenant?: ResolvedMyshopStore
@@ -62,19 +65,59 @@ function readQueryStringList(
   return []
 }
 
-export function getTenantSlugFromRequest(req: MedusaRequest): string | undefined {
+function extractResourceIdAfterPrefix(
+  req: MedusaRequest,
+  prefix: string
+): string | null {
+  if (req.params?.id) {
+    return req.params.id
+  }
+  const rawPath = (req.path || req.originalUrl || "").split("?")[0]
+  if (!rawPath.startsWith(prefix)) {
+    return null
+  }
+  const rest = rawPath.slice(prefix.length).replace(/^\/+/, "")
+  if (!rest) {
+    return null
+  }
+  const [segment] = rest.split("/")
+  return segment ? decodeURIComponent(segment) : null
+}
+
+function isExactResourceCollectionPost(
+  req: MedusaRequest,
+  collectionPath: string
+): boolean {
+  if (req.method !== "POST") {
+    return false
+  }
+  const rawPath = (req.path || req.originalUrl || "").split("?")[0].replace(/\/+$/, "")
+  return rawPath === collectionPath
+}
+
+export function getTenantSlugFromRequest(req: MedusaRequest): {
+  slug?: string
+  conflict?: boolean
+} {
   const headerTenant = readHeaderValue(req, [
     "x-myshop-tenant",
     "x-mystore-tenant",
   ])
-  if (headerTenant) {
-    return headerTenant
-  }
   const queryTenant = readQueryString(
     req.query as Record<string, unknown> | undefined,
     "tenant"
   )
-  return queryTenant
+
+  if (headerTenant && queryTenant) {
+    if (normalizeStoreSlug(headerTenant) !== normalizeStoreSlug(queryTenant)) {
+      return { conflict: true }
+    }
+  }
+
+  return {
+    slug: headerTenant || queryTenant,
+    conflict: false,
+  }
 }
 
 export function isResourceOwnedByTenant(
@@ -97,7 +140,7 @@ export function isResourceOwnedByTenant(
     return resource.sales_channel_id === tenant.sales_channel_id
   }
 
-  return !tenant.sales_channel_id
+  return false
 }
 
 export async function resolveRequestTenant(
@@ -107,45 +150,95 @@ export async function resolveRequestTenant(
   if (scoped) {
     return scoped
   }
-  const rawSlug = getTenantSlugFromRequest(req)
-  if (!rawSlug) {
+  const { slug: rawSlug, conflict } = getTenantSlugFromRequest(req)
+  if (conflict) {
     return null
   }
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-  const resolved = await resolveTenantBySlug(myshopService, rawSlug)
-  if (!resolved.ok) {
-    return null
+
+  if (rawSlug) {
+    const resolved = await resolveTenantBySlug(myshopService, rawSlug, {
+      scope: req.scope,
+    })
+    if (!resolved.ok) {
+      return null
+    }
+    ;(req as TenantScopedRequest).myshop_tenant = resolved.store
+    return resolved.store
   }
-  ;(req as TenantScopedRequest).myshop_tenant = resolved.store
-  return resolved.store
+
+  const host = normalizeSafeHost(
+    (req.headers["x-forwarded-host"] as string | undefined) ||
+      (req.headers.host as string | undefined)
+  )
+  if (host) {
+    const resolvedByHost = await resolveTenantByHost(myshopService, host, {
+      scope: req.scope,
+    })
+    if (resolvedByHost.ok) {
+      ;(req as TenantScopedRequest).myshop_tenant = resolvedByHost.store
+      return resolvedByHost.store
+    }
+  }
+
+  return null
 }
 
 /**
  * Resolves tenant context when `x-myshop-tenant` / `?tenant=` is supplied and
- * blocks explicit client-side sales_channel_id or store_id tampering.
+ * blocks explicit client-side sales_channel_id, store_id, or header/query conflicts.
  */
 export async function storeTenantContextMiddleware(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
-  const rawSlug = getTenantSlugFromRequest(req)
-  if (!rawSlug) {
-    return next()
-  }
-
-  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-  const resolved = await resolveTenantBySlug(myshopService, rawSlug)
-
-  if (!resolved.ok) {
-    const status = resolved.status === "suspended" ? 403 : 404
-    return res.status(status).json({
-      type: resolved.status,
-      message: resolved.message,
+  const { slug: rawSlug, conflict } = getTenantSlugFromRequest(req)
+  if (conflict) {
+    return res.status(403).json({
+      type: "cross_tenant_forbidden",
+      message: "Tenant solicitado nao corresponde ao contexto do pedido.",
     })
   }
 
-  const tenant = resolved.store
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  let tenant: ResolvedMyshopStore | null = null
+
+  if (rawSlug) {
+    const resolved = await resolveTenantBySlug(myshopService, rawSlug, {
+      scope: req.scope,
+    })
+
+    if (!resolved.ok) {
+      const status =
+        resolved.status === "suspended" || resolved.status === "channel_conflict"
+          ? 403
+          : 404
+      return res.status(status).json({
+        type: resolved.status,
+        message: resolved.message,
+      })
+    }
+    tenant = resolved.store
+  } else {
+    const host = normalizeSafeHost(
+      (req.headers["x-forwarded-host"] as string | undefined) ||
+        (req.headers.host as string | undefined)
+    )
+    if (host) {
+      const resolvedByHost = await resolveTenantByHost(myshopService, host, {
+        scope: req.scope,
+      })
+      if (resolvedByHost.ok) {
+        tenant = resolvedByHost.store
+      }
+    }
+  }
+
+  if (!tenant) {
+    return next()
+  }
+
   ;(req as TenantScopedRequest).myshop_tenant = tenant
 
   const queryObj = (req.query || {}) as Record<string, unknown>
@@ -184,22 +277,54 @@ export async function storeTenantContextMiddleware(
   return next()
 }
 
+/**
+ * Fail-closed tenant guard for strictly tenant-owned endpoints (wishlists, etc.).
+ */
+export async function requireTenantContextMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const tenant = await resolveRequestTenant(req)
+  if (!tenant) {
+    return res.status(404).json({
+      type: "tenant_required",
+      message: "Loja ativa obrigatoria para esta operacao.",
+    })
+  }
+  if (!tenant.sales_channel_id) {
+    return res.status(503).json({
+      type: "tenant_not_configured",
+      message: `A loja '${tenant.slug}' nao possui canal de vendas configurado.`,
+    })
+  }
+  return next()
+}
+
 export async function enforceTenantProductScopeMiddleware(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
   const tenant = (req as TenantScopedRequest).myshop_tenant
-  if (!tenant || !tenant.sales_channel_id) {
+  if (!tenant) {
     return next()
   }
 
-  if (req.params?.id) {
+  if (!tenant.sales_channel_id) {
+    return res.status(503).json({
+      type: "tenant_not_configured",
+      message: `A loja '${tenant.slug}' nao possui canal de vendas configurado.`,
+    })
+  }
+
+  const productId = extractResourceIdAfterPrefix(req, "/store/products")
+  if (productId) {
     const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
     const { data } = await query.graph({
       entity: "product",
       fields: ["id", "sales_channels.id"],
-      filters: { id: req.params.id },
+      filters: { id: productId },
     })
     const product = data?.[0] as
       | { id: string; sales_channels?: { id?: string | null }[] }
@@ -230,8 +355,15 @@ export function enforceTenantSearchScopeMiddleware(
   next: MedusaNextFunction
 ) {
   const tenant = (req as TenantScopedRequest).myshop_tenant
-  if (!tenant || !tenant.sales_channel_id) {
+  if (!tenant) {
     return next()
+  }
+
+  if (!tenant.sales_channel_id) {
+    return res.status(503).json({
+      type: "tenant_not_configured",
+      message: `A loja '${tenant.slug}' nao possui canal de vendas configurado.`,
+    })
   }
 
   const body =
@@ -276,7 +408,14 @@ export async function enforceTenantCartScopeMiddleware(
     return next()
   }
 
-  if (req.method === "POST" && !req.params?.id) {
+  if (isExactResourceCollectionPost(req, "/store/carts")) {
+    if (!tenant.sales_channel_id) {
+      return res.status(503).json({
+        type: "tenant_not_configured",
+        message: `A loja '${tenant.slug}' nao possui canal de vendas configurado.`,
+      })
+    }
+
     const body =
       req.body && typeof req.body === "object"
         ? (req.body as Record<string, unknown>)
@@ -288,9 +427,7 @@ export async function enforceTenantCartScopeMiddleware(
 
     req.body = {
       ...body,
-      ...(tenant.sales_channel_id
-        ? { sales_channel_id: tenant.sales_channel_id }
-        : {}),
+      sales_channel_id: tenant.sales_channel_id,
       metadata: {
         ...metadata,
         myshop_store_id: tenant.id,
@@ -300,7 +437,7 @@ export async function enforceTenantCartScopeMiddleware(
     return next()
   }
 
-  const cartId = req.params?.id
+  const cartId = extractResourceIdAfterPrefix(req, "/store/carts")
   if (!cartId) {
     return next()
   }
@@ -340,7 +477,7 @@ export async function enforceTenantOrderScopeMiddleware(
     return next()
   }
 
-  const orderId = req.params?.id
+  const orderId = extractResourceIdAfterPrefix(req, "/store/orders")
   if (orderId) {
     const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
     const { data } = await query.graph({

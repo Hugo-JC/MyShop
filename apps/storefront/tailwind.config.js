@@ -22,6 +22,10 @@ module.exports = {
         visibility: "visibility",
         padding: "padding-top padding-bottom padding-left padding-right",
       },
+      transitionTimingFunction: {
+        smooth: "cubic-bezier(0.22, 1, 0.36, 1)",
+        "out-expo": "cubic-bezier(0.16, 1, 0.3, 1)",
+      },
       colors: {
         grey: {
           0: "#FFFFFF",

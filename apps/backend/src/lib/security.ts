@@ -376,9 +376,13 @@ export function readVerifiedGuestId(
   expectedStoreId?: string | null,
   storeSlug?: string | null
 ): string | null {
-  const scopedName = storeSlug ? getTenantGuestWishlistCookieName(storeSlug) : null
+  if (storeSlug) {
+    const scopedName = getTenantGuestWishlistCookieName(storeSlug)
+    const scopedRaw = readCookie(req, scopedName)
+    return verifyGuestToken(scopedRaw, expectedStoreId)
+  }
+
   const raw =
-    (scopedName ? readCookie(req, scopedName) : undefined) ||
     readCookie(req, GUEST_WISHLIST_COOKIE) ||
     readCookie(req, LEGACY_GUEST_WISHLIST_COOKIE)
   return verifyGuestToken(raw, expectedStoreId)

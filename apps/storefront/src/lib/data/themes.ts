@@ -11,6 +11,7 @@ import { getRegisteredTheme } from "@lib/theme-engine/registry"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { cookies, headers } from "next/headers"
 import { shouldUseMockMyStore } from "@lib/mock-mystore"
+import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
 
 export type AdminThemeReleaseDTO = {
   id: string
@@ -143,10 +144,10 @@ export async function resolveTenantTheme(override?: {
     const obsidianNoir = getRegisteredTheme("obsidian-noir", "1.0.0")!
     return {
       store: {
-        id: "mstore_myshop",
-        name: "MyShop",
-        slug: "myshop",
-        primary_domain: "myshop.mystore.local",
+        id: "mstore_flagship",
+        name: "Flagship Store",
+        slug: DEFAULT_TENANT_SLUG,
+        primary_domain: `${DEFAULT_TENANT_SLUG}.myshop.local`,
         sales_channel_id: null,
       },
       theme: {

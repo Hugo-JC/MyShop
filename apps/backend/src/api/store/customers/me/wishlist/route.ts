@@ -2,7 +2,9 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
+  assertWishlistProductForTenant,
   readHydratedWishlist,
   resolveWishlistOwner,
 } from "../../../../../lib/wishlist-helper"
@@ -18,6 +20,13 @@ export async function GET(
   res: MedusaResponse
 ) {
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Loja ativa e canal de vendas obrigatorios"
+    )
+  }
+
   const wishlist = await readHydratedWishlist(req, {
     customerId: req.auth_context.actor_id,
     guestTokenHash: null,
@@ -34,7 +43,21 @@ export async function POST(
 ) {
   const customerId = req.auth_context.actor_id
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Loja ativa e canal de vendas obrigatorios"
+    )
+  }
+
   const { product_id, variant_id, metadata } = req.validatedBody
+
+  await assertWishlistProductForTenant(
+    req,
+    owner.salesChannelId,
+    product_id,
+    variant_id ?? null
+  )
 
   await addToWishlistWorkflow(req.scope).run({
     input: {
@@ -64,6 +87,13 @@ export async function DELETE(
 ) {
   const customerId = req.auth_context.actor_id
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Loja ativa e canal de vendas obrigatorios"
+    )
+  }
+
   const { product_id, variant_id } = req.validatedQuery
 
   await removeFromWishlistWorkflow(req.scope).run({

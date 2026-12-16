@@ -1,5 +1,6 @@
 import { MedusaContainer } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { syncAllStoresWithMedusa } from "../../lib/store-sync"
 import {
   DEFAULT_SECTIONS,
   OBSIDIAN_NOIR_DEFAULT_SETTINGS,
@@ -190,5 +191,18 @@ export async function seedThemes(container: MedusaContainer) {
     logger.info(
       "[myshop] Seeded multi-tenant demo stores (flagship-store, aurora-cove, atelier-nord)"
     )
+  }
+
+  // Ensure every store has a dedicated sales channel linked to the publishable key and synced with Medusa Store
+  try {
+    const syncSummary = await syncAllStoresWithMedusa(container)
+    if (syncSummary.channel_repaired_count > 0 || syncSummary.created_count > 0) {
+      logger.info(
+        `[myshop] Store sync completed: ${syncSummary.synced_count} total, ${syncSummary.channel_repaired_count} channels linked`
+      )
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    logger.warn(`[myshop] Deferred store channel sync during seed: ${msg}`)
   }
 }

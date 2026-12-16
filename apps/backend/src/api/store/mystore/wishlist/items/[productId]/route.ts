@@ -12,6 +12,12 @@ export async function DELETE(
 ) {
   const { productId } = req.params
   const owner = resolveWishlistOwner(req)
+  if (!owner.storeId || !owner.salesChannelId) {
+    return res.status(404).json({
+      type: "tenant_required",
+      message: "Loja ativa obrigatoria para gerenciar favoritos.",
+    })
+  }
 
   if (!owner.customerId && !owner.guestTokenHash) {
     return res.status(200).json({

@@ -3,8 +3,15 @@ import {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
+import {
+  invalidateStoreCaches,
+  pushNameToMedusaStore,
+  syncThemeBrandName,
+} from "../../../../../lib/store-sync"
+import { validateStoreSlug } from "../../../../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import { UpdateStoreSchema } from "../../middlewares"
 
 const DETAIL_PUBLICATION_FIELDS = [
   "id",
@@ -56,4 +63,114 @@ export async function GET(
       domains,
     },
   })
+}
+
+export async function PATCH(
+  req: AuthenticatedMedusaRequest<UpdateStoreSchema>,
+  res: MedusaResponse
+) {
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const storeId = req.params.id
+  const body = req.validatedBody
+
+  const existing = await myshopService
+    .retrieveMyshopStore(storeId)
+    .catch(() => null)
+
+  if (!existing) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Loja '${storeId}' nao encontrada`
+    )
+  }
+
+  const patch: Record<string, unknown> = {
+    id: existing.id,
+  }
+
+  if (body.name && body.name !== existing.name) {
+    patch.name = body.name
+  }
+
+  if (body.slug && body.slug !== existing.slug) {
+    const slugCheck = validateStoreSlug(body.slug)
+    if (!slugCheck.valid) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
+    }
+
+    const collisions = await myshopService.listMyshopStores({
+      slug: slugCheck.normalized,
+    })
+    if (collisions.some((s) => s.id !== existing.id)) {
+      throw new MedusaError(
+        MedusaError.Types.DUPLICATE_ERROR,
+        `Ja existe uma loja com o slug '${slugCheck.normalized}'`
+      )
+    }
+    patch.slug = slugCheck.normalized
+  }
+
+  if (
+    body.primary_domain &&
+    body.primary_domain.toLowerCase() !== existing.primary_domain
+  ) {
+    const nextDomain = body.primary_domain.toLowerCase()
+    const domainCollisions = await myshopService.listMyshopStores({
+      primary_domain: nextDomain,
+    })
+    if (domainCollisions.some((s) => s.id !== existing.id)) {
+      throw new MedusaError(
+        MedusaError.Types.DUPLICATE_ERROR,
+        `O dominio '${nextDomain}' ja esta em uso por outra loja.`
+      )
+    }
+    patch.primary_domain = nextDomain
+  }
+
+  if (
+    body.default_country_code &&
+    body.default_country_code !== existing.default_country_code
+  ) {
+    patch.default_country_code = body.default_country_code
+  }
+
+  const updated =
+    Object.keys(patch).length > 1
+      ? await myshopService.updateMyshopStores(patch as { id: string })
+      : existing
+
+  if (typeof patch.primary_domain === "string") {
+    const domains = await myshopService.listStoreDomains({
+      store_id: existing.id,
+      is_primary: true,
+    })
+    if (domains[0]) {
+      await myshopService.updateStoreDomains({
+        id: domains[0].id,
+        hostname: patch.primary_domain,
+      })
+    } else {
+      await myshopService.createStoreDomains({
+        store_id: existing.id,
+        hostname: patch.primary_domain,
+        is_primary: true,
+        verification_status: "verified",
+      })
+    }
+  }
+
+  if (typeof patch.name === "string") {
+    await syncThemeBrandName(myshopService, existing.id, patch.name)
+    if (existing.medusa_store_id) {
+      await pushNameToMedusaStore(
+        req.scope,
+        existing.medusa_store_id,
+        patch.name
+      )
+    }
+  }
+
+  await invalidateStoreCaches(existing.id)
+
+  return res.status(200).json({ store: updated })
 }

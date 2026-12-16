@@ -65,6 +65,36 @@ export const ProvisionStoreSchema = z.object({
 })
 export type ProvisionStoreSchema = z.infer<typeof ProvisionStoreSchema>
 
+export const UpdateStoreSchema = z.object({
+  name: z.string().trim().min(2).max(40).optional(),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(48)
+    .transform((val) => val.toLowerCase())
+    .superRefine((val, ctx) => {
+      const check = validateStoreSlug(val)
+      if (!check.valid) {
+        ctx.addIssue({
+          code: "custom",
+          message: check.reason,
+        })
+      }
+    })
+    .optional(),
+  primary_domain: z.string().trim().min(3).max(120).optional(),
+  default_country_code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(2)
+    .regex(/^[a-zA-Z]{2}$/, "Codigo de pais deve ter 2 letras ISO")
+    .transform((val) => val.toLowerCase())
+    .optional(),
+})
+export type UpdateStoreSchema = z.infer<typeof UpdateStoreSchema>
+
 export const UpdateStoreStatusSchema = z.object({
   status: z.enum(["active", "suspended"]),
 })
@@ -109,6 +139,11 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/mystore/stores",
     method: "POST",
     middlewares: [validateAndTransformBody(ProvisionStoreSchema)],
+  },
+  {
+    matcher: "/admin/mystore/stores/:id",
+    method: "PATCH",
+    middlewares: [validateAndTransformBody(UpdateStoreSchema)],
   },
   {
     matcher: "/admin/mystore/stores/:id/publications",

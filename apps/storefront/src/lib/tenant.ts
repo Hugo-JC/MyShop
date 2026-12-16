@@ -10,6 +10,11 @@ const RESERVED_TENANT_SLUGS = new Set([
   "auth",
   "checkout",
   "settings",
+  "lndpage",
+  "loja-nao-encontrada",
+  "myshop",
+  "mystore",
+  "not-found",
   "_next",
   "images",
   "assets",
@@ -22,6 +27,11 @@ const RESERVED_TENANT_SLUGS = new Set([
   "well-known",
 ])
 
+export const isReservedTenantSlug = (value?: string | null): boolean => {
+  if (!value) return false
+  return RESERVED_TENANT_SLUGS.has(value.trim().toLowerCase())
+}
+
 export const normalizeTenantSlug = (value?: string | null): string | null => {
   if (!value) {
     return null
@@ -30,6 +40,8 @@ export const normalizeTenantSlug = (value?: string | null): string | null => {
   const normalized = value.trim().toLowerCase()
   return (
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) &&
+    normalized.length >= 2 &&
+    normalized.length <= 48 &&
     !RESERVED_TENANT_SLUGS.has(normalized)
   )
     ? normalized
@@ -37,37 +49,42 @@ export const normalizeTenantSlug = (value?: string | null): string | null => {
 }
 
 export const DEFAULT_TENANT_SLUG =
-  normalizeTenantSlug(process.env.NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG) || "myshop"
+  normalizeTenantSlug(process.env.NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG) ||
+  "flagship-store"
 
 export const getConfiguredTenantSlugs = (): string[] => {
   const configured = process.env.NEXT_PUBLIC_MYSTORE_TENANTS
     ?.split(",")
     .map(normalizeTenantSlug)
     .filter((slug): slug is string => Boolean(slug))
-  const mockTenants =
-    !process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
-    !process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
-      ? ["aurora-cove", "atelier-nord"]
-      : []
 
   return Array.from(
     new Set([
       DEFAULT_TENANT_SLUG,
-      "myshop",
-      ...mockTenants,
+      "flagship-store",
+      "aurora-cove",
+      "atelier-nord",
       ...(configured ?? []),
     ])
   )
 }
 
 export const resolveTenantSlug = (
-  candidates: Array<string | null | undefined>
+  candidates: Array<string | null | undefined>,
+  knownTenants?: Iterable<string>
 ): string => {
-  const configured = getConfiguredTenantSlugs()
+  const allowed = knownTenants
+    ? new Set(
+        Array.from(knownTenants)
+          .map((s) => normalizeTenantSlug(s))
+          .filter((s): s is string => Boolean(s))
+      )
+    : null
 
   for (const candidate of candidates) {
     const normalized = normalizeTenantSlug(candidate)
-    if (normalized && configured.includes(normalized)) {
+    if (!normalized) continue
+    if (!allowed || allowed.has(normalized)) {
       return normalized
     }
   }
@@ -93,20 +110,55 @@ export type TenantPathResolution =
       suffix: string[]
     }
   | { kind: "root" }
-  | { kind: "not-found" }
+  | { kind: "landing" }
+  | { kind: "store-not-found-page" }
+  | {
+      kind: "not-found"
+      reason?: "reserved" | "missing" | "invalid"
+      requestedSlug?: string
+    }
 
 export function resolveTenantPath(
   segments: string[],
-  countryCodes: Set<string>
+  countryCodes: Set<string>,
+  knownTenants?: Iterable<string>
 ): TenantPathResolution {
   const [firstRaw, secondRaw, ...remaining] = segments
   const first = firstRaw?.toLowerCase()
   const second = secondRaw?.toLowerCase()
-  const configuredTenants = getConfiguredTenantSlugs()
+
+  if (!first) {
+    return { kind: "root" }
+  }
+
+  if (first === "lndpage" && segments.length === 1) {
+    return { kind: "landing" }
+  }
+
+  if (first === "loja-nao-encontrada" && segments.length === 1) {
+    return { kind: "store-not-found-page" }
+  }
+
+  if (first === "myshop" || first === "mystore") {
+    return {
+      kind: "not-found",
+      reason: "reserved",
+      requestedSlug: first,
+    }
+  }
+
+  const allowedTenants = new Set(
+    knownTenants
+      ? Array.from(knownTenants)
+          .map((s) => normalizeTenantSlug(s))
+          .filter((s): s is string => Boolean(s))
+      : getConfiguredTenantSlugs()
+  )
+
   const tenantSlug = normalizeTenantSlug(first)
   const secondIsCountry = Boolean(second && countryCodes.has(second))
 
-  if (tenantSlug && configuredTenants.includes(tenantSlug) && secondIsCountry) {
+  if (tenantSlug && allowedTenants.has(tenantSlug) && secondIsCountry) {
     return {
       kind: "tenant",
       tenantSlug,
@@ -115,25 +167,33 @@ export function resolveTenantPath(
     }
   }
 
-  if (first && countryCodes.has(first)) {
+  if (countryCodes.has(first)) {
     return { kind: "legacy", countryCode: first, suffix: segments.slice(1) }
   }
 
   if (secondIsCountry) {
-    return { kind: "not-found" }
+    return {
+      kind: "not-found",
+      reason: tenantSlug ? "missing" : "invalid",
+      requestedSlug: first,
+    }
   }
 
-  if (tenantSlug && configuredTenants.includes(tenantSlug)) {
+  if (tenantSlug && allowedTenants.has(tenantSlug)) {
     return { kind: "tenant-incomplete", tenantSlug, suffix: segments.slice(1) }
-  }
-
-  if (!first) {
-    return { kind: "root" }
   }
 
   if (/^[a-z]{2}$/.test(first)) {
     return { kind: "legacy", countryCode: null, suffix: segments.slice(1) }
   }
 
-  return { kind: "not-found" }
+  return {
+    kind: "not-found",
+    reason: isReservedTenantSlug(first)
+      ? "reserved"
+      : tenantSlug
+        ? "missing"
+        : "invalid",
+    requestedSlug: first,
+  }
 }

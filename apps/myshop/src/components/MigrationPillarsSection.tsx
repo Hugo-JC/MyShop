@@ -14,7 +14,7 @@ export function MigrationPillarsSection() {
   return (
     <section
       id="vantagens"
-      className="bg-white py-20 sm:py-28"
+      className="scroll-mt-20 bg-white py-20 sm:py-28"
     >
       <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
         <div className="max-w-2xl">
@@ -47,8 +47,20 @@ export function MigrationPillarsSection() {
                 Multicaixa Express, Referência e Pagamento na Entrega
               </h3>
               <p className="mt-2.5 text-sm sm:text-[15px] leading-[1.65] text-[#5A606D]">
-                Deixe de enviar o seu IBAN por captura de ecrã no WhatsApp e de conferir comprovativos PDF tarde da noite. O cliente paga por Multicaixa Express, gera uma referência ou escolhe pagar na entrega onde tiver cobertura.
+                Deixe de enviar o seu IBAN por captura de ecrã no WhatsApp e de conferir comprovativos PDF tarde da noite. Ligue a sua conta e app da AppyPay para receber pagamentos online ou disponibilize Pagamento na Entrega onde tiver cobertura.
               </p>
+
+              <div
+                data-testid="appypay-pillar-callout"
+                className="mt-4 rounded-2xl bg-white/90 p-4 text-xs leading-relaxed text-[#4B5563]"
+              >
+                <span className="font-semibold text-[#1A1C20]">
+                  Requisito para pagamentos online:
+                </span>{" "}
+                ter uma conta comercial e app criada na{" "}
+                <span className="font-semibold text-[#1A1C20]">AppyPay</span>{" "}
+                para ativar Multicaixa Express e Referência na loja.
+              </div>
             </div>
 
             <div className="mt-7">

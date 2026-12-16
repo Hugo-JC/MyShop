@@ -29,7 +29,7 @@ export default function BrandStory({
               alt={editorial.title}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/story:scale-[1.03]"
+              className="object-cover object-center transition-transform duration-700 ease-smooth group-hover/story:scale-[1.03]"
             />
           </div>
 

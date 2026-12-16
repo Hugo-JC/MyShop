@@ -41,7 +41,7 @@ export function LandingMediaFrame({
             loading="eager"
             decoding="async"
             onError={() => setHasError(true)}
-            className={`block h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${imgClassName}`}
+            className={`block h-full w-full transition-transform duration-500 ease-smooth ${imgClassName}`}
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#F4F3F0] to-[#EAE7E1] p-6 text-center">
