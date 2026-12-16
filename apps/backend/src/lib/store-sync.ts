@@ -43,9 +43,7 @@ async function linkChannelToPublishableKeys(
       fields: ["id", "type", "revoked_at"],
       filters: { type: "publishable" },
     })
-    const activeKeys = (apiKeys ?? []).filter(
-      (k: { revoked_at?: string | null }) => !k.revoked_at
-    )
+    const activeKeys = (apiKeys ?? []).filter((key) => !key.revoked_at)
     await Promise.all(
       activeKeys.map((key: { id: string }) =>
         linkSalesChannelsToApiKeyWorkflow(container).run({

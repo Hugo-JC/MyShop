@@ -11,6 +11,10 @@ import {
 import { validateStoreSlug } from "../../../../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import updateMyshopStoreWorkflow from "../../../../../workflows/update-myshop-store"
+import type {
+  UpdateMyshopStoreInput,
+} from "../../../../../workflows/update-myshop-store"
 import { UpdateStoreSchema } from "../../middlewares"
 
 const DETAIL_PUBLICATION_FIELDS = [
@@ -84,9 +88,7 @@ export async function PATCH(
     )
   }
 
-  const patch: Record<string, unknown> = {
-    id: existing.id,
-  }
+  const patch: Omit<UpdateMyshopStoreInput, "store_id"> = {}
 
   if (body.name && body.name !== existing.name) {
     patch.name = body.name
@@ -135,29 +137,13 @@ export async function PATCH(
   }
 
   const updated =
-    Object.keys(patch).length > 1
-      ? await myshopService.updateMyshopStores(patch as { id: string })
+    Object.keys(patch).length > 0
+      ? (
+          await updateMyshopStoreWorkflow(req.scope).run({
+            input: { store_id: existing.id, ...patch },
+          })
+        ).result.store
       : existing
-
-  if (typeof patch.primary_domain === "string") {
-    const domains = await myshopService.listStoreDomains({
-      store_id: existing.id,
-      is_primary: true,
-    })
-    if (domains[0]) {
-      await myshopService.updateStoreDomains({
-        id: domains[0].id,
-        hostname: patch.primary_domain,
-      })
-    } else {
-      await myshopService.createStoreDomains({
-        store_id: existing.id,
-        hostname: patch.primary_domain,
-        is_primary: true,
-        verification_status: "verified",
-      })
-    }
-  }
 
   if (typeof patch.name === "string") {
     await syncThemeBrandName(myshopService, existing.id, patch.name)
