@@ -31,6 +31,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Bem-vindo a nossa loja",
+    badge: "Novidade",
     href: "/mystore",
   },
   header: {
@@ -44,6 +45,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Colecao Sky Blue",
+    badge: "Entrega em Angola",
     headline: "Navegue pelos nossos produtos mais recentes",
     subheadline:
       "Design limpo, foco total no catalogo e checkout rapido sobre a arquitetura fixa Mindshop.",

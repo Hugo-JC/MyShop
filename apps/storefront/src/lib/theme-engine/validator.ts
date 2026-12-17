@@ -95,6 +95,9 @@ export function validateMindshopTheme(
       s.tokens.border_radius_px <= 16 &&
       s.announcement &&
       isSafeText(s.announcement.text, 1, 80) &&
+      (s.announcement.badge === undefined ||
+        s.announcement.badge === "" ||
+        isSafeText(s.announcement.badge, 1, 24)) &&
       s.header &&
       Array.isArray(s.header.nav_links) &&
       s.header.nav_links.every(
@@ -105,6 +108,9 @@ export function validateMindshopTheme(
       ) &&
       s.hero &&
       isSafeText(s.hero.eyebrow, 1, 40) &&
+      (s.hero.badge === undefined ||
+        s.hero.badge === "" ||
+        isSafeText(s.hero.badge, 1, 32)) &&
       isSafeText(s.hero.headline, 1, 72) &&
       isSafeText(s.hero.subheadline, 1, 140) &&
       isSafeText(s.hero.cta_label, 1, 24) &&

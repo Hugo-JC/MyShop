@@ -1,13 +1,13 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { shouldUseMockMyStore } from "@lib/mock-mystore"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import { sortProducts } from "@lib/util/sort-products"
 import { HttpTypes } from "@medusajs/types"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
-import { getAuthHeaders, getCacheOptions } from "./cookies"
+import { getAuthHeaders, getSharedCacheOptions } from "./cookies"
 import { getRegion, retrieveRegion } from "./regions"
-import { shouldUseMockMyStore } from "@lib/mock-mystore"
 import { resolveTenantTheme } from "./themes"
 
 type ProductListQueryParams = (HttpTypes.FindParams &
@@ -73,9 +73,14 @@ export const listProducts = async ({
     ...(await getAuthHeaders()),
   }
 
-  const next = {
-    ...(await getCacheOptions("products")),
-  }
+  const next = getSharedCacheOptions(
+    [
+      "products:shared",
+      `store:${tenantTheme.store.slug}`,
+      ...(salesChannelId ? [`products:${salesChannelId}`] : []),
+    ],
+    60
+  )
 
   return sdk.client
     .fetch<{ products: HttpTypes.StoreProduct[]; count: number }>(
@@ -93,7 +98,6 @@ export const listProducts = async ({
         },
         headers,
         next,
-        cache: "force-cache",
       }
     )
     .then(({ products, count }) => {

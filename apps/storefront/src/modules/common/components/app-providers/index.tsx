@@ -52,7 +52,13 @@ function NavigationAndScrollController() {
     }
   }, [])
 
+  const progressFailSafeRef = useRef<number | null>(null)
+
   useEffect(() => {
+    if (progressFailSafeRef.current !== null) {
+      window.clearTimeout(progressFailSafeRef.current)
+      progressFailSafeRef.current = null
+    }
     NProgress.done()
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
@@ -63,6 +69,27 @@ function NavigationAndScrollController() {
   }, [pathname, searchParams])
 
   useEffect(() => {
+    const clearFailSafe = () => {
+      if (progressFailSafeRef.current !== null) {
+        window.clearTimeout(progressFailSafeRef.current)
+        progressFailSafeRef.current = null
+      }
+    }
+
+    const startProgressWithTimeout = () => {
+      clearFailSafe()
+      NProgress.start()
+      progressFailSafeRef.current = window.setTimeout(() => {
+        NProgress.done()
+        progressFailSafeRef.current = null
+      }, 7000)
+    }
+
+    const handlePageHide = () => {
+      clearFailSafe()
+      NProgress.done()
+    }
+
     const handleDocumentClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
@@ -105,7 +132,7 @@ function NavigationAndScrollController() {
           nextUrl.pathname !== currentUrl.pathname ||
           nextUrl.search !== currentUrl.search
         ) {
-          NProgress.start()
+          startProgressWithTimeout()
         }
       } catch {
         // ignore invalid URLs
@@ -113,7 +140,13 @@ function NavigationAndScrollController() {
     }
 
     document.addEventListener("click", handleDocumentClick)
-    return () => document.removeEventListener("click", handleDocumentClick)
+    window.addEventListener("pagehide", handlePageHide)
+    return () => {
+      clearFailSafe()
+      NProgress.done()
+      document.removeEventListener("click", handleDocumentClick)
+      window.removeEventListener("pagehide", handlePageHide)
+    }
   }, [])
 
   return null

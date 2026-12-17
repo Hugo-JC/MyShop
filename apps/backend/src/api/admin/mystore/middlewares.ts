@@ -144,6 +144,38 @@ export const RetryQueueSchema = z.object({
 })
 export type RetryQueueSchema = z.infer<typeof RetryQueueSchema>
 
+export const NotifyOrderSchema = z.object({
+  channel: z.enum(["whatsapp", "email"]),
+  template: z
+    .enum([
+      "order-confirmation",
+      "payment-reference",
+      "shipment-created",
+      "cart-recovery",
+      "manual-test",
+    ])
+    .default("order-confirmation"),
+  to: z.string().trim().min(3).max(160).optional(),
+})
+export type NotifyOrderSchema = z.infer<typeof NotifyOrderSchema>
+
+export const UploadMediaSchema = z.object({
+  filename: z.string().trim().min(1).max(160),
+  mime_type: z.string().trim().min(3).max(80),
+  content_base64: z.string().min(4).max(6_500_000),
+  store_slug: z.string().trim().max(64).optional(),
+  folder: z.enum(["brand", "hero", "editorial", "themes"]).optional(),
+})
+export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
+
+export const MarketplaceApplySchema = z.object({
+  store_id: z.string().trim().min(1),
+  theme_id: z.string().trim().min(1),
+  theme_version: z.string().trim().min(1).optional(),
+  publish_immediately: z.boolean().optional(),
+})
+export type MarketplaceApplySchema = z.infer<typeof MarketplaceApplySchema>
+
 export const adminMystoreMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/admin/mystore/stores",
@@ -201,5 +233,20 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/mystore/health",
     method: "POST",
     middlewares: [validateAndTransformBody(RetryQueueSchema)],
+  },
+  {
+    matcher: "/admin/mystore/orders/:id/notify",
+    method: "POST",
+    middlewares: [validateAndTransformBody(NotifyOrderSchema)],
+  },
+  {
+    matcher: "/admin/mystore/uploads",
+    method: "POST",
+    middlewares: [validateAndTransformBody(UploadMediaSchema)],
+  },
+  {
+    matcher: "/admin/mystore/marketplace/apply",
+    method: "POST",
+    middlewares: [validateAndTransformBody(MarketplaceApplySchema)],
   },
 ]

@@ -1,6 +1,11 @@
 import { Container, Heading, Text } from "@modules/common/components/ui"
 
-import { getPaymentInfo, isStripeLike } from "@lib/constants"
+import {
+  getPaymentInfo,
+  isAppyPayGpo,
+  isAppyPayRef,
+  isStripeLike,
+} from "@lib/constants"
 import Divider from "@modules/common/components/divider"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
@@ -10,7 +15,14 @@ type PaymentDetailsProps = {
 }
 
 const PaymentDetails = ({ order }: PaymentDetailsProps) => {
-  const payment = order.payment_collections?.[0].payments?.[0]
+  const payment = order.payment_collections?.[0]?.payments?.[0]
+  const reference = payment?.data?.reference as
+    | { entity?: string; referenceNumber?: string }
+    | undefined
+  const phoneMasked =
+    typeof payment?.data?.phone_masked === "string"
+      ? payment.data.phone_masked
+      : undefined
 
   return (
     <div>
@@ -28,7 +40,8 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 className="txt-medium text-ui-fg-subtle"
                 data-testid="payment-method"
               >
-                {getPaymentInfo(payment.provider_id)?.title || payment.provider_id}
+                {getPaymentInfo(payment.provider_id)?.title ||
+                  payment.provider_id}
               </Text>
             </div>
             <div className="flex flex-col w-2/3">
@@ -39,15 +52,32 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
                   {getPaymentInfo(payment.provider_id)?.icon}
                 </Container>
-                <Text data-testid="payment-amount">
+                <Text data-testid="payment-amount" className="tabular-nums">
                   {isStripeLike(payment.provider_id) && payment.data?.card_last4
                     ? `**** **** **** ${payment.data.card_last4}`
-                    : `${convertToLocale({
-                        amount: payment.amount,
-                        currency_code: order.currency_code,
-                      })} paid at ${new Date(
-                        payment.created_at ?? ""
-                      ).toLocaleString()}`}
+                    : isAppyPayRef(payment.provider_id) &&
+                        reference?.referenceNumber
+                      ? `Entidade ${reference.entity || "00191"} · Ref ${reference.referenceNumber} (${convertToLocale(
+                          {
+                            amount: payment.amount,
+                            currency_code: order.currency_code,
+                          }
+                        )})`
+                      : isAppyPayGpo(payment.provider_id) && phoneMasked
+                        ? `Multicaixa Express (${phoneMasked}) · ${convertToLocale(
+                            {
+                              amount: payment.amount,
+                              currency_code: order.currency_code,
+                            }
+                          )}`
+                        : `${convertToLocale({
+                            amount: payment.amount,
+                            currency_code: order.currency_code,
+                          })} paid at ${
+                            payment.created_at
+                              ? new Date(payment.created_at).toISOString().slice(0, 10)
+                              : ""
+                          }`}
                 </Text>
               </div>
             </div>

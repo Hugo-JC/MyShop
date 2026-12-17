@@ -2,58 +2,74 @@
 
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { getCacheOptions } from "./cookies"
+import { cache } from "react"
+import { getSharedCacheOptions } from "./cookies"
 
-export const retrieveCollection = async (id: string) => {
-  const next = {
-    ...(await getCacheOptions("collections")),
-  }
+const retrieveCollectionCached = cache(async (id: string) => {
+  const next = getSharedCacheOptions(["collections:shared"], 120)
 
   return await sdk.client
     .fetch<{ collection: HttpTypes.StoreCollection }>(
       `/store/collections/${id}`,
       {
         next,
-        cache: "force-cache",
       }
     )
     .then(({ collection }) => collection)
-}
+})
 
-export const listCollections = async (
-  queryParams: Record<string, string> = {}
-): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> => {
-  const next = {
-    ...(await getCacheOptions("collections")),
+const listCollectionsCached = cache(
+  async (
+    serializedQuery: string
+  ): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> => {
+    const next = getSharedCacheOptions(["collections:shared"], 120)
+    const parsedQuery = JSON.parse(serializedQuery) as Record<string, string>
+
+    return await sdk.client
+      .fetch<{ collections: HttpTypes.StoreCollection[]; count: number }>(
+        "/store/collections",
+        {
+          query: parsedQuery,
+          next,
+        }
+      )
+      .then(({ collections }) => ({ collections, count: collections.length }))
   }
+)
 
-  queryParams.limit = queryParams.limit || "100"
-  queryParams.offset = queryParams.offset || "0"
+const getCollectionByHandleCached = cache(
+  async (handle: string): Promise<HttpTypes.StoreCollection | null> => {
+    const next = getSharedCacheOptions(["collections:shared"], 120)
 
-  return await sdk.client
-    .fetch<{ collections: HttpTypes.StoreCollection[]; count: number }>(
-      "/store/collections",
-      {
-        query: queryParams,
+    return await sdk.client
+      .fetch<HttpTypes.StoreCollectionListResponse>(`/store/collections`, {
+        query: { handle, fields: "*products" },
         next,
-        cache: "force-cache",
-      }
-    )
-    .then(({ collections }) => ({ collections, count: collections.length }))
+      })
+      .then(({ collections }) => collections[0] || null)
+  }
+)
+
+export async function retrieveCollection(id: string) {
+  return retrieveCollectionCached(id)
 }
 
-export const getCollectionByHandle = async (
-  handle: string
-): Promise<HttpTypes.StoreCollection | null> => {
-  const next = {
-    ...(await getCacheOptions("collections")),
+export async function listCollections(
+  queryParams: Record<string, string> = {}
+): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> {
+  const resolvedQuery = {
+    ...queryParams,
+    limit: queryParams.limit || "100",
+    offset: queryParams.offset || "0",
   }
+  const sortedEntries = Object.entries(resolvedQuery).sort(([a], [b]) =>
+    a.localeCompare(b)
+  )
+  return listCollectionsCached(JSON.stringify(Object.fromEntries(sortedEntries)))
+}
 
-  return await sdk.client
-    .fetch<HttpTypes.StoreCollectionListResponse>(`/store/collections`, {
-      query: { handle, fields: "*products" },
-      next,
-      cache: "force-cache",
-    })
-    .then(({ collections }) => collections[0] || null)
+export async function getCollectionByHandle(
+  handle: string
+): Promise<HttpTypes.StoreCollection | null> {
+  return getCollectionByHandleCached(handle)
 }

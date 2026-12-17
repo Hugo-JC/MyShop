@@ -2,58 +2,56 @@
 
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { getCacheOptions } from "./cookies"
+import { cache } from "react"
+import { getSharedCacheOptions } from "./cookies"
 
-export const listRegions = async () => {
-  const next = {
-    ...(await getCacheOptions("regions")),
-  }
+const listRegionsCached = cache(async () => {
+  const next = getSharedCacheOptions(["regions:shared"], 300)
 
   return await sdk.client
     .fetch<{ regions: HttpTypes.StoreRegion[] }>(`/store/regions`, {
       method: "GET",
       next,
-      cache: "force-cache",
     })
     .then(({ regions }) => regions)
-}
+})
 
-export const retrieveRegion = async (id: string) => {
-  const next = {
-    ...(await getCacheOptions(["regions", id].join("-"))),
-  }
+const retrieveRegionCached = cache(async (id: string) => {
+  const next = getSharedCacheOptions(["regions:shared", `region:${id}`], 300)
 
   return await sdk.client
     .fetch<{ region: HttpTypes.StoreRegion }>(`/store/regions/${id}`, {
       method: "GET",
       next,
-      cache: "force-cache",
     })
     .then(({ region }) => region)
+})
+
+export async function listRegions() {
+  return listRegionsCached()
 }
 
-const regionMap = new Map<string, HttpTypes.StoreRegion>()
+export async function retrieveRegion(id: string) {
+  return retrieveRegionCached(id)
+}
 
-export const getRegion = async (countryCode: string) => {
-  if (regionMap.has(countryCode)) {
-    return regionMap.get(countryCode)
-  }
+export async function getRegion(countryCode: string) {
+  const regions = await listRegionsCached()
 
-  const regions = await listRegions()
-
-  if (!regions) {
+  if (!regions?.length) {
     return null
   }
 
-  regions.forEach((region) => {
-    region.countries?.forEach((c) => {
-      regionMap.set(c?.iso_2 ?? "", region)
-    })
-  })
+  const normalizedCode = countryCode?.trim().toLowerCase()
+  for (const region of regions) {
+    if (
+      region.countries?.some(
+        (c) => c?.iso_2?.toLowerCase() === (normalizedCode || "us")
+      )
+    ) {
+      return region
+    }
+  }
 
-  const region = countryCode
-    ? regionMap.get(countryCode)
-    : regionMap.get("us")
-
-  return region
+  return regions[0] ?? null
 }

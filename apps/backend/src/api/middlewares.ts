@@ -37,20 +37,22 @@ const wishlistRateLimiter = createRateLimiterMiddleware({
 
 const adminMystoreRateLimiter = createRateLimiterMiddleware({
   prefix: "admin-mystore",
-  max: 90,
+  max: 180,
   windowMs: 60_000,
 })
 
 const themeRateLimiter = createRateLimiterMiddleware({
   prefix: "store-theme",
-  max: 120,
+  max: 600,
   windowMs: 60_000,
+  bypassIfTrustedSsr: true,
 })
 
 const catalogRateLimiter = createRateLimiterMiddleware({
   prefix: "store-catalog",
-  max: 120,
+  max: 420,
   windowMs: 60_000,
+  bypassIfTrustedSsr: true,
 })
 
 export default defineMiddlewares({

@@ -1,6 +1,12 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
+  bumpCacheNamespaceVersion,
+  deleteCachedKey,
+  invalidateCachePrefix,
+} from "../../lib/cache"
+import { notifyStorefrontRevalidate } from "../../lib/storefront-revalidate"
+import {
   findDuplicateStoreName,
   normalizeStoreNameDisplay,
   validateStoreSlug,
@@ -89,6 +95,19 @@ export const updateMyshopStoreStep = createStep(
         ? { default_country_code: input.default_country_code.trim().toLowerCase() }
         : {}),
     })
+
+    await Promise.all([
+      invalidateCachePrefix("mystore:tenant-resolve:"),
+      invalidateCachePrefix(`mystore:theme:${current.id}`),
+      deleteCachedKey("myshop:store:public-directory"),
+      bumpCacheNamespaceVersion("admin-stores"),
+      notifyStorefrontRevalidate({
+        storeSlug: updated.slug,
+        storeId: updated.id,
+        salesChannelId: updated.sales_channel_id,
+        reason: "store.updated",
+      }),
+    ])
 
     const previous: StoreCompensation = {
       id: current.id,

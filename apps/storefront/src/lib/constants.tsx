@@ -3,12 +3,33 @@ import Bancontact from "@modules/common/icons/bancontact"
 import Ideal from "@modules/common/icons/ideal"
 import PayPal from "@modules/common/icons/paypal"
 import React from "react"
+import {
+  isAppyPayGpoProvider,
+  isAppyPayProvider,
+  isAppyPayRefProvider,
+} from "./util/appypay"
 
 /* Map of payment provider_id to their title and icon. Add in any payment providers you want to use. */
 export const paymentInfoMap: Record<
   string,
   { title: string; icon: React.JSX.Element }
 > = {
+  "pp_appypay-gpo_appypay": {
+    title: "Multicaixa Express (AppyPay)",
+    icon: <CreditCard />,
+  },
+  "pp_appypay_appypay-gpo": {
+    title: "Multicaixa Express (AppyPay)",
+    icon: <CreditCard />,
+  },
+  "pp_appypay-ref_appypay": {
+    title: "Pagamento por Referência (AppyPay)",
+    icon: <CreditCard />,
+  },
+  "pp_appypay_appypay-ref": {
+    title: "Pagamento por Referência (AppyPay)",
+    icon: <CreditCard />,
+  },
   pp_stripe_stripe: {
     title: "Credit card",
     icon: <CreditCard />,
@@ -29,13 +50,8 @@ export const paymentInfoMap: Record<
     title: "Manual Payment",
     icon: <CreditCard />,
   },
-  // Add more payment providers here
 }
 
-/*
- * MyStore Payments registers one provider per payment account, with the ID
- * `pp_medusa-payments_{account}` or `pp_mystore-payments_{account}`.
- */
 const MYSTORE_PAYMENTS_PREFIXES = [
   "pp_mystore-payments_",
   "pp_medusa-payments_",
@@ -46,10 +62,6 @@ const mystorePaymentsInfo = {
   icon: <CreditCard />,
 }
 
-/*
- * Adyen registers its provider with the ID `pp_adyen_{id}`.
- * Its Drop-in offers cards, Apple Pay, and Google Pay.
- */
 const ADYEN_PREFIX = "pp_adyen_"
 
 const adyenInfo = {
@@ -57,9 +69,27 @@ const adyenInfo = {
   icon: <CreditCard />,
 }
 
+const appyPayGpoInfo = {
+  title: "Multicaixa Express (AppyPay)",
+  icon: <CreditCard />,
+}
+
+const appyPayRefInfo = {
+  title: "Pagamento por Referência (AppyPay)",
+  icon: <CreditCard />,
+}
+
 export const getPaymentInfo = (providerId?: string) => {
   if (!providerId) {
     return undefined
+  }
+
+  if (isAppyPayGpo(providerId)) {
+    return appyPayGpoInfo
+  }
+
+  if (isAppyPayRef(providerId)) {
+    return appyPayRefInfo
   }
 
   if (isMyStorePayments(providerId)) {
@@ -71,6 +101,18 @@ export const getPaymentInfo = (providerId?: string) => {
   }
 
   return paymentInfoMap[providerId]
+}
+
+export const isAppyPayGpo = (providerId?: string) => {
+  return isAppyPayGpoProvider(providerId)
+}
+
+export const isAppyPayRef = (providerId?: string) => {
+  return isAppyPayRefProvider(providerId)
+}
+
+export const isAppyPay = (providerId?: string) => {
+  return isAppyPayProvider(providerId)
 }
 
 export const isAdyen = (providerId?: string) => {
@@ -101,12 +143,14 @@ export const isStripeLike = (providerId?: string) => {
 export const isPaypal = (providerId?: string) => {
   return providerId?.startsWith("pp_paypal")
 }
+
 export const isManual = (providerId?: string) => {
   return providerId?.startsWith("pp_system_default")
 }
 
 // Add currencies that don't need to be divided by 100
 export const noDivisionCurrencies = [
+  "aoa",
   "krw",
   "jpy",
   "vnd",

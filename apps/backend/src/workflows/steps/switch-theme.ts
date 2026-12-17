@@ -5,6 +5,7 @@ import {
   invalidateCachePrefix,
 } from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
+import { notifyStorefrontRevalidate } from "../../lib/storefront-revalidate"
 import {
   SectionInstance,
   ThemeSettings,
@@ -52,25 +53,40 @@ export const switchThemeStep = createStep(
       )
     }
 
+    const store = await myshopService
+      .retrieveMyshopStore(input.store_id)
+      .catch(() => null)
+
     const release = releases[0]
     const current = installations[0]
-    const currentSettings = current.settings_json as unknown as
-      | Partial<ThemeSettings>
-      | undefined
+    const currentSettings = (current.settings_json ||
+      current.draft_settings_json) as unknown as Partial<ThemeSettings> | undefined
     const presetSettings = release.default_settings as unknown as ThemeSettings
     const presetSections = unwrapSections(
       release.default_sections
     ) as SectionInstance[]
 
-    const preservedBrand = currentSettings?.brand?.store_name
-      ? currentSettings.brand
-      : presetSettings.brand
+    const preservedBrand = {
+      ...presetSettings.brand,
+      ...(currentSettings?.brand ?? {}),
+      store_name:
+        currentSettings?.brand?.store_name ||
+        store?.name ||
+        presetSettings.brand.store_name,
+    }
 
     const mergedSettings: ThemeSettings = {
       ...presetSettings,
       brand: preservedBrand,
+      announcement: currentSettings?.announcement
+        ? { ...presetSettings.announcement, ...currentSettings.announcement }
+        : presetSettings.announcement,
+      hero: currentSettings?.hero?.badge
+        ? { ...presetSettings.hero, badge: currentSettings.hero.badge }
+        : presetSettings.hero,
       footer: {
         ...presetSettings.footer,
+        ...(currentSettings?.footer ?? {}),
         show_mindshop_signature: true,
         copyright_owner: preservedBrand.store_name,
       },
@@ -144,6 +160,18 @@ export const switchThemeStep = createStep(
     await Promise.all([
       invalidateCachePrefix(`mystore:theme:${input.store_id}`),
       bumpCacheNamespaceVersion("admin-stores"),
+      ...(input.publish_immediately && store
+        ? [
+            notifyStorefrontRevalidate({
+              storeSlug: store.slug,
+              storeId: store.id,
+              salesChannelId: store.sales_channel_id,
+              themeId: release.theme_id,
+              revision: nextRevision,
+              reason: "theme.switched",
+            }),
+          ]
+        : []),
     ])
     await enqueueBackgroundJob("theme-snapshots", "theme.switched", {
       store_id: input.store_id,

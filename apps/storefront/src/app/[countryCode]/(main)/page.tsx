@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { listCollections } from "@lib/data/collections"
 import { getRegion, listRegions } from "@lib/data/regions"
 import { resolveTenantTheme } from "@lib/data/themes"
+import { StoreNotFoundError } from "@lib/store-errors"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
@@ -17,11 +18,8 @@ export async function generateMetadata(props: {
   params: Promise<{ countryCode: string }>
 }): Promise<Metadata> {
   const { countryCode } = await props.params
-  const [origin, regions, tenantTheme] = await Promise.all([
-    getSiteOrigin(),
-    listRegions(),
-    resolveTenantTheme().catch(() => null),
-  ])
+  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const tenantTheme = await resolveTenantTheme().catch(() => null)
 
   if (!tenantTheme) {
     return {
@@ -63,21 +61,25 @@ export default async function Home(props: {
   const search = props.searchParams ? await props.searchParams : {}
   const { countryCode } = params
 
-  const [region, { collections }, origin, regions, tenantTheme] =
-    await Promise.all([
-      getRegion(countryCode),
-      listCollections({ fields: "id, handle, title" }),
-      getSiteOrigin(),
-      listRegions(),
-      resolveTenantTheme({
-        tenant: search?.tenant,
-        preview: search?.preview === "draft",
-      }).catch(() => null),
-    ])
-
-  if (!tenantTheme) {
-    redirect("/loja-nao-encontrada")
+  let tenantTheme: Awaited<ReturnType<typeof resolveTenantTheme>>
+  try {
+    tenantTheme = await resolveTenantTheme({
+      tenant: search?.tenant,
+      preview: search?.preview === "draft",
+    })
+  } catch (error) {
+    if (error instanceof StoreNotFoundError) {
+      redirect("/loja-nao-encontrada")
+    }
+    throw error
   }
+
+  const [region, { collections }, origin, regions] = await Promise.all([
+    getRegion(countryCode),
+    listCollections({ fields: "id, handle, title" }),
+    getSiteOrigin(),
+    listRegions(),
+  ])
 
   if (!region) {
     return null

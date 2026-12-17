@@ -71,17 +71,24 @@ const CartDropdown = ({
   }, [])
 
   useEffect(() => {
-    let mounted = true
-
-    if (!serverCart) {
-      retrieveCart()
-        .then((cart) => {
-          if (mounted) {
-            setClientCart(cart)
-          }
-        })
-        .catch(() => {})
+    if (serverCart) {
+      return
     }
+    let mounted = true
+    retrieveCart()
+      .then((cart) => {
+        if (mounted) {
+          setClientCart(cart)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      mounted = false
+    }
+  }, [serverCart])
+
+  useEffect(() => {
+    let mounted = true
 
     const handleCartUpdated = (event: Event) => {
       const detail = (event as CustomEvent<CartUpdatedDetail | undefined>)
@@ -112,7 +119,7 @@ const CartDropdown = ({
       mounted = false
       window.removeEventListener(CART_UPDATED_EVENT, handleCartUpdated)
     }
-  }, [serverCart])
+  }, [])
 
   const cartState =
     overrideCart !== undefined ? overrideCart : serverCart ?? clientCart

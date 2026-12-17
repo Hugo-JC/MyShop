@@ -1,5 +1,11 @@
 import { MOCK_REGIONS } from "@lib/mock-mystore"
 import {
+  getCachedTenantCheck,
+  getRegionMapCacheState,
+  isRegionMapFresh,
+  setCachedTenantCheck,
+} from "@lib/proxy-cache"
+import {
   DEFAULT_TENANT_SLUG,
   getConfiguredTenantSlugs,
   normalizeTenantSlug,
@@ -15,44 +21,38 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL?.replace(
 )
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
 const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
+const SSR_SECRET =
+  process.env.MYSHOP_SSR_SECRET?.trim() || "mystore-dev-ssr-secret-change-me"
 
-const STORE_LOOKUP_TTL_OK_MS = 15_000
-const STORE_LOOKUP_TTL_MISS_MS = 4_000
-
-const regionMapCache = {
-  regionMap: new Map<string, HttpTypes.StoreRegion>(),
-  regionMapUpdated: 0,
+function buildBackendProxyHeaders(request?: NextRequest): Record<string, string> {
+  const headers: Record<string, string> = {
+    "x-publishable-api-key": PUBLISHABLE_API_KEY || "",
+    "x-mystore-ssr-auth": SSR_SECRET,
+  }
+  const clientIp =
+    request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request?.headers.get("x-real-ip")?.trim()
+  if (clientIp) {
+    headers["x-mystore-client-ip"] = clientIp
+  }
+  return headers
 }
 
-type CachedTenantCheck = {
-  exists: boolean
-  defaultCountryCode?: string
-  expiresAt: number
-}
+async function getRegionMap(request?: NextRequest) {
+  const state = getRegionMapCacheState()
 
-const tenantLookupCache = new Map<string, CachedTenantCheck>()
-
-async function getRegionMap(cacheId: string) {
-  const { regionMap, regionMapUpdated } = regionMapCache
-
-  if (
-    !regionMap.keys().next().value ||
-    regionMapUpdated < Date.now() - 3600 * 1000
-  ) {
+  if (!isRegionMapFresh()) {
     let regions: HttpTypes.StoreRegion[] = MOCK_REGIONS
 
     if (BACKEND_URL && PUBLISHABLE_API_KEY) {
       try {
         const response = await fetch(`${BACKEND_URL}/store/regions`, {
           method: "GET",
-          headers: {
-            "x-publishable-api-key": PUBLISHABLE_API_KEY,
-          },
+          headers: buildBackendProxyHeaders(request),
           next: {
-            revalidate: 3600,
-            tags: [`regions-${cacheId}`],
+            revalidate: 300,
+            tags: ["regions:shared"],
           },
-          cache: "force-cache",
         })
 
         if (response.ok) {
@@ -70,33 +70,30 @@ async function getRegionMap(cacheId: string) {
       return new Map<string, HttpTypes.StoreRegion>()
     }
 
-    regionMapCache.regionMap.clear()
+    state.regionMap.clear()
     regions.forEach((region: HttpTypes.StoreRegion) => {
       region.countries?.forEach((c) => {
-        regionMapCache.regionMap.set(c.iso_2?.toLowerCase() ?? "", region)
+        state.regionMap.set(c.iso_2?.toLowerCase() ?? "", region)
       })
     })
 
-    regionMapCache.regionMapUpdated = Date.now()
+    state.regionMapUpdated = Date.now()
   }
 
-  return regionMapCache.regionMap
+  return state.regionMap
 }
 
 async function resolveKnownTenantSlug(
-  candidateSlug: string | null
+  candidateSlug: string | null,
+  request?: NextRequest
 ): Promise<{ exists: boolean; defaultCountryCode?: string }> {
   if (!candidateSlug) {
     return { exists: false }
   }
 
-  const now = Date.now()
-  const cached = tenantLookupCache.get(candidateSlug)
-  if (cached && cached.expiresAt > now) {
-    return {
-      exists: cached.exists,
-      defaultCountryCode: cached.defaultCountryCode,
-    }
+  const cached = getCachedTenantCheck(candidateSlug)
+  if (cached) {
+    return cached
   }
 
   if (BACKEND_URL && PUBLISHABLE_API_KEY) {
@@ -105,9 +102,7 @@ async function resolveKnownTenantSlug(
         `${BACKEND_URL}/store/myshop/stores/${encodeURIComponent(candidateSlug)}`,
         {
           method: "GET",
-          headers: {
-            "x-publishable-api-key": PUBLISHABLE_API_KEY,
-          },
+          headers: buildBackendProxyHeaders(request),
           cache: "no-store",
         }
       )
@@ -122,18 +117,12 @@ async function resolveKnownTenantSlug(
           exists,
           defaultCountryCode: data?.store?.default_country_code?.toLowerCase(),
         }
-        tenantLookupCache.set(candidateSlug, {
-          ...result,
-          expiresAt: now + STORE_LOOKUP_TTL_OK_MS,
-        })
+        setCachedTenantCheck(candidateSlug, result)
         return result
       }
 
       if (response.status === 404 || response.status === 403) {
-        tenantLookupCache.set(candidateSlug, {
-          exists: false,
-          expiresAt: now + STORE_LOOKUP_TTL_MISS_MS,
-        })
+        setCachedTenantCheck(candidateSlug, { exists: false })
         return { exists: false }
       }
     } catch {
@@ -215,7 +204,7 @@ export async function proxy(request: NextRequest) {
     request.cookies.get("_medusa_cache_id")
   const cacheId = cacheIdCookie?.value || crypto.randomUUID()
 
-  const regionMap = await getRegionMap(cacheId)
+  const regionMap = await getRegionMap(request)
   const countryCodes = new Set(regionMap.keys())
   const firstSegment = segments[0]?.toLowerCase()
   const normalizedFirst = normalizeTenantSlug(firstSegment)
@@ -224,7 +213,7 @@ export async function proxy(request: NextRequest) {
   let resolvedStoreDefaultCountry: string | undefined
 
   if (normalizedFirst && !countryCodes.has(firstSegment)) {
-    const check = await resolveKnownTenantSlug(normalizedFirst)
+    const check = await resolveKnownTenantSlug(normalizedFirst, request)
     if (check.exists) {
       knownTenants = Array.from(new Set([...knownTenants, normalizedFirst]))
       resolvedStoreDefaultCountry = check.defaultCountryCode
@@ -282,7 +271,7 @@ export async function proxy(request: NextRequest) {
       request.cookies.get("_mystore_tenant")?.value
     )
     if (cookieSlug) {
-      const cookieCheck = await resolveKnownTenantSlug(cookieSlug)
+      const cookieCheck = await resolveKnownTenantSlug(cookieSlug, request)
       if (cookieCheck.exists) {
         tenantSlug = cookieSlug
       }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { resolveTenantTheme } from "@lib/data/themes"
+import { StoreNotFoundError } from "@lib/store-errors"
 import { TenantProvider } from "@lib/tenant-context"
 import { getBaseURL } from "@lib/util/env"
 import { StoreCartShippingOption } from "@medusajs/types"
@@ -23,15 +24,21 @@ export default async function PageLayout(
   props: LayoutProps<"/[countryCode]">
 ) {
   const children = props.children as ReactNode
-  const [customer, cart, tenantTheme] = await Promise.all([
+
+  let tenantTheme: Awaited<ReturnType<typeof resolveTenantTheme>>
+  try {
+    tenantTheme = await resolveTenantTheme()
+  } catch (error) {
+    if (error instanceof StoreNotFoundError) {
+      redirect("/loja-nao-encontrada")
+    }
+    throw error
+  }
+
+  const [customer, cart] = await Promise.all([
     retrieveCustomer(),
     retrieveCart(),
-    resolveTenantTheme().catch(() => null),
   ])
-
-  if (!tenantTheme) {
-    redirect("/loja-nao-encontrada")
-  }
 
   let shippingOptions: StoreCartShippingOption[] = []
 

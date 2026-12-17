@@ -5,6 +5,7 @@ import {
   invalidateCachePrefix,
 } from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
+import { notifyStorefrontRevalidate } from "../../lib/storefront-revalidate"
 import { validateMindshopTheme, wrapSections } from "../../lib/theme-guardrails"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
@@ -96,6 +97,14 @@ export const publishThemeStep = createStep(
     await Promise.all([
       invalidateCachePrefix(`mystore:theme:${input.store_id}`),
       bumpCacheNamespaceVersion("admin-stores"),
+      notifyStorefrontRevalidate({
+        storeSlug: store.slug,
+        storeId: store.id,
+        salesChannelId: store.sales_channel_id,
+        themeId: current.theme_id,
+        revision: nextRevision,
+        reason: "theme.published",
+      }),
     ])
     await enqueueBackgroundJob("theme-snapshots", "theme.published", {
       store_id: input.store_id,

@@ -4,12 +4,25 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { getCachedJson, setCachedJson } from "../../../../lib/cache"
+import {
+  buildThemeCacheControl,
+  computeWeakEtag,
+  matchesIfNoneMatch,
+} from "../../../../lib/cache-headers"
 import { normalizeSafeHost, verifyPreviewToken } from "../../../../lib/security"
 import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 import { unwrapSections } from "../../../../lib/theme-guardrails"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import { GetStoreThemeQuerySchema } from "../middlewares"
+
+type CachedThemeEnvelope = {
+  etag: string
+  payload: Record<string, unknown>
+}
+
+const THEME_VARY_HEADER =
+  "x-mystore-tenant, x-mystore-preview, x-forwarded-host, host"
 
 export async function GET(
   req: AuthenticatedMedusaRequest<unknown, GetStoreThemeQuerySchema>,
@@ -62,16 +75,20 @@ export async function GET(
     })
   }
 
+  res.setHeader("Vary", THEME_VARY_HEADER)
+
   const cacheKey = `mystore:theme:${store.id}`
   if (!authorizedDraft) {
-    const cached = await getCachedJson<Record<string, unknown>>(cacheKey)
-    if (cached) {
-      res.setHeader(
-        "Cache-Control",
-        "public, max-age=60, stale-while-revalidate=120"
-      )
+    const cached = await getCachedJson<CachedThemeEnvelope>(cacheKey)
+    if (cached?.payload && cached.etag) {
+      res.setHeader("Cache-Control", buildThemeCacheControl(false))
+      res.setHeader("ETag", cached.etag)
       res.setHeader("X-Cache", "HIT")
-      return res.status(200).json(cached)
+
+      if (matchesIfNoneMatch(req.headers["if-none-match"], cached.etag)) {
+        return res.status(304).end()
+      }
+      return res.status(200).json(cached.payload)
     }
   }
 
@@ -99,6 +116,15 @@ export async function GET(
     { select: ["id", "manifest"], take: 1 }
   )
 
+  const effectiveSettings = authorizedDraft
+    ? installation.draft_settings_json
+    : installation.settings_json
+  const effectiveSections = unwrapSections(
+    authorizedDraft
+      ? installation.draft_sections_json
+      : installation.sections_json
+  )
+
   const payload = {
     store: {
       id: store.id,
@@ -116,26 +142,33 @@ export async function GET(
       theme_version: installation.theme_version,
       published_revision: installation.published_revision,
       manifest: releases[0]?.manifest ?? null,
-      settings: authorizedDraft
-        ? installation.draft_settings_json
-        : installation.settings_json,
-      sections: unwrapSections(
-        authorizedDraft
-          ? installation.draft_sections_json
-          : installation.sections_json
-      ),
+      settings: effectiveSettings,
+      sections: effectiveSections,
     },
   }
 
   if (!authorizedDraft) {
-    await setCachedJson(cacheKey, payload, 120)
-    res.setHeader(
-      "Cache-Control",
-      "public, max-age=60, stale-while-revalidate=120"
-    )
+    const etag = computeWeakEtag([
+      store.id,
+      store.slug,
+      store.name,
+      store.status,
+      installation.theme_id,
+      installation.theme_version,
+      installation.published_revision,
+      effectiveSettings as Record<string, unknown>,
+      effectiveSections,
+    ])
+    await setCachedJson<CachedThemeEnvelope>(cacheKey, { etag, payload }, 120)
+    res.setHeader("Cache-Control", buildThemeCacheControl(false))
+    res.setHeader("ETag", etag)
     res.setHeader("X-Cache", "MISS")
+
+    if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
+      return res.status(304).end()
+    }
   } else {
-    res.setHeader("Cache-Control", "private, no-store")
+    res.setHeader("Cache-Control", buildThemeCacheControl(true))
   }
 
   return res.status(200).json(payload)

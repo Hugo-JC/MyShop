@@ -12,6 +12,18 @@ type ThemeWrapperProps = {
   children: React.ReactNode
 }
 
+function hexLuminance(hex: string): number {
+  const clean = hex.replace("#", "").trim()
+  if (clean.length !== 6) return 0.5
+  const r = parseInt(clean.slice(0, 2), 16) / 255
+  const g = parseInt(clean.slice(2, 4), 16) / 255
+  const b = parseInt(clean.slice(4, 6), 16) / 255
+  const linear = [r, g, b].map((c) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  )
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+}
+
 export default function ThemeWrapper({
   settings,
   themeId,
@@ -22,6 +34,38 @@ export default function ThemeWrapper({
   const fontConfig =
     FONT_PAIR_CONFIG[settings.tokens.font_pair] ??
     FONT_PAIR_CONFIG["plus-jakarta-dm"]
+
+  const annBgLum = hexLuminance(settings.tokens.announcement_bg)
+  const accentLum = hexLuminance(settings.tokens.accent_primary)
+  const announcementLowContrast =
+    settings.tokens.announcement_bg.toLowerCase() ===
+      settings.tokens.accent_primary.toLowerCase() ||
+    Math.abs(annBgLum - accentLum) < 0.09
+
+  const announcementBadgeBg = announcementLowContrast
+    ? annBgLum < 0.35
+      ? "rgba(255, 255, 255, 0.16)"
+      : "rgba(15, 23, 42, 0.08)"
+    : settings.tokens.accent_primary
+  const announcementBadgeFg = announcementLowContrast
+    ? settings.tokens.announcement_fg
+    : settings.tokens.accent_foreground
+  const announcementBadgeBorder = announcementLowContrast
+    ? annBgLum < 0.35
+      ? "rgba(255, 255, 255, 0.24)"
+      : "rgba(15, 23, 42, 0.16)"
+    : "transparent"
+
+  const darkHeroLowContrast = accentLum < 0.22
+  const heroDarkBadgeBg = darkHeroLowContrast
+    ? "rgba(255, 255, 255, 0.14)"
+    : settings.tokens.accent_primary
+  const heroDarkBadgeFg = darkHeroLowContrast
+    ? "#FFFFFF"
+    : settings.tokens.accent_foreground
+  const heroDarkBadgeBorder = darkHeroLowContrast
+    ? "rgba(255, 255, 255, 0.26)"
+    : "rgba(255, 255, 255, 0.18)"
 
   const cssVariables = {
     "--ms-bg-canvas": settings.tokens.bg_canvas,
@@ -36,6 +80,12 @@ export default function ThemeWrapper({
     "--ms-accent-fg": settings.tokens.accent_foreground,
     "--ms-announcement-bg": settings.tokens.announcement_bg,
     "--ms-announcement-fg": settings.tokens.announcement_fg,
+    "--ms-announcement-badge-bg": announcementBadgeBg,
+    "--ms-announcement-badge-fg": announcementBadgeFg,
+    "--ms-announcement-badge-border": announcementBadgeBorder,
+    "--ms-hero-dark-badge-bg": heroDarkBadgeBg,
+    "--ms-hero-dark-badge-fg": heroDarkBadgeFg,
+    "--ms-hero-dark-badge-border": heroDarkBadgeBorder,
     "--ms-radius": `${settings.tokens.border_radius_px}px`,
     "--ms-font-display": fontConfig.display,
     "--ms-font-body": fontConfig.body,

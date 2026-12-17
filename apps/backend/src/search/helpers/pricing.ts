@@ -7,9 +7,9 @@ import { QueryContext, search } from "@medusajs/framework/utils";
  * change: the module reindexes on the next boot. Keep in sync with the
  * storefront's `SEARCH_PRICE_CURRENCIES`.
  */
-export const PRICE_CURRENCIES = ["eur", "usd"] as const;
+import { PRICE_CURRENCIES, type PriceCurrency } from "./currencies";
 
-export type PriceCurrency = (typeof PRICE_CURRENCIES)[number];
+export { PRICE_CURRENCIES, type PriceCurrency };
 
 // Read once per currency, since the Pricing Module calculates for a single
 // currency per query.

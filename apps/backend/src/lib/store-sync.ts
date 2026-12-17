@@ -13,6 +13,7 @@ import {
   deleteCachedKey,
   invalidateCachePrefix,
 } from "./cache"
+import { notifyStorefrontRevalidate } from "./storefront-revalidate"
 import {
   deriveUniqueStoreSlug,
   findDuplicateStoreName,
@@ -107,12 +108,21 @@ export async function ensureDedicatedSalesChannelForStore(
   return channelId
 }
 
-export async function invalidateStoreCaches(storeId?: string): Promise<void> {
+export async function invalidateStoreCaches(
+  storeId?: string,
+  storeSlug?: string
+): Promise<void> {
   const tasks: Promise<unknown>[] = [
     bumpCacheNamespaceVersion("admin-stores"),
     bumpCacheNamespaceVersion("catalog"),
     invalidateCachePrefix("mystore:tenant-resolve:"),
     deleteCachedKey("myshop:store:public-directory"),
+    notifyStorefrontRevalidate({
+      storeId,
+      storeSlug,
+      reason: "store.synced",
+      purgeRegions: !storeId,
+    }),
   ]
   if (storeId) {
     tasks.push(invalidateCachePrefix(`mystore:theme:${storeId}`))

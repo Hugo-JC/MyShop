@@ -31,6 +31,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Nova capsula monocromatica disponivel com entrega expressa",
+    badge: "Capsula",
     href: "/mystore",
   },
   header: {
@@ -44,6 +45,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Edicao Arquitetonica",
+    badge: "Edicao Limitada",
     headline: "Silhuetas precisas em tons de ardosia",
     subheadline:
       "Cortes estruturados e materias-primas densas para compor um guarda-roupa funcional.",

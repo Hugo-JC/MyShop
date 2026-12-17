@@ -71,7 +71,36 @@ export function securityHeadersMiddleware(
   )
 }
 
+export function isTrustedSsrRequest(req: MedusaRequest): boolean {
+  const header = req.headers["x-mystore-ssr-auth"]
+  const token = Array.isArray(header) ? header[0] : header
+  if (!token || typeof token !== "string") {
+    return false
+  }
+  const secret = getBackendEnv().MYSHOP_SSR_SECRET
+  if (!secret) {
+    return false
+  }
+  const tokenBuf = Buffer.from(token.trim())
+  const secretBuf = Buffer.from(secret)
+  if (tokenBuf.length !== secretBuf.length) {
+    return false
+  }
+  return crypto.timingSafeEqual(tokenBuf, secretBuf)
+}
+
 function resolveClientKey(req: MedusaRequest): string {
+  const ssrClientIpHeader = req.headers["x-mystore-client-ip"]
+  const ssrClientIp = Array.isArray(ssrClientIpHeader)
+    ? ssrClientIpHeader[0]
+    : typeof ssrClientIpHeader === "string"
+      ? ssrClientIpHeader.split(",")[0].trim()
+      : ""
+
+  if (ssrClientIp && isTrustedSsrRequest(req)) {
+    return `visitor:${ssrClientIp}`
+  }
+
   const forwarded = req.headers["x-forwarded-for"]
   const ip = Array.isArray(forwarded)
     ? forwarded[0]
@@ -88,12 +117,17 @@ export function createRateLimiterMiddleware(options: {
   prefix: string
   max: number
   windowMs: number
+  bypassIfTrustedSsr?: boolean
 }) {
   return async function rateLimiterMiddleware(
     req: MedusaRequest,
     res: MedusaResponse,
     next: MedusaNextFunction
   ) {
+    if (options.bypassIfTrustedSsr && isTrustedSsrRequest(req)) {
+      return next()
+    }
+
     totalRequestsTracked += 1
     const key = `rl:${options.prefix}:${resolveClientKey(req)}`
     const now = Date.now()

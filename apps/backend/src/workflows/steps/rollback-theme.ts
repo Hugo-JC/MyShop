@@ -5,6 +5,7 @@ import {
   invalidateCachePrefix,
 } from "../../lib/cache"
 import { enqueueBackgroundJob } from "../../lib/queue"
+import { notifyStorefrontRevalidate } from "../../lib/storefront-revalidate"
 import { MYSHOP_MODULE } from "../../modules/myshop"
 import MyshopModuleService from "../../modules/myshop/service"
 
@@ -75,9 +76,25 @@ export const rollbackThemeStep = createStep(
       published_at: new Date(),
     })
 
+    const store = await myshopService
+      .retrieveMyshopStore(input.store_id)
+      .catch(() => null)
+
     await Promise.all([
       invalidateCachePrefix(`mystore:theme:${input.store_id}`),
       bumpCacheNamespaceVersion("admin-stores"),
+      ...(store
+        ? [
+            notifyStorefrontRevalidate({
+              storeSlug: store.slug,
+              storeId: store.id,
+              salesChannelId: store.sales_channel_id,
+              themeId: publication.theme_id,
+              revision: nextRevision,
+              reason: "theme.rolled_back",
+            }),
+          ]
+        : []),
     ])
     await enqueueBackgroundJob("theme-snapshots", "theme.rolled_back", {
       store_id: input.store_id,

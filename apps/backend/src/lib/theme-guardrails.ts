@@ -34,6 +34,17 @@ const safeTextSchema = (maxLen: number) =>
       "Unsafe markup or CSS injection is not allowed"
     )
 
+const optionalSafeTextSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen)
+    .refine(
+      (val) => !/[<>]|javascript:|expression\(|@import/i.test(val),
+      "Unsafe markup or CSS injection is not allowed"
+    )
+    .optional()
+
 const isSafeAssetUrl = (val: string): boolean => {
   if (val.startsWith("/") && !val.startsWith("//")) {
     return !/[<>]|javascript:|data:|vbscript:/i.test(val)
@@ -92,6 +103,7 @@ export const ThemeSettingsSchema = z.object({
   announcement: z.object({
     enabled: z.boolean(),
     text: safeTextSchema(80),
+    badge: optionalSafeTextSchema(24),
     href: z
       .string()
       .trim()
@@ -108,6 +120,7 @@ export const ThemeSettingsSchema = z.object({
   }),
   hero: z.object({
     eyebrow: safeTextSchema(40),
+    badge: optionalSafeTextSchema(32),
     headline: safeTextSchema(72),
     subheadline: safeTextSchema(140),
     cta_label: safeTextSchema(24),
@@ -403,6 +416,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "MYSHOP NOIR · Envio expresso em toda a colecao monocromatica",
+    badge: "Envio Expresso",
     href: "/mystore",
   },
   header: {
@@ -416,6 +430,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Edicao Obsidian Noir",
+    badge: "Colecao Oficial",
     headline: "Essenciais urbanos em preto profundo e branco puro",
     subheadline:
       "Silhuetas de alto contraste, entrega imediata e identidade visual criada sobre a arquitetura modular MyShop.",
@@ -460,6 +475,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Bem-vindo a nossa loja",
+    badge: "Novidade",
     href: "/mystore",
   },
   header: {
@@ -473,6 +489,7 @@ export const SKY_BLUE_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Colecao Sky Blue",
+    badge: "Entrega em Angola",
     headline: "Navegue pelos nossos produtos mais recentes",
     subheadline:
       "Design limpo, foco total no catalogo e checkout rapido sobre a arquitetura fixa Mindshop.",
@@ -517,6 +534,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "Nova capsula monocromatica disponivel com entrega expressa",
+    badge: "Capsula",
     href: "/mystore",
   },
   header: {
@@ -530,6 +548,7 @@ export const SLATE_MINIMAL_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Edicao Arquitetonica",
+    badge: "Edicao Limitada",
     headline: "Silhuetas precisas em tons de ardosia",
     subheadline:
       "Cortes estruturados e materias-primas densas para compor um guarda-roupa funcional.",

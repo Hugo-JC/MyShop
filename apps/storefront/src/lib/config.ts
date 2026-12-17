@@ -29,6 +29,8 @@ sdk.client.fetch = async <T>(
   const headers = init?.headers ?? {}
   let localeHeader: Record<string, string | null> | undefined
   let tenantHeader: Record<string, string> | undefined
+  let ssrHeaders: Record<string, string> | undefined
+
   if (typeof window !== "undefined") {
     const segments = window.location.pathname.split("/").filter(Boolean)
     const tenant = normalizeTenantSlug(segments[0])
@@ -49,11 +51,21 @@ sdk.client.fetch = async <T>(
     if (tenant) {
       tenantHeader = { "x-mystore-tenant": tenant }
     }
+    const clientIp =
+      reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      reqHeaders.get("x-real-ip")?.trim()
+    ssrHeaders = {
+      "x-mystore-ssr-auth":
+        process.env.MYSHOP_SSR_SECRET?.trim() ||
+        "mystore-dev-ssr-secret-change-me",
+      ...(clientIp ? { "x-mystore-client-ip": clientIp } : {}),
+    }
   } catch {}
 
   const newHeaders = {
     ...localeHeader,
     ...tenantHeader,
+    ...ssrHeaders,
     ...headers,
   }
   init = {

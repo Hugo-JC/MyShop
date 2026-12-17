@@ -31,6 +31,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   announcement: {
     enabled: true,
     text: "MYSHOP NOIR · Envio expresso em toda a colecao monocromatica",
+    badge: "Envio Expresso",
     href: "/mystore",
   },
   header: {
@@ -44,6 +45,7 @@ export const OBSIDIAN_NOIR_DEFAULT_SETTINGS: ThemeSettings = {
   },
   hero: {
     eyebrow: "Edicao Obsidian Noir",
+    badge: "Colecao Oficial",
     headline: "Essenciais urbanos em preto profundo e branco puro",
     subheadline:
       "Silhuetas de alto contraste, entrega imediata e identidade visual criada sobre a arquitetura modular MyShop.",

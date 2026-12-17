@@ -1,0 +1,63 @@
+import {
+  AuthenticatedMedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
+import { getMarketplaceEntry } from "../../../../../lib/theme-marketplace-catalog"
+import { MYSHOP_MODULE } from "../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../modules/myshop/service"
+import switchStoreThemeWorkflow from "../../../../../workflows/switch-store-theme"
+import { MarketplaceApplySchema } from "../../middlewares"
+
+export async function POST(
+  req: AuthenticatedMedusaRequest<MarketplaceApplySchema>,
+  res: MedusaResponse
+) {
+  const {
+    store_id: storeId,
+    theme_id: themeId,
+    theme_version: requestedVersion,
+    publish_immediately: publishImmediately = true,
+  } = req.validatedBody
+
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const releases = await myshopService.listThemeReleases(
+    {
+      theme_id: themeId,
+      release_status: "published",
+    },
+    { order: { version: "DESC" }, take: 5 }
+  )
+
+  if (releases.length === 0) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Tema '${themeId}' não encontrado ou ainda não publicado no Marketplace.`
+    )
+  }
+
+  const chosenVersion = requestedVersion || releases[0].version
+  const actorId = req.auth_context?.actor_id || "admin"
+  const catalogEntry = getMarketplaceEntry(themeId)
+
+  const { result } = await switchStoreThemeWorkflow(req.scope).run({
+    input: {
+      store_id: storeId,
+      theme_id: themeId,
+      theme_version: chosenVersion,
+      publish_immediately: publishImmediately,
+      published_by: `marketplace:${actorId}`,
+    },
+  })
+
+  return res.status(200).json({
+    ok: true,
+    joined: true,
+    store_id: storeId,
+    theme_id: themeId,
+    theme_version: chosenVersion,
+    price_aoa: catalogEntry?.price_aoa ?? 0,
+    creator_name: catalogEntry?.creator_name ?? "Hugo J.S Capolo",
+    installation: result,
+  })
+}

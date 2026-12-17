@@ -164,6 +164,24 @@ export const getCacheOptions = async (
   return { tags: [`${cacheTag}`] }
 }
 
+export const getSharedCacheOptions = (
+  tags: string[],
+  revalidateSeconds = 60
+): { tags: string[]; revalidate: number } | Record<string, never> => {
+  if (typeof window !== "undefined") {
+    return {}
+  }
+
+  const cleanTags = Array.from(
+    new Set(tags.map((item) => item.trim()).filter(Boolean))
+  )
+
+  return {
+    tags: cleanTags,
+    revalidate: revalidateSeconds,
+  }
+}
+
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
   const opts = await getCookieSecurityOptions({

@@ -1,11 +1,10 @@
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { getCacheOptions } from "./cookies"
+import { cache } from "react"
+import { getSharedCacheOptions } from "./cookies"
 
-export const listCategories = async (query?: Record<string, unknown>) => {
-  const next = {
-    ...(await getCacheOptions("categories")),
-  }
+export const listCategories = cache(async (query?: Record<string, unknown>) => {
+  const next = getSharedCacheOptions(["categories:shared"], 120)
 
   const limit = query?.limit || 100
 
@@ -20,18 +19,15 @@ export const listCategories = async (query?: Record<string, unknown>) => {
           ...query,
         },
         next,
-        cache: "force-cache",
       }
     )
     .then(({ product_categories }) => product_categories)
-}
+})
 
-export const getCategoryByHandle = async (categoryHandle: string[]) => {
+export const getCategoryByHandle = cache(async (categoryHandle: string[]) => {
   const handle = `${categoryHandle.join("/")}`
 
-  const next = {
-    ...(await getCacheOptions("categories")),
-  }
+  const next = getSharedCacheOptions(["categories:shared"], 120)
 
   return sdk.client
     .fetch<HttpTypes.StoreProductCategoryListResponse>(
@@ -42,8 +38,7 @@ export const getCategoryByHandle = async (categoryHandle: string[]) => {
           handle,
         },
         next,
-        cache: "force-cache",
       }
     )
     .then(({ product_categories }) => product_categories[0])
-}
+})

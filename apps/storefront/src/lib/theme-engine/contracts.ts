@@ -69,6 +69,7 @@ export type ThemeSettings = {
   announcement: {
     enabled: boolean
     text: string
+    badge?: string
     href?: string
   }
   header: {
@@ -77,6 +78,7 @@ export type ThemeSettings = {
   }
   hero: {
     eyebrow: string
+    badge?: string
     headline: string
     subheadline: string
     cta_label: string

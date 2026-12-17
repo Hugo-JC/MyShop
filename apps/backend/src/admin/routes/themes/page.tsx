@@ -1,7 +1,14 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { ArrowUpRightOnBox, Swatch } from "@medusajs/icons"
 import {
-  Badge,
+  ArrowPath,
+  ArrowUpRightOnBox,
+  CheckCircleSolid,
+  ComputerDesktop,
+  Phone,
+  Plus,
+  Swatch,
+} from "@medusajs/icons"
+import {
   Button,
   Container,
   Drawer,
@@ -14,258 +21,75 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { Link } from "react-router-dom"
+import {
+  ThemeCustomizerSidebar,
+  type SidebarMode,
+} from "../../components/theme-customizer-sidebar"
+import {
+  ThemePreviewCanvas,
+  type CustomizerFocusSection,
+  type CustomizerViewport,
+} from "../../components/theme-preview-canvas"
 import { sdk } from "../../lib/client"
+import {
+  normalizeAdminNameKey,
+  slugifyAdminInput,
+  STOREFRONT_BASE_URL,
+  unwrapSectionsList,
+  validateAdminSlug,
+  type AdminMystoreStore,
+  type ThemeSettingsShape,
+  type ValidationReport,
+} from "../../lib/design-tokens"
 
-type ThemeSettingsShape = {
-  brand: {
-    store_name: string
-    logo_url?: string | null
-    tagline?: string
-  }
-  tokens: {
-    bg_canvas: string
-    bg_surface: string
-    bg_subtle: string
-    border_subtle: string
-    fg_primary: string
-    fg_muted: string
-    accent_primary: string
-    accent_hover: string
-    accent_soft: string
-    accent_foreground: string
-    announcement_bg: string
-    announcement_fg: string
-    border_radius_px: number
-    font_pair: "plus-jakarta-dm" | "outfit-dm" | "playfair-source"
-  }
-  announcement: {
-    enabled: boolean
-    text: string
-    href?: string
-  }
-  header: {
-    nav_links: { label: string; href: string }[]
-    show_search: boolean
-  }
-  hero: {
-    eyebrow: string
-    headline: string
-    subheadline: string
-    cta_label: string
-    cta_href: string
-    image_url: string
-    layout_variant: "ribbon_card" | "full_bleed" | "split_showcase"
-  }
-  editorial: {
-    title: string
-    body: string
-    image_url: string
-  }
-  footer: {
-    show_mindshop_signature: true
-    copyright_owner: string
-  }
-}
-
-type ValidationCheck = {
-  code: string
-  category: string
-  label: string
-  passed: boolean
-  detail: string
-  severity: "blocking" | "warning"
-}
-
-type ValidationReport = {
-  is_valid: boolean
-  score: number
-  checks: ValidationCheck[]
-  errors: string[]
-}
-
-type AdminThemeRelease = {
-  id: string
-  theme_id: string
-  version: string
-  name: string
-  description: string | null
-}
-
-type AdminPublication = {
-  id: string
-  publication_number: number
-  theme_id: string
-  theme_version: string
-  published_by: string
-  published_at: string
-}
-
-type AdminMystoreStore = {
-  id: string
-  name: string
-  slug: string
-  status: "active" | "suspended"
-  primary_domain: string
-  sales_channel_id?: string | null
-  default_country_code?: string | null
-  installation: {
-    id: string
-    theme_id: string
-    theme_version: string
-    published_revision: number
-    settings_json: ThemeSettingsShape
-    draft_settings_json: ThemeSettingsShape
-    sections_json: Record<string, unknown>[]
-    draft_sections_json: Record<string, unknown>[]
-    validation_report: ValidationReport | null
-  } | null
-  publications: AdminPublication[]
-}
-
-type BackendHealthResponse = {
-  cache: {
-    provider: "redis" | "memory"
-    memoryEntries: number
-  }
-  rate_limit: {
-    backend: "redis" | "memory"
-    activeBuckets: number
-    totalRequestsTracked: number
-    totalRateLimitedCount: number
-  }
-  queue: {
-    driver: "bullmq-redis" | "in-process"
-    queues: {
-      name: "theme-snapshots" | "wishlist-analytics" | "cart-recovery"
-      waiting: number
-      active: number
-      completed: number
-      failed: number
-    }[]
-  }
-}
-
-const RESERVED_SLUGS = new Set([
-  "myshop",
-  "mystore",
-  "lndpage",
-  "loja-nao-encontrada",
-  "not-found",
-  "admin",
-  "api",
-  "app",
-  "auth",
-  "checkout",
-  "login",
-  "register",
-  "dashboard",
-  "account",
-  "settings",
-])
-
-function slugifyAdminInput(raw: string): string {
-  const clean = raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48)
-  if (!clean) return ""
-  return RESERVED_SLUGS.has(clean) ? `loja-${clean}` : clean
-}
-
-function normalizeAdminNameKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/\s+/g, " ")
-}
-
-function validateAdminSlug(raw: string): {
-  valid: boolean
-  reason: string | null
-  hasUppercase: boolean
-  suggested: string
-} {
-  const trimmed = raw.trim()
-  const suggested = slugifyAdminInput(trimmed)
-  if (!trimmed) {
-    return {
-      valid: false,
-      reason: "Informe o slug da rota em letras minusculas.",
-      hasUppercase: false,
-      suggested,
-    }
-  }
-  if (/[A-Z]/.test(trimmed)) {
-    return {
-      valid: false,
-      reason: `O slug/URL aceita apenas letras minusculas (ex: ${suggested || "capshop"}). O nome da loja pode ter maiusculas (ex: CapShop), mas a URL e pesquisa usam minusculas.`,
-      hasUppercase: true,
-      suggested,
-    }
-  }
-  if (RESERVED_SLUGS.has(trimmed)) {
-    return {
-      valid: false,
-      reason: `O slug '${trimmed}' e reservado pela plataforma MyShop.`,
-      hasUppercase: false,
-      suggested: suggested || "loja-comercial",
-    }
-  }
-  if (
-    trimmed.length < 2 ||
-    trimmed.length > 48 ||
-    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)
-  ) {
-    return {
-      valid: false,
-      reason:
-        "Use apenas letras minusculas, numeros e hifens internos (2 a 48 caracteres).",
-      hasUppercase: false,
-      suggested,
-    }
-  }
-  return {
-    valid: true,
-    reason: null,
-    hasUppercase: false,
-    suggested: trimmed,
-  }
-}
-
-const STOREFRONT_BASE_URL =
-  import.meta.env.VITE_STOREFRONT_URL || "http://localhost:3000"
+const FOCUS_TABS: Array<{ id: CustomizerFocusSection; label: string }> = [
+  { id: "all", label: "Todos" },
+  { id: "announcement", label: "Anúncio" },
+  { id: "header", label: "Cabeçalho" },
+  { id: "hero", label: "Hero & Badges" },
+  { id: "catalog", label: "Catálogo" },
+  { id: "editorial", label: "Editorial" },
+]
 
 const ThemesStudioPage = () => {
   const queryClient = useQueryClient()
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null)
+  const [sidebarMode, setSidebarMode] = useState<SidebarMode>("sections")
+  const [focusSection, setFocusSection] =
+    useState<CustomizerFocusSection>("all")
+  const [viewport, setViewport] = useState<CustomizerViewport>("desktop")
+
   const [createOpen, setCreateOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [previewToken, setPreviewToken] = useState<string | null>(null)
-  const [previewMode, setPreviewMode] = useState<"published" | "draft">(
-    "published"
-  )
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [slugTouched, setSlugTouched] = useState(false)
   const [storeSearchQuery, setStoreSearchQuery] = useState("")
+
   const [newStore, setNewStore] = useState({
     name: "",
     slug: "",
     primary_domain: "",
-    default_country_code: "dk",
+    default_country_code: "ao",
   })
   const [editStoreForm, setEditStoreForm] = useState({
     name: "",
     slug: "",
     primary_domain: "",
-    default_country_code: "dk",
+    default_country_code: "ao",
   })
+
   const [draftSettings, setDraftSettings] =
     useState<ThemeSettingsShape | null>(null)
+  const [undoSnapshot, setUndoSnapshot] = useState<ThemeSettingsShape | null>(
+    null
+  )
   const [draftSections, setDraftSections] = useState<
     Record<string, unknown>[]
   >([])
   const [auditReport, setAuditReport] = useState<ValidationReport | null>(null)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
   const { data: storesData, isLoading: storesLoading } = useQuery({
     queryKey: ["mystore-stores"],
@@ -275,114 +99,147 @@ const ThemesStudioPage = () => {
       ),
   })
 
-  const { data: themesData } = useQuery({
-    queryKey: ["mystore-themes"],
-    queryFn: () =>
-      sdk.client.fetch<{ themes: AdminThemeRelease[] }>(
-        "/admin/mystore/themes"
-      ),
-  })
+  const stores = storesData?.stores ?? []
 
-  const { data: healthData } = useQuery({
-    queryKey: ["mystore-health"],
-    queryFn: () =>
-      sdk.client.fetch<BackendHealthResponse>("/admin/mystore/health"),
-    refetchInterval: 30_000,
-  })
-
-  const stores: AdminMystoreStore[] = storesData?.stores ?? []
-  const themes: AdminThemeRelease[] = themesData?.themes ?? []
-  const activeStore =
-    stores.find((s: AdminMystoreStore) => s.id === selectedStoreId) ??
-    stores[0] ??
-    null
-
-  const normalizedSearch = storeSearchQuery.trim().toLowerCase()
-  const filteredStores = normalizedSearch
-    ? stores.filter(
-        (store) =>
-          store.name.toLowerCase().includes(normalizedSearch) ||
-          store.slug.toLowerCase().includes(normalizedSearch)
-      )
-    : stores
-
-  const createCleanName = newStore.name.trim().replace(/\s+/g, " ")
-  const createNameConflict = createCleanName
-    ? stores.find(
-        (s) => normalizeAdminNameKey(s.name) === normalizeAdminNameKey(createCleanName)
-      ) ?? null
-    : null
-  const createSlugValidation = validateAdminSlug(newStore.slug)
-  const createSlugConflict =
-    createSlugValidation.valid &&
-    stores.some((s) => s.slug.toLowerCase() === newStore.slug.trim())
-  const canSubmitCreate =
-    createCleanName.length >= 2 &&
-    !createNameConflict &&
-    createSlugValidation.valid &&
-    !createSlugConflict &&
-    newStore.primary_domain.trim().length >= 3
-
-  const editCleanName = editStoreForm.name.trim().replace(/\s+/g, " ")
-  const editNameConflict =
-    activeStore && editCleanName
-      ? stores.find(
-          (s) =>
-            s.id !== activeStore.id &&
-            normalizeAdminNameKey(s.name) === normalizeAdminNameKey(editCleanName)
-        ) ?? null
-      : null
-  const editSlugValidation = validateAdminSlug(editStoreForm.slug)
-  const editSlugConflict =
-    Boolean(activeStore) &&
-    editSlugValidation.valid &&
-    stores.some(
-      (s) =>
-        s.id !== activeStore!.id &&
-        s.slug.toLowerCase() === editStoreForm.slug.trim()
+  const filteredStores = useMemo(() => {
+    const q = storeSearchQuery.trim().toLowerCase()
+    if (!q) return stores
+    return stores.filter(
+      (store) =>
+        store.name.toLowerCase().includes(q) ||
+        store.slug.toLowerCase().includes(q) ||
+        store.primary_domain.toLowerCase().includes(q)
     )
-  const canSubmitEdit =
-    Boolean(activeStore) &&
-    editCleanName.length >= 2 &&
-    !editNameConflict &&
-    editSlugValidation.valid &&
-    !editSlugConflict &&
-    editStoreForm.primary_domain.trim().length >= 3
+  }, [stores, storeSearchQuery])
+
+  const activeStore = useMemo(
+    () =>
+      stores.find((s) => s.id === selectedStoreId) ??
+      filteredStores[0] ??
+      stores[0] ??
+      null,
+    [stores, filteredStores, selectedStoreId]
+  )
+
+  useEffect(() => {
+    if (!activeStore?.installation) {
+      setDraftSettings(null)
+      setUndoSnapshot(null)
+      setDraftSections([])
+      setAuditReport(null)
+      setHasUnsavedChanges(false)
+      return
+    }
+    const cloned = structuredClone(activeStore.installation.draft_settings_json)
+    setDraftSettings(cloned)
+    setUndoSnapshot(structuredClone(cloned))
+    setDraftSections(
+      structuredClone(
+        unwrapSectionsList(activeStore.installation.draft_sections_json)
+      )
+    )
+    setAuditReport(activeStore.installation.validation_report)
+    setHasUnsavedChanges(false)
+  }, [
+    activeStore?.id,
+    activeStore?.installation?.theme_id,
+    activeStore?.installation?.published_revision,
+  ])
+
+  const updateDraftSettings = (next: ThemeSettingsShape) => {
+    setDraftSettings(next)
+    setHasUnsavedChanges(true)
+  }
+
+  const cleanedNewStoreName = newStore.name.trim().replace(/\s+/g, " ")
+  const newStoreNameConflict = useMemo(() => {
+    if (!cleanedNewStoreName) return null
+    const key = normalizeAdminNameKey(cleanedNewStoreName)
+    return stores.find((s) => normalizeAdminNameKey(s.name) === key) ?? null
+  }, [cleanedNewStoreName, stores])
+
+  const newSlugValidation = useMemo(
+    () => validateAdminSlug(newStore.slug),
+    [newStore.slug]
+  )
+  const newSlugConflict = useMemo(
+    () =>
+      Boolean(
+        newSlugValidation.valid &&
+          stores.some((s) => s.slug.toLowerCase() === newStore.slug.trim())
+      ),
+    [newSlugValidation.valid, newStore.slug, stores]
+  )
+  const canCreateStore = Boolean(
+    cleanedNewStoreName.length >= 2 &&
+      !newStoreNameConflict &&
+      newSlugValidation.valid &&
+      !newSlugConflict
+  )
+
+  const cleanedEditStoreName = editStoreForm.name.trim().replace(/\s+/g, " ")
+  const editStoreNameConflict = useMemo(() => {
+    if (!cleanedEditStoreName || !activeStore) return null
+    const key = normalizeAdminNameKey(cleanedEditStoreName)
+    return (
+      stores.find(
+        (s) => s.id !== activeStore.id && normalizeAdminNameKey(s.name) === key
+      ) ?? null
+    )
+  }, [cleanedEditStoreName, stores, activeStore])
+
+  const editSlugValidation = useMemo(
+    () => validateAdminSlug(editStoreForm.slug),
+    [editStoreForm.slug]
+  )
+  const editSlugConflict = useMemo(
+    () =>
+      Boolean(
+        activeStore &&
+          editSlugValidation.valid &&
+          stores.some(
+            (s) =>
+              s.id !== activeStore.id &&
+              s.slug.toLowerCase() === editStoreForm.slug.trim()
+          )
+      ),
+    [activeStore, editSlugValidation.valid, editStoreForm.slug, stores]
+  )
+  const canSaveEditStore = Boolean(
+    activeStore &&
+      cleanedEditStoreName.length >= 2 &&
+      !editStoreNameConflict &&
+      editSlugValidation.valid &&
+      !editSlugConflict
+  )
 
   const createStoreMutation = useMutation({
-    mutationFn: (payload: {
-      name: string
-      slug: string
-      primary_domain: string
-      default_country_code: string
-      theme_id: string
-      theme_version: string
-    }) =>
-      sdk.client.fetch<{ store?: AdminMystoreStore }>("/admin/mystore/stores", {
+    mutationFn: (payload: typeof newStore) =>
+      sdk.client.fetch<{ store: AdminMystoreStore }>("/admin/mystore/stores", {
         method: "POST",
         body: payload,
       }),
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      if (res?.store?.id) {
-        setSelectedStoreId(res.store.id)
-      }
-      toast.success("Loja criada com rota dedicada e tema Obsidian Noir")
+      toast.success(`Loja ${res.store.name} criada e provisionada.`)
       setCreateOpen(false)
       setSlugTouched(false)
       setNewStore({
         name: "",
         slug: "",
         primary_domain: "",
-        default_country_code: "dk",
+        default_country_code: "ao",
       })
+      setSelectedStoreId(res.store.id)
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-marketplace"] })
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Falha ao criar loja")
+      toast.error(err.message || "Falha ao criar loja.")
     },
   })
 
-  const editStoreMutation = useMutation({
+  const updateStoreMutation = useMutation({
     mutationFn: (payload: {
       storeId: string
       name: string
@@ -390,89 +247,58 @@ const ThemesStudioPage = () => {
       primary_domain: string
       default_country_code: string
     }) =>
-      sdk.client.fetch(`/admin/mystore/stores/${payload.storeId}`, {
-        method: "PATCH",
-        body: {
-          name: payload.name,
-          slug: payload.slug,
-          primary_domain: payload.primary_domain,
-          default_country_code: payload.default_country_code,
-        },
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      toast.success("Dados da loja sincronizados com backend e painel Admin")
+      sdk.client.fetch<{ store: AdminMystoreStore }>(
+        `/admin/mystore/stores/${payload.storeId}`,
+        {
+          method: "PATCH",
+          body: {
+            name: payload.name,
+            slug: payload.slug,
+            primary_domain: payload.primary_domain,
+            default_country_code: payload.default_country_code,
+          },
+        }
+      ),
+    onSuccess: (res) => {
+      toast.success(`Loja ${res.store.name} atualizada.`)
       setEditOpen(false)
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Falha ao atualizar loja")
+      toast.error(err.message || "Falha ao atualizar loja.")
     },
   })
 
   const toggleStatusMutation = useMutation({
-    mutationFn: (payload: { storeId: string; status: "active" | "suspended" }) =>
+    mutationFn: (payload: {
+      storeId: string
+      status: "active" | "suspended"
+    }) =>
       sdk.client.fetch(`/admin/mystore/stores/${payload.storeId}/status`, {
         method: "POST",
         body: { status: payload.status },
       }),
-    onSuccess: (_, vars) => {
+    onSuccess: () => {
+      toast.success("Estado da loja atualizado.")
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      toast.success(
-        vars.status === "active"
-          ? "Loja reativada com sucesso"
-          : "Loja suspensa temporariamente"
-      )
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Falha ao atualizar status da loja")
+      toast.error(err.message || "Falha ao alterar estado.")
     },
   })
 
   const syncStoresMutation = useMutation({
     mutationFn: () =>
-      sdk.client.fetch<{
-        synced_count: number
-        created_count: number
-        updated_count: number
-        channel_repaired_count: number
-      }>("/admin/mystore/stores/sync", {
+      sdk.client.fetch<{ synced_count: number }>("/admin/mystore/stores/sync", {
         method: "POST",
       }),
-    onSuccess: (summary) => {
+    onSuccess: (res) => {
+      toast.success(`Lojas sincronizadas (${res.synced_count}).`)
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      toast.success(
-        `Sincronizacao concluida (${summary.synced_count} lojas verificadas)`
-      )
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Falha ao sincronizar lojas")
-    },
-  })
-
-  const switchThemeMutation = useMutation({
-    mutationFn: (payload: {
-      storeId: string
-      theme_id: string
-      theme_version: string
-    }) =>
-      sdk.client.fetch(
-        `/admin/mystore/stores/${payload.storeId}/theme/switch`,
-        {
-          method: "POST",
-          body: {
-            theme_id: payload.theme_id,
-            theme_version: payload.theme_version,
-            publish_immediately: true,
-          },
-        }
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
-      toast.success("Tema aplicado mantendo a identidade MyShop")
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || "Falha ao trocar tema")
+      toast.error(err.message || "Falha ao sincronizar lojas.")
     },
   })
 
@@ -488,8 +314,16 @@ const ThemesStudioPage = () => {
           body: payload,
         }
       ),
-    onSuccess: (res: { valid: boolean; report: ValidationReport }) => {
+    onSuccess: (res) => {
       setAuditReport(res.report)
+      if (res.valid) {
+        toast.success(`Validação WCAG AA aprovada (${res.report.score}%).`)
+      } else {
+        toast.warning("Existem regras bloqueantes na auditoria.")
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Falha na validação do tema.")
     },
   })
 
@@ -509,877 +343,683 @@ const ThemesStudioPage = () => {
           },
         }
       ),
-    onSuccess: (res: { report: ValidationReport }) => {
+    onSuccess: (res) => {
       setAuditReport(res.report)
+      setHasUnsavedChanges(false)
+      if (draftSettings) {
+        setUndoSnapshot(structuredClone(draftSettings))
+      }
+      toast.success("Rascunho guardado na base de dados.")
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      toast.success("Rascunho validado e guardado")
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Rascunho rejeitado pelas regras MyShop")
+      toast.error(err.message || "Erro ao guardar rascunho.")
     },
   })
 
-  const publishMutation = useMutation({
-    mutationFn: (storeId: string) =>
-      sdk.client.fetch(`/admin/mystore/stores/${storeId}/theme/publish`, {
+  // Primary "Aplicar" mutation (Top-left CTA): persists draft + publishes immediately + revalidates storefront
+  const applyAndPublishMutation = useMutation({
+    mutationFn: async (payload: {
+      storeId: string
+      settings: ThemeSettingsShape
+      sections: Record<string, unknown>[]
+    }) => {
+      await sdk.client.fetch(
+        `/admin/mystore/stores/${payload.storeId}/theme/draft`,
+        {
+          method: "POST",
+          body: {
+            settings: payload.settings,
+            sections: payload.sections,
+          },
+        }
+      )
+      return sdk.client.fetch<{
+        publication: { publication_number: number }
+        report: ValidationReport
+      }>(`/admin/mystore/stores/${payload.storeId}/theme/publish`, {
         method: "POST",
-      }),
-    onSuccess: () => {
+      })
+    },
+    onSuccess: (res) => {
+      setAuditReport(res.report)
+      setHasUnsavedChanges(false)
+      if (draftSettings) {
+        setUndoSnapshot(structuredClone(draftSettings))
+      }
+      toast.success(
+        `Tema aplicado e publicado (Revisão #${res.publication.publication_number}). Todas as montras sincronizadas.`
+      )
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
-      setPreviewMode("published")
-      setPreviewToken(null)
-      toast.success("Snapshot publicado para a loja")
-      setDrawerOpen(false)
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Erro ao publicar tema")
+      toast.error(err.message || "Não foi possível aplicar as alterações.")
     },
   })
 
   const rollbackMutation = useMutation({
-    mutationFn: (payload: { storeId: string; publication_id: string }) =>
+    mutationFn: (payload: { storeId: string; publicationId: string }) =>
       sdk.client.fetch(
         `/admin/mystore/stores/${payload.storeId}/theme/rollback`,
         {
           method: "POST",
-          body: { publication_id: payload.publication_id },
+          body: { publication_id: payload.publicationId },
         }
       ),
     onSuccess: () => {
+      toast.success("Revisão anterior restaurada e publicada.")
+      setHistoryOpen(false)
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
-      queryClient.invalidateQueries({ queryKey: ["mystore-health"] })
-      toast.success("Versao anterior restaurada com novo snapshot")
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Falha ao restaurar versao")
+      toast.error(err.message || "Falha ao restaurar versão.")
     },
   })
 
-  const previewTokenMutation = useMutation({
-    mutationFn: (storeId: string) =>
-      sdk.client.fetch<{ preview_token: string }>(
-        `/admin/mystore/stores/${storeId}/preview-token`,
-        {
-          method: "POST",
-        }
-      ),
-    onSuccess: (res: { preview_token: string }) => {
-      setPreviewToken(res.preview_token)
-      setPreviewMode("draft")
-      toast.success("Pre-visualizacao segura de rascunho ativada")
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || "Nao foi possivel gerar token de preview")
-    },
-  })
-
-  const openEditor = (store: AdminMystoreStore) => {
-    if (!store.installation) return
-    setDraftSettings(store.installation.draft_settings_json)
-    setDraftSections(store.installation.draft_sections_json)
-    setAuditReport(store.installation.validation_report)
-    setDrawerOpen(true)
-  }
-
-  const openEditStore = (store: AdminMystoreStore) => {
-    setEditStoreForm({
-      name: store.name,
-      slug: store.slug,
-      primary_domain: store.primary_domain,
-      default_country_code: store.default_country_code || "dk",
-    })
-    setEditOpen(true)
-  }
-
-  const activeCountryCode = activeStore?.default_country_code || "dk"
-  const canonicalPath = activeStore
-    ? `/${activeStore.slug}/${activeCountryCode}`
-    : ""
-  const canonicalFullUrl = activeStore
-    ? `${STOREFRONT_BASE_URL}${canonicalPath}`
-    : ""
-
-  const iframeSrc = activeStore
-    ? previewMode === "draft" && previewToken
-      ? `${canonicalFullUrl}?preview=draft&preview_token=${encodeURIComponent(previewToken)}`
-      : canonicalFullUrl
-    : ""
+  const activeLiveUrl = activeStore
+    ? `${STOREFRONT_BASE_URL}/${activeStore.slug}/${activeStore.default_country_code || "ao"}`
+    : STOREFRONT_BASE_URL
 
   return (
-    <div className="flex flex-col gap-y-4">
-      <Container className="divide-y p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div>
-            <Heading level="h1">Estudio de Temas e Lojas MyShop</Heading>
-            <Text size="small" className="text-ui-fg-subtle">
-              Gestao multi-tenant com rotas dedicadas por loja, canais isolados
-              e validacao WCAG AA.
-            </Text>
+    <div className="flex flex-col gap-4 rounded-3xl bg-[#FAF9F7] p-5">
+      {/* Top Shopify Customizer Bar with "Aplicar" button in top-left */}
+      <Container className="rounded-3xl border-0 bg-white px-5 py-4 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Top-Left: Primary "Aplicar" CTA + Undo + Save Draft */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              size="small"
+              data-testid="admin-theme-apply-top-left"
+              className="rounded-xl bg-[#1F2937] px-4 text-white hover:bg-[#111827]"
+              disabled={!activeStore || !draftSettings}
+              isLoading={applyAndPublishMutation.isPending}
+              onClick={() => {
+                if (!activeStore || !draftSettings) return
+                applyAndPublishMutation.mutate({
+                  storeId: activeStore.id,
+                  settings: draftSettings,
+                  sections: draftSections,
+                })
+              }}
+            >
+              <CheckCircleSolid className="h-3.5 w-3.5" />
+              Aplicar
+            </Button>
+
+            <Button
+              size="small"
+              variant="secondary"
+              className="rounded-xl"
+              disabled={
+                !activeStore ||
+                !draftSettings ||
+                saveDraftMutation.isPending ||
+                applyAndPublishMutation.isPending
+              }
+              isLoading={saveDraftMutation.isPending}
+              onClick={() => {
+                if (!activeStore || !draftSettings) return
+                saveDraftMutation.mutate({
+                  storeId: activeStore.id,
+                  settings: draftSettings,
+                  sections: draftSections,
+                })
+              }}
+            >
+              Guardar Rascunho
+            </Button>
+
+            {hasUnsavedChanges && undoSnapshot && (
+              <Button
+                size="small"
+                variant="secondary"
+                className="rounded-xl"
+                onClick={() => {
+                  setDraftSettings(structuredClone(undoSnapshot))
+                  setHasUnsavedChanges(false)
+                }}
+              >
+                Desfazer
+              </Button>
+            )}
+
+            <div className="ml-1 hidden h-5 w-[1px] bg-[#E4E4E7] md:block" />
+
+            <div className="hidden flex-col md:flex">
+              <div className="flex items-center gap-2">
+                <Text size="small" weight="plus" className="text-[#1A1C20]">
+                  {activeStore?.name ?? "Editor MyShop"}
+                </Text>
+                <span className="text-[11px] font-medium text-[#5A606D] tabular-nums">
+                  {activeStore?.installation?.theme_id || "—"} · Rev #
+                  {activeStore?.installation?.published_revision ?? 0}
+                </span>
+              </div>
+              <Text size="xsmall" className="text-[11px] text-[#6B7280]">
+                {hasUnsavedChanges
+                  ? "Alterações pendentes no rascunho"
+                  : "Sincronizado com a montra pública"}
+              </Text>
+            </div>
           </div>
+
+          {/* Center/Right: Store Selector, Viewport Switcher & Management */}
           <div className="flex flex-wrap items-center gap-2">
-            {stores.length > 0 && activeStore && (
-              <>
-                <Input
-                  size="small"
-                  value={storeSearchQuery}
-                  onChange={(e) => setStoreSearchQuery(e.target.value)}
-                  placeholder="Pesquisar loja (ex: capshop)"
-                  className="w-48"
-                />
+            {/* Viewport Toggle */}
+            <div className="flex items-center rounded-xl bg-[#F6F6F4] p-1">
+              <button
+                type="button"
+                title="Prévia Desktop"
+                onClick={() => setViewport("desktop")}
+                className={`flex h-7 w-8 items-center justify-center rounded-lg transition-colors ${
+                  viewport === "desktop"
+                    ? "bg-white text-[#1A1C20] shadow-xs"
+                    : "text-[#6B7280] hover:text-[#1A1C20]"
+                }`}
+              >
+                <ComputerDesktop className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Prévia Telemóvel"
+                onClick={() => setViewport("mobile")}
+                className={`flex h-7 w-8 items-center justify-center rounded-lg transition-colors ${
+                  viewport === "mobile"
+                    ? "bg-white text-[#1A1C20] shadow-xs"
+                    : "text-[#6B7280] hover:text-[#1A1C20]"
+                }`}
+              >
+                <Phone className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {stores.length > 0 && (
+              <div className="w-44">
                 <Select
-                  value={activeStore.id}
-                  onValueChange={(value) => {
-                    setSelectedStoreId(value)
-                    setPreviewMode("published")
-                    setPreviewToken(null)
-                  }}
+                  value={activeStore?.id ?? ""}
+                  onValueChange={(value) => setSelectedStoreId(value)}
                 >
-                  <Select.Trigger>
+                  <Select.Trigger className="rounded-xl bg-[#F6F6F4]">
                     <Select.Value placeholder="Selecionar loja" />
                   </Select.Trigger>
                   <Select.Content>
-                    {filteredStores.length > 0 ? (
-                      filteredStores.map((store: AdminMystoreStore) => (
-                        <Select.Item key={store.id} value={store.id}>
-                          {store.name} (/{store.slug})
-                        </Select.Item>
-                      ))
-                    ) : (
-                      <div className="px-3 py-2 text-xs text-ui-fg-subtle">
-                        Nenhuma loja para &quot;{storeSearchQuery}&quot;
-                      </div>
-                    )}
+                    {stores.map((store) => (
+                      <Select.Item key={store.id} value={store.id}>
+                        {store.name}
+                      </Select.Item>
+                    ))}
                   </Select.Content>
                 </Select>
-              </>
+              </div>
             )}
+
             <Button
               size="small"
               variant="secondary"
-              isLoading={syncStoresMutation.isPending}
-              onClick={() => syncStoresMutation.mutate()}
+              className="rounded-xl"
+              onClick={() => setHistoryOpen(true)}
             >
-              Sincronizar Lojas
+              Histórico
             </Button>
+
             <Button
               size="small"
               variant="secondary"
+              className="rounded-xl"
               onClick={() => setCreateOpen(true)}
             >
+              <Plus className="h-3.5 w-3.5" />
               Nova Loja
             </Button>
+
+            <a
+              href={activeLiveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#F6F6F4] px-3 py-1.5 text-xs font-medium text-[#1A1C20] hover:bg-[#EAEAE6]"
+            >
+              <span>Abrir Loja</span>
+              <ArrowUpRightOnBox className="h-3.5 w-3.5" />
+            </a>
           </div>
         </div>
 
-        {storesLoading ? (
-          <div className="px-6 py-8">
-            <Text size="small" className="text-ui-fg-subtle">
-              Carregando lojas e temas...
-            </Text>
-          </div>
-        ) : activeStore ? (
-          <div className="grid grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
-            <div className="flex flex-col gap-y-4 lg:col-span-5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Text size="small" weight="plus">
-                      {activeStore.name}
-                    </Text>
-                    <Badge
-                      color={activeStore.status === "active" ? "green" : "red"}
-                    >
-                      {activeStore.status === "active" ? "Ativa" : "Suspensa"}
-                    </Badge>
-                  </div>
-                  <Text size="small" className="text-ui-fg-subtle truncate">
-                    Rota: {canonicalPath} · {activeStore.primary_domain}
-                  </Text>
-                </div>
-                <Badge color="grey">
-                  {activeStore.installation?.theme_id || "obsidian-noir"}@
-                  {activeStore.installation?.theme_version || "1.0.0"}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
+        {/* Store Operations Bar */}
+        {activeStore && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F1EE] pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-56">
+                <Input
                   size="small"
-                  onClick={() => openEditor(activeStore)}
-                  disabled={!activeStore.installation}
-                >
-                  Personalizar Tema
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  isLoading={publishMutation.isPending}
-                  onClick={() => publishMutation.mutate(activeStore.id)}
-                >
-                  Publicar Rascunho
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  isLoading={previewTokenMutation.isPending}
-                  onClick={() => {
-                    if (previewMode === "draft") {
-                      setPreviewMode("published")
-                      setPreviewToken(null)
-                    } else {
-                      previewTokenMutation.mutate(activeStore.id)
-                    }
-                  }}
-                >
-                  {previewMode === "draft"
-                    ? "Ver Publicado"
-                    : "Preview Rascunho"}
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  onClick={() => openEditStore(activeStore)}
-                >
-                  Editar Loja
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  isLoading={toggleStatusMutation.isPending}
-                  onClick={() =>
-                    toggleStatusMutation.mutate({
-                      storeId: activeStore.id,
-                      status:
-                        activeStore.status === "active"
-                          ? "suspended"
-                          : "active",
-                    })
-                  }
-                >
-                  {activeStore.status === "active" ? "Suspender" : "Ativar"}
-                </Button>
-              </div>
-
-              <div className="flex flex-col gap-y-2 border-t pt-4">
-                <Text size="small" weight="plus">
-                  Temas Oficiais Homologados
-                </Text>
-                {themes.map((theme: AdminThemeRelease) => {
-                  const isCurrent =
-                    activeStore.installation?.theme_id === theme.theme_id &&
-                    activeStore.installation?.theme_version === theme.version
-                  return (
-                    <div
-                      key={theme.id}
-                      className="flex items-center justify-between rounded-md border p-3"
-                    >
-                      <div>
-                        <Text size="small" weight="plus">
-                          {theme.name} ({theme.version})
-                        </Text>
-                        <Text size="small" className="text-ui-fg-subtle">
-                          {theme.description}
-                        </Text>
-                      </div>
-                      <Button
-                        size="small"
-                        variant={isCurrent ? "secondary" : "primary"}
-                        disabled={isCurrent || switchThemeMutation.isPending}
-                        onClick={() =>
-                          switchThemeMutation.mutate({
-                            storeId: activeStore.id,
-                            theme_id: theme.theme_id,
-                            theme_version: theme.version,
-                          })
-                        }
-                      >
-                        {isCurrent ? "Ativo" : "Aplicar"}
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <div className="flex flex-col gap-y-2 border-t pt-4">
-                <Text size="small" weight="plus">
-                  Historico de Publicacoes Imutaveis
-                </Text>
-                {activeStore.publications
-                  .slice(0, 4)
-                  .map((pub: AdminPublication) => (
-                    <div
-                      key={pub.id}
-                      className="flex items-center justify-between rounded-md border px-3 py-2"
-                    >
-                      <div>
-                        <Text size="small" weight="plus">
-                          Revisao #{pub.publication_number} - {pub.theme_id}
-                        </Text>
-                        <Text size="small" className="text-ui-fg-subtle">
-                          Por {pub.published_by}
-                        </Text>
-                      </div>
-                      <Button
-                        size="small"
-                        variant="secondary"
-                        disabled={rollbackMutation.isPending}
-                        onClick={() =>
-                          rollbackMutation.mutate({
-                            storeId: activeStore.id,
-                            publication_id: pub.id,
-                          })
-                        }
-                      >
-                        Restaurar
-                      </Button>
-                    </div>
-                  ))}
-              </div>
-
-              {healthData && (
-                <div className="flex flex-col gap-y-2 border-t pt-4">
-                  <div className="flex items-center justify-between">
-                    <Text size="small" weight="plus">
-                      Infraestrutura Backend
-                    </Text>
-                    <Badge color="green">
-                      Cache: {healthData.cache.provider} | Filas:{" "}
-                      {healthData.queue.driver}
-                    </Badge>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {healthData.queue.queues.map(
-                      (q: BackendHealthResponse["queue"]["queues"][number]) => (
-                        <div key={q.name} className="rounded-md border p-2">
-                          <Text size="xsmall" weight="plus">
-                            {q.name}
-                          </Text>
-                          <Text size="xsmall" className="text-ui-fg-subtle">
-                            OK: {q.completed} | Falhas: {q.failed}
-                          </Text>
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-y-2 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Text size="small" weight="plus">
-                  Preview ao Vivo por Lojista (
-                  {previewMode === "draft" ? "Rascunho Assinado" : "Publicado"})
-                </Text>
-                <div className="flex items-center gap-3">
-                  <Text size="small" className="text-ui-fg-subtle">
-                    Rota: {canonicalPath}
-                  </Text>
-                  <a
-                    href={canonicalFullUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-ui-fg-interactive hover:underline"
-                  >
-                    <span>Abrir loja</span>
-                    <ArrowUpRightOnBox className="h-3.5 w-3.5" />
-                  </a>
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-lg border bg-ui-bg-subtle">
-                <iframe
-                  key={`${activeStore.slug}-${activeStore.installation?.published_revision ?? 1}-${previewMode}-${previewToken ?? "pub"}`}
-                  title={`Preview ${activeStore.name}`}
-                  src={iframeSrc}
-                  className="h-[540px] w-full border-0"
+                  placeholder="Filtrar loja (ex: capshop)"
+                  value={storeSearchQuery}
+                  onChange={(e) => setStoreSearchQuery(e.target.value)}
                 />
               </div>
+              <span className="text-xs text-[#5A606D]">
+                Rota pública:{" "}
+                <code className="rounded bg-[#F6F6F4] px-1.5 py-0.5 text-[11px] text-[#1A1C20]">
+                  /{activeStore.slug}
+                </code>
+              </span>
             </div>
-          </div>
-        ) : (
-          <div className="px-6 py-8">
-            <Text size="small" className="text-ui-fg-subtle">
-              Nenhuma loja multi-tenant encontrada.
-            </Text>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/marketplace">
+                <Button size="small" variant="secondary" className="rounded-xl">
+                  Trocar no Marketplace
+                </Button>
+              </Link>
+              <Button
+                size="small"
+                variant="secondary"
+                className="rounded-xl"
+                onClick={() => {
+                  setEditStoreForm({
+                    name: activeStore.name,
+                    slug: activeStore.slug,
+                    primary_domain: activeStore.primary_domain,
+                    default_country_code:
+                      activeStore.default_country_code || "ao",
+                  })
+                  setEditOpen(true)
+                }}
+              >
+                Editar Loja
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                className="rounded-xl"
+                isLoading={toggleStatusMutation.isPending}
+                onClick={() =>
+                  toggleStatusMutation.mutate({
+                    storeId: activeStore.id,
+                    status:
+                      activeStore.status === "active" ? "suspended" : "active",
+                  })
+                }
+              >
+                {activeStore.status === "active" ? "Suspender" : "Reativar"}
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                className="rounded-xl"
+                isLoading={syncStoresMutation.isPending}
+                onClick={() => syncStoresMutation.mutate()}
+              >
+                <ArrowPath className="h-3.5 w-3.5" />
+                Sincronizar
+              </Button>
+            </div>
           </div>
         )}
       </Container>
 
+      {/* Main Split Customizer: Shopify Sidebar + Isolated Theme Element Previews */}
+      {storesLoading ? (
+        <Container className="rounded-3xl border-0 bg-white p-8">
+          <Text size="small" className="text-[#5A606D]">
+            A carregar editor de temas MyShop...
+          </Text>
+        </Container>
+      ) : !activeStore || !draftSettings ? (
+        <Container className="rounded-3xl border-0 bg-white p-8">
+          <Heading level="h2" className="text-base font-semibold text-[#1A1C20]">
+            Nenhuma loja ativa selecionada
+          </Heading>
+          <Text size="small" className="mt-1 text-[#5A606D]">
+            Crie a primeira loja ou sincronize os canais existentes para abrir o
+            personalizador visual.
+          </Text>
+          <div className="mt-4 flex gap-2">
+            <Button
+              size="small"
+              className="rounded-xl bg-[#1F2937] text-white"
+              onClick={() => setCreateOpen(true)}
+            >
+              Criar Primeira Loja
+            </Button>
+            <Button
+              size="small"
+              variant="secondary"
+              className="rounded-xl"
+              onClick={() => syncStoresMutation.mutate()}
+            >
+              Sincronizar Lojas
+            </Button>
+          </div>
+        </Container>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Left: Shopify OS 2.0-style Sidebar Switcher */}
+          <div className="lg:col-span-4 xl:col-span-4">
+            <ThemeCustomizerSidebar
+              mode={sidebarMode}
+              onModeChange={setSidebarMode}
+              focusSection={focusSection}
+              onFocusSectionChange={setFocusSection}
+              settings={draftSettings}
+              onChange={updateDraftSettings}
+              storeSlug={activeStore.slug}
+              auditReport={auditReport}
+              revalidating={validateDraftMutation.isPending}
+              onRevalidate={() =>
+                validateDraftMutation.mutate({
+                  settings: draftSettings,
+                  sections: draftSections,
+                })
+              }
+            />
+          </div>
+
+          {/* Right: Isolated Focused Theme Previews (No Full Site Embed) */}
+          <div className="flex flex-col gap-4 lg:col-span-8 xl:col-span-8">
+            <Container className="rounded-3xl border-0 bg-white p-4 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <Text size="small" weight="plus" className="text-[#1A1C20]">
+                    Prévias Focadas por Elemento
+                  </Text>
+                  <Text size="xsmall" className="text-[#5A606D]">
+                    Clique em qualquer bloco abaixo para editar textos, badges,
+                    cabeçalho e tokens sem carregar a loja inteira.
+                  </Text>
+                </div>
+                <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#F6F6F4] p-1">
+                  {FOCUS_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFocusSection(tab.id)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                        focusSection === tab.id
+                          ? "bg-white text-[#1A1C20] shadow-xs"
+                          : "text-[#5A606D] hover:text-[#1A1C20]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </Container>
+
+            <div className="rounded-3xl bg-[#F2F1EE] p-5">
+              <ThemePreviewCanvas
+                settings={draftSettings}
+                focusSection={focusSection}
+                viewport={viewport}
+                onSelectSection={(sec) => {
+                  setSidebarMode("sections")
+                  setFocusSection(sec)
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Nova Loja */}
       <FocusModal open={createOpen} onOpenChange={setCreateOpen}>
         <FocusModal.Content>
           <FocusModal.Header>
-            <div className="flex items-center justify-end gap-x-2">
-              <FocusModal.Close asChild>
-                <Button size="small" variant="secondary">
-                  Cancelar
-                </Button>
-              </FocusModal.Close>
-              <Button
-                size="small"
-                isLoading={createStoreMutation.isPending}
-                disabled={!canSubmitCreate || createStoreMutation.isPending}
-                onClick={() => {
-                  if (createNameConflict) {
-                    toast.error(
-                      `O nome '${createCleanName}' ja esta em uso por '${createNameConflict.name}'.`
-                    )
-                    return
-                  }
-                  if (!createSlugValidation.valid) {
-                    toast.error(createSlugValidation.reason || "Slug invalido.")
-                    return
-                  }
-                  if (createSlugConflict) {
-                    toast.error(
-                      `O slug '/${newStore.slug}' ja esta em uso por outra loja.`
-                    )
-                    return
-                  }
-                  createStoreMutation.mutate({
-                    ...newStore,
-                    name: createCleanName,
-                    slug: newStore.slug.trim(),
-                    theme_id: "obsidian-noir",
-                    theme_version: "1.0.0",
-                  })
-                }}
-              >
-                Criar Loja com Obsidian Noir
-              </Button>
-            </div>
+            <Heading level="h2">Criar Nova Loja Multi-Tenant</Heading>
           </FocusModal.Header>
-          <FocusModal.Body className="p-6">
-            <div className="mx-auto flex max-w-md flex-col gap-y-4">
-              <Heading level="h2">Provisionar Novo Lojista</Heading>
-              <div className="flex flex-col gap-y-2">
-                <Label>Nome da Loja</Label>
-                <Input
-                  value={newStore.name}
-                  onChange={(e) => {
-                    const name = e.target.value
-                    const autoSlug = slugifyAdminInput(name)
-                    setNewStore((prev) => ({
-                      ...prev,
-                      name,
-                      slug: slugTouched ? prev.slug : autoSlug,
-                      primary_domain: slugTouched
-                        ? prev.primary_domain
-                        : autoSlug
-                          ? `${autoSlug}.myshop.local`
-                          : "",
-                    }))
-                  }}
-                  placeholder="Ex.: CapShop"
-                />
-                {createNameConflict ? (
-                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
-                    O nome &quot;{createCleanName}&quot; ja esta em uso por{" "}
-                    &quot;{createNameConflict.name}&quot;. Escolha outro nome para
-                    continuar.
-                  </Text>
-                ) : (
-                  <Text size="xsmall" className="text-ui-fg-subtle">
-                    Pode usar maiusculas no nome exibido (ex: CapShop). Cada
-                    loja deve ter um nome exclusivo.
-                  </Text>
-                )}
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>
-                  Slug da Rota (/{newStore.slug ? newStore.slug.toLowerCase() : "capshop"})
-                </Label>
-                <Input
-                  value={newStore.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true)
-                    const nextSlug = e.target.value.replace(/[^a-zA-Z0-9-]/g, "")
-                    const lowerSlug = nextSlug.toLowerCase()
-                    setNewStore((prev) => ({
-                      ...prev,
-                      slug: nextSlug,
-                      primary_domain: lowerSlug
-                        ? `${lowerSlug}.myshop.local`
-                        : prev.primary_domain,
-                    }))
-                  }}
-                  placeholder="capshop (apenas minusculas)"
-                />
-                {!createSlugValidation.valid && newStore.slug.length > 0 ? (
-                  <div className="flex flex-col gap-1" role="alert">
-                    <Text size="xsmall" className="text-ui-fg-error">
-                      {createSlugValidation.reason}
-                    </Text>
-                    {createSlugValidation.hasUppercase &&
-                      createSlugValidation.suggested && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNewStore((prev) => ({
-                              ...prev,
-                              slug: createSlugValidation.suggested,
-                              primary_domain: `${createSlugValidation.suggested}.myshop.local`,
-                            }))
-                          }
-                          className="self-start text-xs font-medium text-ui-fg-interactive hover:underline"
-                        >
-                          Usar em minusculas ({createSlugValidation.suggested})
-                        </button>
-                      )}
-                  </div>
-                ) : createSlugConflict ? (
-                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
-                    O slug &apos;{newStore.slug}&apos; ja esta em uso por outra
-                    loja.
-                  </Text>
-                ) : (
-                  <Text size="xsmall" className="text-ui-fg-subtle">
-                    Na URL e na pesquisa aceita apenas minusculas (ex: /capshop).
-                    O slug reservado &apos;myshop&apos; e bloqueado.
-                  </Text>
-                )}
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>Dominio Principal</Label>
-                <Input
-                  value={newStore.primary_domain}
-                  onChange={(e) =>
-                    setNewStore({ ...newStore, primary_domain: e.target.value })
-                  }
-                  placeholder="mar-azul-studio.myshop.local"
-                />
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>Pais Padrao (ISO 2 letras)</Label>
-                <Input
-                  value={newStore.default_country_code}
-                  maxLength={2}
-                  onChange={(e) =>
-                    setNewStore({
-                      ...newStore,
-                      default_country_code: e.target.value
-                        .toLowerCase()
-                        .slice(0, 2),
-                    })
-                  }
-                  placeholder="dk"
-                />
-              </div>
+          <FocusModal.Body className="flex flex-col gap-4 p-6">
+            <div className="flex flex-col gap-1.5">
+              <Label>Nome da Loja (aceita maiúsculas, ex: CapShop)</Label>
+              <Input
+                value={newStore.name}
+                placeholder="Ex: CapShop"
+                onChange={(e) => {
+                  const nextName = e.target.value
+                  const autoSlug = slugifyAdminInput(nextName)
+                  setNewStore((p) => ({
+                    ...p,
+                    name: nextName,
+                    slug: slugTouched ? p.slug : autoSlug,
+                    primary_domain: slugTouched
+                      ? p.primary_domain
+                      : autoSlug
+                        ? `${autoSlug}.myshop.local`
+                        : "",
+                  }))
+                }}
+              />
+              {newStoreNameConflict && (
+                <Text size="xsmall" className="text-red-600">
+                  O nome &quot;{cleanedNewStoreName}&quot; já está em uso por{" "}
+                  &quot;{newStoreNameConflict.name}&quot;.
+                </Text>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>Slug da URL (apenas minúsculas, ex: capshop)</Label>
+              <Input
+                value={newStore.slug}
+                placeholder="capshop"
+                onChange={(e) => {
+                  setSlugTouched(true)
+                  setNewStore((p) => ({
+                    ...p,
+                    slug: e.target.value.replace(/[^a-zA-Z0-9-]/g, ""),
+                  }))
+                }}
+              />
+              {!newSlugValidation.valid && (
+                <Text size="xsmall" className="text-red-600">
+                  {newSlugValidation.reason}
+                </Text>
+              )}
+              {newSlugConflict && (
+                <Text size="xsmall" className="text-red-600">
+                  O slug &apos;{newStore.slug}&apos; já está em uso.
+                </Text>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>Domínio Principal</Label>
+              <Input
+                value={newStore.primary_domain}
+                placeholder="capshop.myshop.local"
+                onChange={(e) =>
+                  setNewStore((p) => ({ ...p, primary_domain: e.target.value }))
+                }
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>País Padrão (ISO 2)</Label>
+              <Input
+                value={newStore.default_country_code}
+                maxLength={2}
+                onChange={(e) =>
+                  setNewStore((p) => ({
+                    ...p,
+                    default_country_code: e.target.value.toLowerCase(),
+                  }))
+                }
+              />
             </div>
           </FocusModal.Body>
+          <FocusModal.Footer>
+            <Button
+              variant="secondary"
+              onClick={() => setCreateOpen(false)}
+              className="rounded-xl"
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="rounded-xl bg-[#1F2937] text-white"
+              disabled={!canCreateStore}
+              isLoading={createStoreMutation.isPending}
+              onClick={() =>
+                createStoreMutation.mutate({
+                  ...newStore,
+                  name: cleanedNewStoreName,
+                  slug: newStore.slug.trim(),
+                })
+              }
+            >
+              Provisionar Loja
+            </Button>
+          </FocusModal.Footer>
         </FocusModal.Content>
       </FocusModal>
 
+      {/* Modal: Editar Loja */}
       <FocusModal open={editOpen} onOpenChange={setEditOpen}>
         <FocusModal.Content>
           <FocusModal.Header>
-            <div className="flex items-center justify-end gap-x-2">
-              <FocusModal.Close asChild>
-                <Button size="small" variant="secondary">
-                  Cancelar
-                </Button>
-              </FocusModal.Close>
-              <Button
-                size="small"
-                isLoading={editStoreMutation.isPending}
-                disabled={!canSubmitEdit || editStoreMutation.isPending}
-                onClick={() => {
-                  if (!activeStore) return
-                  if (editNameConflict) {
-                    toast.error(
-                      `O nome '${editCleanName}' ja esta em uso por '${editNameConflict.name}'.`
-                    )
-                    return
-                  }
-                  if (!editSlugValidation.valid) {
-                    toast.error(editSlugValidation.reason || "Slug invalido.")
-                    return
-                  }
-                  if (editSlugConflict) {
-                    toast.error(
-                      `O slug '/${editStoreForm.slug}' ja esta em uso.`
-                    )
-                    return
-                  }
-                  editStoreMutation.mutate({
-                    storeId: activeStore.id,
-                    ...editStoreForm,
-                    name: editCleanName,
-                    slug: editStoreForm.slug.trim(),
-                  })
-                }}
-              >
-                Guardar e Sincronizar
-              </Button>
-            </div>
+            <Heading level="h2">Editar Dados da Loja</Heading>
           </FocusModal.Header>
-          <FocusModal.Body className="p-6">
-            <div className="mx-auto flex max-w-md flex-col gap-y-4">
-              <Heading level="h2">Editar Dados da Loja</Heading>
-              <div className="flex flex-col gap-y-2">
-                <Label>Nome da Loja</Label>
-                <Input
-                  value={editStoreForm.name}
-                  onChange={(e) =>
-                    setEditStoreForm({
-                      ...editStoreForm,
-                      name: e.target.value,
-                    })
-                  }
-                />
-                {editNameConflict && (
-                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
-                    O nome &quot;{editCleanName}&quot; ja esta em uso por{" "}
-                    &quot;{editNameConflict.name}&quot;. Escolha outro nome.
-                  </Text>
-                )}
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>Slug da Rota (/{editStoreForm.slug.toLowerCase()})</Label>
-                <Input
-                  value={editStoreForm.slug}
-                  onChange={(e) =>
-                    setEditStoreForm({
-                      ...editStoreForm,
-                      slug: e.target.value.replace(/[^a-zA-Z0-9-]/g, ""),
-                    })
-                  }
-                />
-                {!editSlugValidation.valid ? (
-                  <div className="flex flex-col gap-1" role="alert">
-                    <Text size="xsmall" className="text-ui-fg-error">
-                      {editSlugValidation.reason}
-                    </Text>
-                    {editSlugValidation.hasUppercase &&
-                      editSlugValidation.suggested && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditStoreForm((prev) => ({
-                              ...prev,
-                              slug: editSlugValidation.suggested,
-                            }))
-                          }
-                          className="self-start text-xs font-medium text-ui-fg-interactive hover:underline"
-                        >
-                          Usar em minusculas ({editSlugValidation.suggested})
-                        </button>
-                      )}
-                  </div>
-                ) : editSlugConflict ? (
-                  <Text size="xsmall" className="text-ui-fg-error" role="alert">
-                    O slug &apos;{editStoreForm.slug}&apos; ja esta em uso por
-                    outra loja.
-                  </Text>
-                ) : (
-                  <Text size="xsmall" className="text-ui-fg-subtle">
-                    O slug da URL aceita apenas letras minusculas, numeros e
-                    hifens.
-                  </Text>
-                )}
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>Dominio Principal</Label>
-                <Input
-                  value={editStoreForm.primary_domain}
-                  onChange={(e) =>
-                    setEditStoreForm({
-                      ...editStoreForm,
-                      primary_domain: e.target.value,
-                    })
-                  }
-                />
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <Label>Pais Padrao (ISO 2 letras)</Label>
-                <Input
-                  value={editStoreForm.default_country_code}
-                  maxLength={2}
-                  onChange={(e) =>
-                    setEditStoreForm({
-                      ...editStoreForm,
-                      default_country_code: e.target.value
-                        .toLowerCase()
-                        .slice(0, 2),
-                    })
-                  }
-                />
-              </div>
+          <FocusModal.Body className="flex flex-col gap-4 p-6">
+            <div className="flex flex-col gap-1.5">
+              <Label>Nome da Loja</Label>
+              <Input
+                value={editStoreForm.name}
+                onChange={(e) =>
+                  setEditStoreForm((p) => ({ ...p, name: e.target.value }))
+                }
+              />
+              {editStoreNameConflict && (
+                <Text size="xsmall" className="text-red-600">
+                  Este nome já pertence à loja &quot;{editStoreNameConflict.name}
+                  &quot;.
+                </Text>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>Slug (apenas minúsculas)</Label>
+              <Input
+                value={editStoreForm.slug}
+                onChange={(e) =>
+                  setEditStoreForm((p) => ({
+                    ...p,
+                    slug: e.target.value.replace(/[^a-zA-Z0-9-]/g, ""),
+                  }))
+                }
+              />
+              {!editSlugValidation.valid && (
+                <Text size="xsmall" className="text-red-600">
+                  {editSlugValidation.reason}
+                </Text>
+              )}
+              {editSlugConflict && (
+                <Text size="xsmall" className="text-red-600">
+                  Slug já em uso por outra loja.
+                </Text>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>Domínio</Label>
+              <Input
+                value={editStoreForm.primary_domain}
+                onChange={(e) =>
+                  setEditStoreForm((p) => ({
+                    ...p,
+                    primary_domain: e.target.value,
+                  }))
+                }
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>País Padrão (ISO 2)</Label>
+              <Input
+                value={editStoreForm.default_country_code}
+                maxLength={2}
+                onChange={(e) =>
+                  setEditStoreForm((p) => ({
+                    ...p,
+                    default_country_code: e.target.value.toLowerCase(),
+                  }))
+                }
+              />
             </div>
           </FocusModal.Body>
+          <FocusModal.Footer>
+            <Button
+              variant="secondary"
+              onClick={() => setEditOpen(false)}
+              className="rounded-xl"
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="rounded-xl bg-[#1F2937] text-white"
+              disabled={!canSaveEditStore}
+              isLoading={updateStoreMutation.isPending}
+              onClick={() => {
+                if (!activeStore) return
+                updateStoreMutation.mutate({
+                  storeId: activeStore.id,
+                  name: cleanedEditStoreName,
+                  slug: editStoreForm.slug.trim(),
+                  primary_domain: editStoreForm.primary_domain.trim(),
+                  default_country_code:
+                    editStoreForm.default_country_code.trim() || "ao",
+                })
+              }}
+            >
+              Guardar Alterações
+            </Button>
+          </FocusModal.Footer>
         </FocusModal.Content>
       </FocusModal>
 
-      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+      {/* Drawer: Histórico de Publicações e Rollback */}
+      <Drawer open={historyOpen} onOpenChange={setHistoryOpen}>
         <Drawer.Content>
           <Drawer.Header>
-            <Drawer.Title>Editar Rascunho com Regras MyShop</Drawer.Title>
+            <Drawer.Title>Histórico de Publicações</Drawer.Title>
           </Drawer.Header>
-          <Drawer.Body className="flex-1 overflow-auto p-6">
-            {draftSettings && (
-              <div className="flex flex-col gap-y-4">
-                <div className="flex flex-col gap-y-2">
-                  <Label>Nome Exibido da Marca</Label>
-                  <Input
-                    value={draftSettings.brand.store_name}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        brand: {
-                          ...draftSettings.brand,
-                          store_name: e.target.value,
-                        },
-                        footer: {
-                          ...draftSettings.footer,
-                          copyright_owner: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                </div>
-                <div className="flex flex-col gap-y-2">
-                  <Label>Faixa de Anuncio (Topo)</Label>
-                  <Input
-                    value={draftSettings.announcement.text}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        announcement: {
-                          ...draftSettings.announcement,
-                          text: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                </div>
-                <div className="flex flex-col gap-y-2">
-                  <Label>Titulo do Hero</Label>
-                  <Input
-                    value={draftSettings.hero.headline}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        hero: {
-                          ...draftSettings.hero,
-                          headline: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                </div>
-                <div className="flex flex-col gap-y-2">
-                  <Label>Cor de Acento Primaria (Hex)</Label>
-                  <Input
-                    value={draftSettings.tokens.accent_primary}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        tokens: {
-                          ...draftSettings.tokens,
-                          accent_primary: e.target.value,
-                          announcement_bg: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                </div>
-                <div className="flex flex-col gap-y-2">
-                  <Label>Par Tipografico Homologado</Label>
-                  <Select
-                    value={draftSettings.tokens.font_pair}
-                    onValueChange={(value) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        tokens: {
-                          ...draftSettings.tokens,
-                          font_pair:
-                            value as ThemeSettingsShape["tokens"]["font_pair"],
-                        },
+          <Drawer.Body className="flex flex-col gap-3 overflow-y-auto p-5">
+            {activeStore?.publications?.length ? (
+              activeStore.publications.map((pub) => (
+                <div
+                  key={pub.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#F6F6F4] p-4"
+                >
+                  <div>
+                    <Text size="small" weight="plus" className="text-[#1A1C20]">
+                      Revisão #{pub.publication_number} · {pub.theme_id}
+                    </Text>
+                    <Text size="xsmall" className="text-[#5A606D]">
+                      Por {pub.published_by} ·{" "}
+                      {new Date(pub.published_at).toLocaleString("pt-AO")}
+                    </Text>
+                  </div>
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    className="rounded-xl"
+                    isLoading={rollbackMutation.isPending}
+                    onClick={() =>
+                      rollbackMutation.mutate({
+                        storeId: activeStore.id,
+                        publicationId: pub.id,
                       })
                     }
                   >
-                    <Select.Trigger>
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.Content>
-                      <Select.Item value="plus-jakarta-dm">
-                        Plus Jakarta Sans + DM Sans
-                      </Select.Item>
-                      <Select.Item value="outfit-dm">
-                        Outfit + DM Sans
-                      </Select.Item>
-                      <Select.Item value="playfair-source">
-                        Playfair Display + Source Serif 4
-                      </Select.Item>
-                    </Select.Content>
-                  </Select>
+                    Restaurar
+                  </Button>
                 </div>
-
-                {auditReport && (
-                  <div className="flex flex-col gap-y-2 rounded-md border p-3">
-                    <div className="flex items-center justify-between">
-                      <Text size="small" weight="plus">
-                        Auditoria MyShop
-                      </Text>
-                      <Badge color={auditReport.is_valid ? "green" : "red"}>
-                        {auditReport.score}%
-                      </Badge>
-                    </div>
-                    {auditReport.checks.map((chk) => (
-                      <div key={chk.code} className="flex flex-col">
-                        <Text
-                          size="small"
-                          className={
-                            chk.passed
-                              ? "text-ui-fg-base"
-                              : "text-ui-fg-error"
-                          }
-                        >
-                          {chk.passed ? "[OK]" : "[BLOQUEADO]"} {chk.label}
-                        </Text>
-                        <Text size="small" className="text-ui-fg-subtle">
-                          {chk.detail}
-                        </Text>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              ))
+            ) : (
+              <Text size="small" className="text-[#5A606D]">
+                Nenhuma revisão publicada ainda para esta loja.
+              </Text>
             )}
           </Drawer.Body>
-          <Drawer.Footer>
-            <div className="flex items-center justify-end gap-x-2">
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={!draftSettings || validateDraftMutation.isPending}
-                onClick={() => {
-                  if (!draftSettings) return
-                  validateDraftMutation.mutate({
-                    settings: draftSettings,
-                    sections: draftSections,
-                  })
-                }}
-              >
-                Validar Regras
-              </Button>
-              <Button
-                size="small"
-                isLoading={saveDraftMutation.isPending}
-                disabled={!activeStore || !draftSettings}
-                onClick={() => {
-                  if (!activeStore || !draftSettings) return
-                  saveDraftMutation.mutate({
-                    storeId: activeStore.id,
-                    settings: draftSettings,
-                    sections: draftSections,
-                  })
-                }}
-              >
-                Guardar Rascunho
-              </Button>
-            </div>
-          </Drawer.Footer>
         </Drawer.Content>
       </Drawer>
     </div>
@@ -1387,8 +1027,9 @@ const ThemesStudioPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Temas",
+  label: "Temas & Editor",
   icon: Swatch,
+  rank: 3,
 })
 
 export default ThemesStudioPage

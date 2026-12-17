@@ -46,7 +46,11 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
       { id: "c_es", iso_2: "es", iso_3: "esp", num_code: "724", name: "SPAIN", display_name: "Spain" },
       { id: "c_it", iso_2: "it", iso_3: "ita", num_code: "380", name: "ITALY", display_name: "Italy" },
     ],
-    payment_providers: [{ id: "pp_system_default", is_enabled: true }],
+    payment_providers: [
+      { id: "pp_appypay-gpo_appypay", is_enabled: true },
+      { id: "pp_appypay-ref_appypay", is_enabled: true },
+      { id: "pp_system_default", is_enabled: true },
+    ],
     metadata: MOCK_DEFAULT_POLICIES,
   } as unknown as HttpTypes.StoreRegion,
   {
@@ -57,7 +61,11 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
     countries: [
       { id: "c_us", iso_2: "us", iso_3: "usa", num_code: "840", name: "UNITED STATES", display_name: "United States" },
     ],
-    payment_providers: [{ id: "pp_system_default", is_enabled: true }],
+    payment_providers: [
+      { id: "pp_appypay-gpo_appypay", is_enabled: true },
+      { id: "pp_appypay-ref_appypay", is_enabled: true },
+      { id: "pp_system_default", is_enabled: true },
+    ],
     metadata: { ...MOCK_DEFAULT_POLICIES, free_returns: true },
   } as unknown as HttpTypes.StoreRegion,
 ]
@@ -730,6 +738,10 @@ function buildSearchHit(seed: SeedProductInput) {
     created_at: seed.createdAt,
     category: category ? [category] : [],
     option_values: seed.sizes ?? [],
+    min_price_aoa: Math.round(seed.eurPrice * 950),
+    max_price_aoa: Math.round(seed.eurPrice * 950),
+    original_price_aoa: Math.round(seed.eurPrice * 950),
+    on_sale_aoa: false,
     min_price_eur: seed.eurPrice,
     max_price_eur: seed.eurPrice,
     min_price_usd: seed.usdPrice,
@@ -1026,7 +1038,11 @@ export async function mockMyStoreFetch<T>(
   // Payment providers
   if (pathname === "/store/payment-providers" && method === "GET") {
     return {
-      payment_providers: [{ id: "pp_system_default", is_enabled: true }],
+      payment_providers: [
+        { id: "pp_appypay-gpo_appypay", is_enabled: true },
+        { id: "pp_appypay-ref_appypay", is_enabled: true },
+        { id: "pp_system_default", is_enabled: true },
+      ],
     } as T
   }
 
@@ -1040,6 +1056,10 @@ export async function mockMyStoreFetch<T>(
       region_id: region.id,
       region,
       currency_code: region.currency_code,
+      sales_channel_id:
+        typeof body.sales_channel_id === "string"
+          ? body.sales_channel_id
+          : undefined,
       items: [],
       shipping_methods: [],
       promotions: [],
@@ -1060,6 +1080,7 @@ export async function mockMyStoreFetch<T>(
         region_id: MOCK_REGIONS[0].id,
         region: MOCK_REGIONS[0],
         currency_code: MOCK_REGIONS[0].currency_code,
+        sales_channel_id: state.myshopStores[0]?.sales_channel_id ?? undefined,
         items: [],
         shipping_methods: [],
         promotions: [],
@@ -1207,7 +1228,19 @@ export async function mockMyStoreFetch<T>(
         fulfillment_status: "not_fulfilled",
         payment_status: "captured",
         payment_collections: cart.payment_collection
-          ? [cart.payment_collection]
+          ? [
+              {
+                ...cart.payment_collection,
+                payments:
+                  cart.payment_collection.payment_sessions?.map((s) => ({
+                    id: `pay_${Date.now()}`,
+                    provider_id: s.provider_id,
+                    amount: cart.total,
+                    data: s.data,
+                    created_at: new Date().toISOString(),
+                  })) ?? [],
+              },
+            ]
           : [],
         created_at: new Date().toISOString(),
       } as unknown as HttpTypes.StoreOrder
@@ -1241,11 +1274,36 @@ export async function mockMyStoreFetch<T>(
   ) {
     const payColId = pathname.split("/")[3]
     const providerId = String(body.provider_id || "pp_system_default")
+    const sessionInputData = (body.data ?? {}) as Record<string, unknown>
+    let sessionData: Record<string, unknown> = { ...sessionInputData }
+
+    if (providerId.includes("appypay-gpo")) {
+      const rawPhone = String(sessionInputData.phone_number || "923456789").replace(/\D/g, "")
+      const local9 = rawPhone.length >= 9 ? rawPhone.slice(-9) : "923456789"
+      sessionData = {
+        ...sessionData,
+        method: "GPO",
+        mode: "sandbox",
+        phone_masked: `${local9.slice(0, 3)} *** ${local9.slice(6)}`,
+      }
+    } else if (providerId.includes("appypay-ref")) {
+      sessionData = {
+        ...sessionData,
+        method: "REF",
+        mode: "sandbox",
+        reference: {
+          entity: "00191",
+          referenceNumber: String(Math.floor(100000000 + (Date.now() % 899999999))),
+          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        },
+      }
+    }
+
     const session = {
       id: `paysess_${Date.now()}`,
       provider_id: providerId,
       status: "pending",
-      data: {},
+      data: sessionData,
     }
     for (const [cId, cart] of state.carts.entries()) {
       if (cart.payment_collection?.id === payColId) {
@@ -1884,6 +1942,8 @@ export async function mockMyStoreFetch<T>(
       }
 
       const prevBrand = store.installation.settings_json.brand
+      const prevAnnouncement = store.installation.settings_json.announcement
+      const prevHeroBadge = store.installation.settings_json.hero?.badge
       const nextSettings: ThemeSettings = structuredClone(
         registered.defaultSettings
       )
@@ -1891,6 +1951,15 @@ export async function mockMyStoreFetch<T>(
         ...nextSettings.brand,
         store_name: prevBrand.store_name || store.name,
         logo_url: prevBrand.logo_url ?? null,
+      }
+      if (prevAnnouncement) {
+        nextSettings.announcement = {
+          ...nextSettings.announcement,
+          ...prevAnnouncement,
+        }
+      }
+      if (prevHeroBadge) {
+        nextSettings.hero.badge = prevHeroBadge
       }
       nextSettings.footer.copyright_owner =
         prevBrand.store_name || store.name

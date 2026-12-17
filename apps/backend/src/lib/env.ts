@@ -1,5 +1,18 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import {
+  getIntegrationsSummary,
+  isAppyPayConfiguredFromEnv,
+  isB2ConfiguredFromEnv,
+  isMeilisearchConfiguredFromEnv,
+  isRedisInfraConfiguredFromEnv,
+  isResendConfiguredFromEnv,
+  isS3ConfiguredFromEnv,
+  isWhatsAppConfiguredFromEnv,
+  resolveStorageConfig,
+  type IntegrationsSummary,
+  type ResolvedStorageConfig,
+} from "./integrations-status"
 
 const EnvSchema = z.object({
   NODE_ENV: z
@@ -7,6 +20,9 @@ const EnvSchema = z.object({
     .default("development"),
   DATABASE_URL: z.string().trim().min(1).optional(),
   REDIS_URL: z.string().trim().optional(),
+  EVENTS_REDIS_URL: z.string().trim().optional(),
+  WE_REDIS_URL: z.string().trim().optional(),
+  LOCKING_REDIS_URL: z.string().trim().optional(),
   STORE_CORS: z
     .string()
     .trim()
@@ -19,7 +35,11 @@ const EnvSchema = z.object({
     .string()
     .trim()
     .default("http://localhost:3000,http://localhost:8000,http://localhost:9000"),
-  JWT_SECRET: z.string().trim().min(8).default("mystore-dev-jwt-secret-change-me"),
+  JWT_SECRET: z
+    .string()
+    .trim()
+    .min(8)
+    .default("mystore-dev-jwt-secret-change-me"),
   COOKIE_SECRET: z
     .string()
     .trim()
@@ -30,6 +50,16 @@ const EnvSchema = z.object({
     .trim()
     .min(8)
     .default("mystore-dev-preview-secret-change-me"),
+  REVALIDATE_SECRET: z
+    .string()
+    .trim()
+    .min(8)
+    .default("mystore-dev-revalidate-secret-change-me"),
+  MYSHOP_SSR_SECRET: z
+    .string()
+    .trim()
+    .min(8)
+    .default("mystore-dev-ssr-secret-change-me"),
   TRUSTED_HOSTS: z
     .string()
     .trim()
@@ -38,6 +68,12 @@ const EnvSchema = z.object({
     ),
   STOREFRONT_URL: z.string().trim().default("http://localhost:3000"),
   COOKIE_SAME_SITE: z.enum(["auto", "none", "lax"]).default("auto"),
+
+  // AppyPay Angola (Multicaixa Express GPO & Pagamento por Referência)
+  APPYPAY_AUTH_URL: z
+    .string()
+    .trim()
+    .default("https://auth.appypay.co.ao/connect/token"),
   APPYPAY_BASE_URL: z
     .string()
     .trim()
@@ -46,15 +82,91 @@ const EnvSchema = z.object({
   APPYPAY_CLIENT_SECRET: z.string().trim().optional(),
   APPYPAY_RESOURCE: z.string().trim().optional(),
   APPYPAY_WEBHOOK_SECRET: z.string().trim().optional(),
+  APPYPAY_GPO_PAYMENT_METHOD: z.string().trim().default("GPO_APPYPAY"),
+  APPYPAY_REF_PAYMENT_METHOD: z.string().trim().default("REF_APPYPAY"),
+  APPYPAY_ENTITY: z.string().trim().default("00191"),
+
+  // WhatsApp Business (Meta Cloud API — Canal principal Angola)
+  WHATSAPP_ACCESS_TOKEN: z.string().trim().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional(),
+  WHATSAPP_API_VERSION: z.string().trim().default("20.0"),
+  WHATSAPP_DEFAULT_TEMPLATE: z.string().trim().default("order_confirmation"),
+  WHATSAPP_TEMPLATE_LANGUAGE: z.string().trim().default("pt_PT"),
+
+  // Resend Email Transacional
+  RESEND_API_KEY: z.string().trim().optional(),
+  RESEND_FROM_EMAIL: z.string().trim().optional(),
+  RESEND_FROM_NAME: z.string().trim().default("MyShop Angola"),
+
+  // Armazenamento Principal — Backblaze B2 (S3-compatível)
+  B2_BUCKET: z.string().trim().optional(),
+  B2_REGION: z.string().trim().default("us-west-004"),
+  B2_ENDPOINT: z.string().trim().optional(),
+  B2_KEY_ID: z.string().trim().optional(),
+  B2_APPLICATION_KEY: z.string().trim().optional(),
+  B2_FILE_URL: z.string().trim().optional(),
+  B2_FORCE_PATH_STYLE: z.string().trim().default("true"),
+
+  // Armazenamento de Fallback — S3 / Cloudflare R2
+  S3_FILE_URL: z.string().trim().optional(),
+  S3_ACCESS_KEY_ID: z.string().trim().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().trim().optional(),
+  S3_REGION: z.string().trim().default("auto"),
+  S3_BUCKET: z.string().trim().optional(),
+  S3_ENDPOINT: z.string().trim().optional(),
+  S3_FORCE_PATH_STYLE: z.string().trim().optional(),
+
+  // Meilisearch Self-Hosted
+  MEILISEARCH_HOST: z.string().trim().optional(),
+  MEILISEARCH_API_KEY: z.string().trim().optional(),
+  MEILISEARCH_PRODUCT_INDEX: z.string().trim().default("product"),
 })
 
 export type BackendEnv = z.infer<typeof EnvSchema>
 
 export function isAppyPayConfigured(): boolean {
   const env = getBackendEnv()
-  return Boolean(
-    env.APPYPAY_CLIENT_ID && env.APPYPAY_CLIENT_SECRET && env.APPYPAY_RESOURCE
-  )
+  return isAppyPayConfiguredFromEnv(env)
+}
+
+export function isWhatsAppConfigured(): boolean {
+  const env = getBackendEnv()
+  return isWhatsAppConfiguredFromEnv(env)
+}
+
+export function isResendConfigured(): boolean {
+  const env = getBackendEnv()
+  return isResendConfiguredFromEnv(env)
+}
+
+export function isS3Configured(): boolean {
+  const env = getBackendEnv()
+  return isS3ConfiguredFromEnv(env)
+}
+
+export function isB2Configured(): boolean {
+  const env = getBackendEnv()
+  return isB2ConfiguredFromEnv(env)
+}
+
+export function getStorageConfig(): ResolvedStorageConfig {
+  const env = getBackendEnv()
+  return resolveStorageConfig(env)
+}
+
+export function isMeilisearchConfigured(): boolean {
+  const env = getBackendEnv()
+  return isMeilisearchConfiguredFromEnv(env)
+}
+
+export function isRedisInfraConfigured(): boolean {
+  const env = getBackendEnv()
+  return isRedisInfraConfiguredFromEnv(env)
+}
+
+export function getBackendIntegrationsSummary(): IntegrationsSummary {
+  const env = getBackendEnv()
+  return getIntegrationsSummary(env)
 }
 
 let cachedEnv: BackendEnv | null = null
@@ -109,7 +221,12 @@ export function getTrustedHostList(): string[] {
 
 export function getAllowedOrigins(): string[] {
   const env = getBackendEnv()
-  const raw = [env.STORE_CORS, env.ADMIN_CORS, env.AUTH_CORS, env.STOREFRONT_URL]
+  const raw = [
+    env.STORE_CORS,
+    env.ADMIN_CORS,
+    env.AUTH_CORS,
+    env.STOREFRONT_URL,
+  ]
     .join(",")
     .split(",")
     .map((origin) => origin.trim())

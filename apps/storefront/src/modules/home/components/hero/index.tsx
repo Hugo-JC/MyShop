@@ -31,6 +31,11 @@ const Hero = ({
               className="object-cover object-center"
             />
             <div className="relative z-10 px-6 py-12 flex flex-col items-center text-center max-w-xl mx-auto gap-5">
+              {hero.badge && (
+                <span className="rounded-lg bg-white/90 px-3 py-1 text-xs font-medium text-[var(--ms-accent)] shadow-xs">
+                  {hero.badge}
+                </span>
+              )}
               <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] text-[var(--ms-accent)] text-balance">
                 {hero.headline}
               </h1>
@@ -56,9 +61,16 @@ const Hero = ({
       >
         <div className="content-container grid grid-cols-1 small:grid-cols-12 gap-8 small:gap-12 items-center py-12 small:py-16">
           <div className="small:col-span-6 flex flex-col items-start gap-5 max-w-xl">
-            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--ms-accent)]">
-              {hero.eyebrow}
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--ms-accent)]">
+                {hero.eyebrow}
+              </span>
+              {hero.badge && (
+                <span className="rounded-lg bg-[var(--ms-accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--ms-fg-primary)]">
+                  {hero.badge}
+                </span>
+              )}
+            </div>
             <h1 className="text-3xl small:text-5xl font-semibold tracking-tight leading-[1.08] text-[var(--ms-fg-primary)] text-balance">
               {hero.headline}
             </h1>
@@ -124,9 +136,25 @@ const Hero = ({
 
           <div className="relative z-10 w-full px-7 sm:px-12 lg:px-14 py-12 sm:py-14">
             <div className="max-w-xl flex flex-col items-start gap-4">
-              <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-400">
-                {hero.eyebrow}
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-400">
+                  {hero.eyebrow}
+                </span>
+                {hero.badge && (
+                  <span
+                    className="rounded-lg px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm"
+                    style={{
+                      backgroundColor:
+                        "var(--ms-hero-dark-badge-bg, rgba(255, 255, 255, 0.14))",
+                      color: "var(--ms-hero-dark-badge-fg, #FFFFFF)",
+                      border:
+                        "1px solid var(--ms-hero-dark-badge-border, rgba(255, 255, 255, 0.26))",
+                    }}
+                  >
+                    {hero.badge}
+                  </span>
+                )}
+              </div>
               <h1 className="text-3xl sm:text-4xl lg:text-[48px] font-semibold tracking-tight leading-[1.07] text-white text-balance">
                 {hero.headline}
               </h1>

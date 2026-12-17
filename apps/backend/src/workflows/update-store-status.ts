@@ -10,6 +10,7 @@ import {
   deleteCachedKey,
   invalidateCachePrefix,
 } from "../lib/cache"
+import { notifyStorefrontRevalidate } from "../lib/storefront-revalidate"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
 
@@ -43,6 +44,12 @@ const updateStoreStatusStep = createStep(
       invalidateCachePrefix(`mystore:theme:${existing.id}`),
       deleteCachedKey("myshop:store:public-directory"),
       bumpCacheNamespaceVersion("admin-stores"),
+      notifyStorefrontRevalidate({
+        storeSlug: existing.slug,
+        storeId: existing.id,
+        salesChannelId: existing.sales_channel_id,
+        reason: "store.status_updated",
+      }),
     ])
 
     return new StepResponse(updated, {

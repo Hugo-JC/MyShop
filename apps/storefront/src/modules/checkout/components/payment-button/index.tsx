@@ -1,6 +1,6 @@
 "use client"
 
-import { isAdyen, isManual, isStripeLike } from "@lib/constants"
+import { isAdyen, isAppyPay, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -11,6 +11,7 @@ import ErrorMessage from "../error-message"
 import { getPaymentErrorMessage } from "@lib/util/payment-error"
 import { useTenantSlug } from "@lib/tenant-context"
 import AdyenPaymentButton from "./adyen-payment-button"
+import AppyPayPaymentButton from "./appypay-payment-button"
 
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
@@ -42,6 +43,14 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     case isAdyen(paymentSession?.provider_id):
       return (
         <AdyenPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isAppyPay(paymentSession?.provider_id):
+      return (
+        <AppyPayPaymentButton
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
