@@ -3,7 +3,7 @@
 import { ArrowRight } from "@medusajs/icons"
 import { Button } from "@medusajs/ui"
 import { motion, useReducedMotion } from "framer-motion"
-import React from "react"
+import React, { useSyncExternalStore } from "react"
 import { LANDING_MEDIA_ASSETS } from "../lib/media-assets"
 import { LandingMediaFrame } from "./LandingMediaFrame"
 
@@ -11,8 +11,16 @@ type LandingHeroProps = {
   onStartMigration: () => void
 }
 
+const emptySubscribe = () => () => {}
+
 export function LandingHero({ onStartMigration }: LandingHeroProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
   const prefersReducedMotion = useReducedMotion()
+  const shouldAnimate = mounted && !prefersReducedMotion
 
   return (
     <section
@@ -27,7 +35,8 @@ export function LandingHero({ onStartMigration }: LandingHeroProps) {
 
       <div className="relative mx-auto max-w-[1160px] px-5 sm:px-8">
         <motion.div
-          initial={prefersReducedMotion ? false : { y: 8 }}
+          key={shouldAnimate ? "hero-copy-enter" : "hero-copy-static"}
+          initial={shouldAnimate ? { y: 8 } : false}
           animate={{ y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-3xl text-center"
@@ -68,7 +77,8 @@ export function LandingHero({ onStartMigration }: LandingHeroProps) {
 
         {/* Imagem principal orgânica sem caixa pesada nem bordas */}
         <motion.div
-          initial={prefersReducedMotion ? false : { y: 12 }}
+          key={shouldAnimate ? "hero-media-enter" : "hero-media-static"}
+          initial={shouldAnimate ? { y: 12 } : false}
           animate={{ y: 0 }}
           transition={{ duration: 0.55, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
           className="mt-14 sm:mt-16"
