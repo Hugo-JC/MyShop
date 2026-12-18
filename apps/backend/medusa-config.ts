@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
+import type { ConfigModule } from "@medusajs/framework/types"
 import { getBackendEnv } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
 
@@ -7,9 +8,7 @@ loadEnv(process.env.NODE_ENV || "development", process.cwd())
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(env)
 
-const dynamicModules: NonNullable<
-  Parameters<typeof defineConfig>[0]["modules"]
-> = [
+const dynamicModules: NonNullable<ConfigModule["modules"]> = [
   {
     resolve: "./src/modules/myshop",
   },
@@ -100,51 +99,53 @@ if (
   })
 }
 
-// Redis Event Bus, Workflow Engine, and Distributed Locking when Redis is configured
-const eventsRedisUrl = env.EVENTS_REDIS_URL || env.REDIS_URL
-if (eventsRedisUrl) {
-  dynamicModules.push({
-    resolve: "@medusajs/medusa/event-bus-redis",
-    options: {
-      redisUrl: eventsRedisUrl,
-    },
-  })
-}
-
-const workflowRedisUrl = env.WE_REDIS_URL || env.REDIS_URL
-if (workflowRedisUrl) {
-  dynamicModules.push({
-    resolve: "@medusajs/medusa/workflow-engine-redis",
-    options: {
-      redis: {
-        redisUrl: workflowRedisUrl,
+// Redis/Lua is required by BullMQ and Medusa's workflow, event bus, and locking modules.
+// Garnet and other Redis-compatible servers that disable scripting must not enable these modules.
+const redisSupportsLua = env.REDIS_SUPPORTS_LUA === "true"
+if (redisSupportsLua) {
+  const eventsRedisUrl = env.EVENTS_REDIS_URL || env.REDIS_URL
+  if (eventsRedisUrl) {
+    dynamicModules.push({
+      resolve: "@medusajs/medusa/event-bus-redis",
+      options: {
+        redisUrl: eventsRedisUrl,
       },
-    },
-  })
-}
+    })
+  }
 
-const lockingRedisUrl = env.LOCKING_REDIS_URL || env.REDIS_URL
-if (lockingRedisUrl) {
-  dynamicModules.push({
-    resolve: "@medusajs/medusa/locking",
-    options: {
-      providers: [
-        {
-          resolve: "@medusajs/medusa/locking-redis",
-          id: "locking-redis",
-          is_default: true,
-          options: {
-            redisUrl: lockingRedisUrl,
-          },
+  const workflowRedisUrl = env.WE_REDIS_URL || env.REDIS_URL
+  if (workflowRedisUrl) {
+    dynamicModules.push({
+      resolve: "@medusajs/medusa/workflow-engine-redis",
+      options: {
+        redis: {
+          redisUrl: workflowRedisUrl,
         },
-      ],
-    },
-  })
+      },
+    })
+  }
+
+  const lockingRedisUrl = env.LOCKING_REDIS_URL || env.REDIS_URL
+  if (lockingRedisUrl) {
+    dynamicModules.push({
+      resolve: "@medusajs/medusa/locking",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/medusa/locking-redis",
+            id: "locking-redis",
+            is_default: true,
+            options: {
+              redisUrl: lockingRedisUrl,
+            },
+          },
+        ],
+      },
+    })
+  }
 }
 
-const dynamicPlugins: NonNullable<
-  Parameters<typeof defineConfig>[0]["plugins"]
-> = []
+const dynamicPlugins: NonNullable<ConfigModule["plugins"]> = []
 
 // Optional Meilisearch self-hosted integration (activated when env + package exist)
 if (env.MEILISEARCH_HOST && env.MEILISEARCH_API_KEY) {
@@ -197,13 +198,30 @@ if (env.MEILISEARCH_HOST && env.MEILISEARCH_API_KEY) {
         },
       },
     })
+    dynamicModules.push({
+      resolve: "@medusajs/medusa/search",
+      options: {
+        providers: [
+          {
+            resolve: "@rokmohar/medusa-plugin-meilisearch/providers/meilisearch",
+            id: "meilisearch",
+            options: {
+              config: {
+                host: env.MEILISEARCH_HOST,
+                apiKey: env.MEILISEARCH_API_KEY,
+              },
+            },
+          },
+        ],
+      },
+    })
   }
 }
 
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: env.DATABASE_URL,
-    redisUrl: env.REDIS_URL,
+    redisUrl: redisSupportsLua ? env.REDIS_URL : undefined,
     http: {
       storeCors: env.STORE_CORS,
       adminCors: env.ADMIN_CORS,

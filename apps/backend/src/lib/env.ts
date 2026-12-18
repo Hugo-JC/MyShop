@@ -23,6 +23,7 @@ const EnvSchema = z.object({
   EVENTS_REDIS_URL: z.string().trim().optional(),
   WE_REDIS_URL: z.string().trim().optional(),
   LOCKING_REDIS_URL: z.string().trim().optional(),
+  REDIS_SUPPORTS_LUA: z.enum(["true", "false"]).default("false"),
   STORE_CORS: z
     .string()
     .trim()

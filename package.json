@@ -13,6 +13,6 @@
     "lint": "npm run lint --workspace=apps/storefront"
   },
   "dependencies": {
-    "@medusajs/ui": "^4.3.3"
+    "@medusajs/ui": "^4.3.5"
   }
 }

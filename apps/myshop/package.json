@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@medusajs/icons": "2.23.2",
-    "@medusajs/ui": "^4.3.3",
-    "framer-motion": "^15.0.2",
+    "@medusajs/ui": "^4.3.5",
+    "framer-motion": "^15.0.3",
     "react": "19.0.5"
   }
 }

@@ -26,7 +26,11 @@ let bullCooldownUntil = 0
 
 function getBullConnection(): Redis | null {
   const env = getBackendEnv()
-  if (!env.REDIS_URL || Date.now() < bullCooldownUntil) {
+  if (
+    env.REDIS_SUPPORTS_LUA !== "true" ||
+    !env.REDIS_URL ||
+    Date.now() < bullCooldownUntil
+  ) {
     return null
   }
   if (!bullRedis) {
