@@ -3,14 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
+    "apps/admin",
     "apps/storefront",
     "apps/myshop"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/storefront",
-    "build": "npm run build --workspace=apps/storefront",
-    "start": "npm run start --workspace=apps/storefront",
-    "lint": "npm run lint --workspace=apps/storefront"
+    "dev": "npm run dev --workspace=apps/admin",
+    "build": "npm run build --workspace=apps/admin",
+    "start": "npm run preview --workspace=apps/admin",
+    "lint": "npm run lint --workspace=apps/admin",
+    "dev:storefront": "npm run dev --workspace=apps/storefront",
+    "build:storefront": "npm run build --workspace=apps/storefront",
+    "start:storefront": "npm run start --workspace=apps/storefront",
+    "lint:storefront": "npm run lint --workspace=apps/storefront"
   },
   "dependencies": {
     "@medusajs/ui": "^4.3.5"
