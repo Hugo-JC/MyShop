@@ -143,8 +143,8 @@ export async function GET(
         detail:
           activeStores.length > 0
             ? `${activeStores.length} loja(s) online pronta(s) para vender.`
-            : "Crie e ative a sua primeira loja MyShop.",
-        href: "/themes",
+            : "Crie e ative a sua primeira loja MyShop em Configurações.",
+        href: "/settings/stores",
       },
       {
         id: "theme-published",
@@ -153,8 +153,8 @@ export async function GET(
         detail:
           publishedStores.length > 0
             ? `${publishedStores.length} montra(s) com revisão publicada.`
-            : "Aplique e publique um tema gratuito do Marketplace.",
-        href: "/marketplace",
+            : "Aplique e publique um tema oficial no Catálogo de Temas.",
+        href: "/themes?tab=catalog",
       },
       {
         id: "backblaze-b2",
@@ -164,7 +164,7 @@ export async function GET(
           storage.provider === "backblaze_b2" && storage.configured
             ? `Bucket ${storage.bucket} ligado fora do PostgreSQL.`
             : "Configure B2_BUCKET e B2_KEY_ID para armazenar imagens na Backblaze.",
-        href: "/integrations",
+        href: "/settings/integrations",
       },
       {
         id: "appypay",
@@ -174,7 +174,7 @@ export async function GET(
         ),
         detail:
           "Multicaixa Express e Referência requerem conta e aplicação ativa na AppyPay.",
-        href: "/integrations",
+        href: "/settings/integrations",
       },
       {
         id: "whatsapp",
@@ -184,7 +184,7 @@ export async function GET(
         ),
         detail:
           "Confirmações de pedido e referências Multicaixa enviadas automaticamente.",
-        href: "/integrations",
+        href: "/settings/integrations",
       },
     ],
   })

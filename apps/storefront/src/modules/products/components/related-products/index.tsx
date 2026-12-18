@@ -36,11 +36,16 @@ export default async function RelatedProducts({
   const products = await listProducts({
     queryParams,
     countryCode,
-  }).then(({ response }) => {
-    return response.products.filter(
-      (responseProduct) => responseProduct.id !== product.id
-    )
   })
+    .then(({ response }) => {
+      return response.products.filter(
+        (responseProduct) => responseProduct.id !== product.id
+      )
+    })
+    .catch((error) => {
+      console.warn("[MyShop] Failed to load related products:", error)
+      return [] as HttpTypes.StoreProduct[]
+    })
 
   if (!products.length) {
     return null

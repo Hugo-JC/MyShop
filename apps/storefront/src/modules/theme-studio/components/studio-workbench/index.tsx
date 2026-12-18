@@ -33,6 +33,7 @@ import {
   slugifyStoreName,
   validateExplicitStoreSlug,
 } from "@lib/tenant"
+import { createNextUniqueNavLink } from "@lib/util/nav-links"
 import {
   Adjustments,
   ArrowUpRightOnBox,
@@ -753,7 +754,9 @@ export default function StudioWorkbench({
                                   ...draftSettings.header,
                                   nav_links: [
                                     ...draftSettings.header.nav_links,
-                                    { label: "Coleção", href: "/mystore" },
+                                    createNextUniqueNavLink(
+                                      draftSettings.header.nav_links
+                                    ),
                                   ],
                                 },
                               })

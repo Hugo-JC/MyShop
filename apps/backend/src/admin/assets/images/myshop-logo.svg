@@ -1,0 +1,6 @@
+<svg viewBox="0 0 180 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="7" width="32" height="29" rx="7" fill="#09090B"/>
+  <path d="M12.5 9V6.5C12.5 4.01472 14.5147 2 17 2H19C21.4853 2 23.5 4.01472 23.5 6.5V9" stroke="#09090B" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M10.5 27V15.5L18 22.5L25.5 15.5V27" stroke="#FFFFFF" stroke-width="2.75" stroke-linecap="square" stroke-linejoin="miter"/>
+  <text x="44" y="28" fill="#09090B" font-family="Outfit, DM Sans, system-ui, sans-serif" font-size="22" font-weight="900" letter-spacing="-1">MYSHOP</text>
+</svg>

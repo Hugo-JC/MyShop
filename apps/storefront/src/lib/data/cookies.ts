@@ -5,6 +5,7 @@ import {
   normalizeTenantSlug,
   resolveTenantSlug,
 } from "@lib/tenant"
+import { isJwtExpired } from "@lib/util/jwt"
 
 export const WISHLIST_GUEST_COOKIE = "_mystore_wl_guest"
 
@@ -104,7 +105,7 @@ export const getAuthHeaders = async (): Promise<
     const token =
       cookies.get("_mystore_jwt")?.value ?? cookies.get("_medusa_jwt")?.value
 
-    if (!token) {
+    if (!token || isJwtExpired(token)) {
       return {}
     }
 

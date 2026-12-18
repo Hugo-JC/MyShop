@@ -58,15 +58,29 @@ export default async function PaginatedProducts({
     return null
   }
 
-  const {
-    response: { products, count },
-  } = await listProductsWithSort({
-    page,
-    queryParams,
-    sortBy,
-    countryCode,
-    optionValueIds,
-  })
+  let products: Awaited<
+    ReturnType<typeof listProductsWithSort>
+  >["response"]["products"] = []
+  let count = 0
+  try {
+    const res = await listProductsWithSort({
+      page,
+      queryParams,
+      sortBy,
+      countryCode,
+      optionValueIds,
+    })
+    products = res.response.products
+    count = res.response.count
+  } catch (error) {
+    console.warn("[MyShop] Failed to load paginated products:", error)
+    return (
+      <div className="w-full rounded-2xl border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] p-8 text-center text-sm text-[var(--ms-fg-muted)]">
+        Não foi possível carregar o catálogo neste momento. Tente atualizar a
+        página dentro de instantes.
+      </div>
+    )
+  }
 
   const totalPages = Math.ceil(count / PRODUCT_LIMIT)
 

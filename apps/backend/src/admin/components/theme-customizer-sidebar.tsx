@@ -1,18 +1,23 @@
 import {
   Adjustments,
   ArrowPath,
-  CheckCircleSolid,
-  LayoutLeftRight,
+  BuildingStorefront,
+  LockClosedSolid,
   Photo,
   Plus,
   Swatch,
   Trash,
 } from "@medusajs/icons"
 import {
+  Alert,
+  Badge,
   Button,
+  Container,
+  Heading,
   Input,
   Label,
   Select,
+  StatusBadge,
   Switch,
   Text,
   Textarea,
@@ -25,9 +30,18 @@ import {
   type ThemeSettingsShape,
   type ValidationReport,
 } from "../lib/design-tokens"
+import { createNextUniqueNavLink } from "../lib/resolve-admin-asset-url"
+import {
+  computeContrastRatioPreview,
+  isSectionStructurallyLocked,
+  isValidRelativeRouteInput,
+  toggleThemeSectionEnabled,
+  updateThemeSectionSettings,
+  type AdminThemeSection,
+} from "../lib/theme-editor-helpers"
 import type { CustomizerFocusSection } from "./theme-preview-canvas"
 
-export type SidebarMode = "sections" | "theme-settings" | "brand-b2"
+export type SidebarMode = "sections" | "brand" | "palette"
 
 type ThemeCustomizerSidebarProps = {
   mode: SidebarMode
@@ -35,7 +49,9 @@ type ThemeCustomizerSidebarProps = {
   focusSection: CustomizerFocusSection
   onFocusSectionChange: (section: CustomizerFocusSection) => void
   settings: ThemeSettingsShape
+  sections: AdminThemeSection[]
   onChange: (next: ThemeSettingsShape) => void
+  onSectionsChange: (next: AdminThemeSection[]) => void
   storeSlug?: string
   auditReport: ValidationReport | null
   onRevalidate: () => void
@@ -52,32 +68,55 @@ const SECTION_ITEMS: Array<{
   id: Exclude<CustomizerFocusSection, "all">
   label: string
   subtitle: string
+  locked?: boolean
 }> = [
   {
     id: "announcement",
     label: "Barra de Anúncio",
-    subtitle: "Texto promocional e badge superior",
+    subtitle: "Faixa promocional, badge e ligação",
   },
   {
     id: "header",
     label: "Cabeçalho 3 Zonas",
-    subtitle: "Menu principal e caixa de pesquisa",
+    subtitle: "Menu principal (3 a 5 links) e pesquisa",
   },
   {
     id: "hero",
-    label: "Hero & Badges",
-    subtitle: "Layout, eyebrow, badge e chamada à ação",
+    label: "Hero Principal",
+    subtitle: "Variante, imagem, texto e botão CTA",
+    locked: true,
   },
   {
     id: "catalog",
-    label: "Catálogo & Cartões",
-    subtitle: "Raio, contrastes e cartões em AOA",
+    label: "Coleções em Destaque",
+    subtitle: "Colunas, limite de coleções e cantos",
+    locked: true,
   },
   {
     id: "editorial",
-    label: "História & Rodapé",
-    subtitle: "Texto editorial e direitos de autor",
+    label: "História Editorial",
+    subtitle: "Visibilidade, alinhamento, texto e imagem",
   },
+  {
+    id: "footer",
+    label: "Rodapé",
+    subtitle: "Titular de direitos de autor",
+  },
+]
+
+const COLOR_TOKEN_FIELDS: ReadonlyArray<
+  [keyof ThemeSettingsShape["tokens"], string]
+> = [
+  ["bg_canvas", "Fundo Canvas"],
+  ["bg_surface", "Superfície Cartões"],
+  ["bg_subtle", "Fundo Suave"],
+  ["fg_primary", "Texto Principal"],
+  ["fg_muted", "Texto Secundário"],
+  ["accent_primary", "Acento / CTA"],
+  ["accent_soft", "Fundo Acento Suave"],
+  ["accent_foreground", "Texto Botão CTA"],
+  ["announcement_bg", "Fundo Anúncio"],
+  ["announcement_fg", "Texto Anúncio"],
 ]
 
 export const ThemeCustomizerSidebar = ({
@@ -86,7 +125,9 @@ export const ThemeCustomizerSidebar = ({
   focusSection,
   onFocusSectionChange,
   settings,
+  sections,
   onChange,
+  onSectionsChange,
   storeSlug,
   auditReport,
   onRevalidate,
@@ -139,132 +180,154 @@ export const ThemeCustomizerSidebar = ({
 
       toast.success(
         res.provider === "backblaze_b2"
-          ? "Imagem enviada para Backblaze B2."
+          ? "Imagem enviada para Backblaze B2 e aplicada ao rascunho."
           : "Imagem guardada e aplicada ao rascunho."
       )
     } catch (err) {
       toast.error(
         err instanceof Error
           ? err.message
-          : "Falha ao carregar imagem para Backblaze B2."
+          : "Falha ao carregar imagem para a loja."
       )
     } finally {
       setUploadingTarget(null)
     }
   }
 
-  const activeSectionKey =
-    focusSection === "all" ? "hero" : focusSection
+  const activeSectionKey = focusSection === "all" ? "hero" : focusSection
+  const heroSection = sections.find((s) => s.type === "hero_banner")
+  const featuredSection = sections.find(
+    (s) => s.type === "featured_collections"
+  )
+  const storySection = sections.find((s) => s.type === "brand_story")
+
+  const bodyContrast = computeContrastRatioPreview(
+    settings.tokens.fg_primary,
+    settings.tokens.bg_canvas
+  )
+  const ctaContrast = computeContrastRatioPreview(
+    settings.tokens.accent_foreground,
+    settings.tokens.accent_primary
+  )
+  const announcementContrast = computeContrastRatioPreview(
+    settings.tokens.announcement_fg,
+    settings.tokens.announcement_bg
+  )
 
   return (
-    <div className="flex h-full overflow-hidden rounded-3xl bg-white shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
-      {/* Shopify OS 2.0 Left Icon Rail */}
-      <div className="flex w-12 shrink-0 flex-col items-center gap-2 border-r border-[#EAEAE6] bg-[#F6F6F4] py-3">
-        <button
-          type="button"
-          title="Secções & Elementos"
-          onClick={() => onModeChange("sections")}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-            mode === "sections"
-              ? "bg-[#1F2937] text-white"
-              : "text-[#5A606D] hover:bg-white hover:text-[#1A1C20]"
-          }`}
-        >
-          <LayoutLeftRight className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          title="Estilo Global & WCAG AA"
-          onClick={() => onModeChange("theme-settings")}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-            mode === "theme-settings"
-              ? "bg-[#1F2937] text-white"
-              : "text-[#5A606D] hover:bg-white hover:text-[#1A1C20]"
-          }`}
-        >
-          <Swatch className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          title="Marca & Backblaze B2"
-          onClick={() => onModeChange("brand-b2")}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-            mode === "brand-b2"
-              ? "bg-[#1F2937] text-white"
-              : "text-[#5A606D] hover:bg-white hover:text-[#1A1C20]"
-          }`}
-        >
-          <Photo className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Collapsible Sidebar Panel */}
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <Text size="xsmall" className="font-medium text-[#6B7280]">
-              {mode === "sections"
-                ? "Estrutura estilo Shopify"
-                : mode === "theme-settings"
-                  ? "Tokens & Auditoria"
-                  : "Media externa Backblaze B2"}
-            </Text>
-            <Text size="small" weight="plus" className="text-[#1A1C20]">
-              {mode === "sections"
-                ? "Secções & Elementos"
-                : mode === "theme-settings"
-                  ? "Estilo Global"
-                  : "Marca & Ficheiros B2"}
-            </Text>
-          </div>
-          {mode === "sections" && (
-            <button
-              type="button"
-              onClick={() =>
-                onFocusSectionChange(focusSection === "all" ? "hero" : "all")
-              }
-              className="rounded-lg bg-[#F6F6F4] px-2.5 py-1 text-[11px] font-medium text-[#1A1C20] hover:bg-[#EAEAE6]"
-            >
-              {focusSection === "all" ? "Focar Secção" : "Ver Todas"}
-            </button>
-          )}
+    <Container className="divide-y p-0">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onModeChange("sections")}
+            className={`txt-compact-small-plus inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+              mode === "sections"
+                ? "bg-ui-bg-component text-ui-fg-base shadow-elevation-card-rest"
+                : "text-ui-fg-subtle hover:text-ui-fg-base"
+            }`}
+          >
+            <Adjustments className="h-3.5 w-3.5" />
+            Secções
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange("brand")}
+            className={`txt-compact-small-plus inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+              mode === "brand"
+                ? "bg-ui-bg-component text-ui-fg-base shadow-elevation-card-rest"
+                : "text-ui-fg-subtle hover:text-ui-fg-base"
+            }`}
+          >
+            <BuildingStorefront className="h-3.5 w-3.5" />
+            Marca
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange("palette")}
+            className={`txt-compact-small-plus inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+              mode === "palette"
+                ? "bg-ui-bg-component text-ui-fg-base shadow-elevation-card-rest"
+                : "text-ui-fg-subtle hover:text-ui-fg-base"
+            }`}
+          >
+            <Swatch className="h-3.5 w-3.5" />
+            Cores
+          </button>
         </div>
 
-        {/* Mode 1: Sections & Elements */}
-        {mode === "sections" && (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5 rounded-2xl bg-[#F6F6F4] p-2">
-              {SECTION_ITEMS.map((item) => {
-                const isSelected = activeSectionKey === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onFocusSectionChange(item.id)}
-                    className={`flex flex-col rounded-xl px-3 py-2 text-left transition-colors ${
-                      isSelected
-                        ? "bg-white text-[#1A1C20] shadow-xs"
-                        : "text-[#5A606D] hover:bg-white/60 hover:text-[#1A1C20]"
-                    }`}
-                  >
-                    <span className="text-xs font-medium">{item.label}</span>
-                    <span className="text-[11px] text-[#6B7280]">
-                      {item.subtitle}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+        {mode === "sections" && focusSection !== "all" && (
+          <Button
+            size="small"
+            variant="secondary"
+            onClick={() => onFocusSectionChange("all")}
+          >
+            Ver Todas
+          </Button>
+        )}
+      </div>
 
-            {/* Inspector for selected section */}
+      {mode === "sections" && (
+        <div className="divide-y divide-ui-border-base">
+          <div className="divide-y divide-ui-border-base">
+            {SECTION_ITEMS.map((item) => {
+              const isSelected = activeSectionKey === item.id
+              const isHidden =
+                (item.id === "announcement" &&
+                  !settings.announcement.enabled) ||
+                (item.id === "editorial" &&
+                  storySection &&
+                  !storySection.enabled)
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onFocusSectionChange(item.id)}
+                  className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors ${
+                    isSelected
+                      ? "bg-ui-bg-subtle text-ui-fg-base"
+                      : "hover:bg-ui-bg-subtle-hover text-ui-fg-subtle"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="txt-compact-small-plus truncate">
+                        {item.label}
+                      </span>
+                      {item.locked && (
+                        <span
+                          title="Ordem estrutural protegida"
+                          className="text-ui-fg-muted inline-flex shrink-0"
+                        >
+                          <LockClosedSolid className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="txt-compact-xsmall text-ui-fg-muted truncate">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                  <Badge size="2xsmall" color={isHidden ? "grey" : "green"}>
+                    {isHidden ? "Oculta" : "Ativa"}
+                  </Badge>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-col gap-3.5 p-4">
             {activeSectionKey === "announcement" && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
+              <>
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-medium text-[#1A1C20]">
-                    Exibir barra superior
-                  </Label>
+                  <div>
+                    <Label className="txt-compact-small-plus">
+                      Exibir barra de anúncio
+                    </Label>
+                    <Text size="xsmall" className="text-ui-fg-muted">
+                      Faixa no topo acima do cabeçalho.
+                    </Text>
+                  </div>
                   <Switch
                     checked={settings.announcement.enabled}
                     onCheckedChange={(checked) =>
@@ -280,12 +343,10 @@ export const ThemeCustomizerSidebar = ({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Badge do Anúncio
-                  </Label>
+                  <Label>Etiqueta (opcional)</Label>
                   <Input
                     size="small"
-                    placeholder="Ex: Novo ou Envio Angola"
+                    placeholder="Ex: Envio Angola"
                     value={settings.announcement.badge ?? ""}
                     onChange={(e) =>
                       onChange({
@@ -300,9 +361,7 @@ export const ThemeCustomizerSidebar = ({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Texto do Anúncio
-                  </Label>
+                  <Label>Mensagem do Anúncio</Label>
                   <Input
                     size="small"
                     value={settings.announcement.text}
@@ -317,15 +376,45 @@ export const ThemeCustomizerSidebar = ({
                     }
                   />
                 </div>
-              </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>Link de Destino (rota relativa)</Label>
+                  <Input
+                    size="small"
+                    placeholder="/store"
+                    value={settings.announcement.href ?? ""}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        announcement: {
+                          ...settings.announcement,
+                          href: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                  {settings.announcement.href &&
+                    !isValidRelativeRouteInput(settings.announcement.href) && (
+                      <Text size="xsmall" className="text-ui-fg-error">
+                        Use uma rota relativa iniciada por &quot;/&quot; (ex:
+                        /store).
+                      </Text>
+                    )}
+                </div>
+              </>
             )}
 
             {activeSectionKey === "header" && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
+              <>
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-medium text-[#1A1C20]">
-                    Mostrar pesquisa no cabeçalho
-                  </Label>
+                  <div>
+                    <Label className="txt-compact-small-plus">
+                      Barra de pesquisa
+                    </Label>
+                    <Text size="xsmall" className="text-ui-fg-muted">
+                      Mostrar campo de pesquisa no topo.
+                    </Text>
+                  </div>
                   <Switch
                     checked={settings.header.show_search}
                     onCheckedChange={(checked) =>
@@ -339,12 +428,11 @@ export const ThemeCustomizerSidebar = ({
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs text-[#5A606D]">
-                      Links do Menu (3 a 5)
-                    </Label>
+                    <Label>Links de Navegação (3 a 5)</Label>
                     {settings.header.nav_links.length < 5 && (
-                      <button
-                        type="button"
+                      <Button
+                        size="small"
+                        variant="secondary"
                         onClick={() =>
                           onChange({
                             ...settings,
@@ -352,110 +440,158 @@ export const ThemeCustomizerSidebar = ({
                               ...settings.header,
                               nav_links: [
                                 ...settings.header.nav_links,
-                                { label: "Coleção", href: "/mystore" },
+                                createNextUniqueNavLink(
+                                  settings.header.nav_links
+                                ),
                               ],
                             },
                           })
                         }
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus />
                         Adicionar
-                      </button>
+                      </Button>
                     )}
                   </div>
 
-                  {settings.header.nav_links.map((link, idx) => (
-                    <div
-                      key={idx}
-                      className="grid grid-cols-12 items-center gap-1.5"
-                    >
-                      <div className="col-span-5">
-                        <Input
-                          size="small"
-                          value={link.label}
-                          onChange={(e) => {
-                            const next = [...settings.header.nav_links]
-                            next[idx] = { ...link, label: e.target.value }
-                            onChange({
-                              ...settings,
-                              header: { ...settings.header, nav_links: next },
-                            })
-                          }}
-                        />
-                      </div>
-                      <div className="col-span-6">
-                        <Input
-                          size="small"
-                          value={link.href}
-                          onChange={(e) => {
-                            const next = [...settings.header.nav_links]
-                            next[idx] = { ...link, href: e.target.value }
-                            onChange({
-                              ...settings,
-                              header: { ...settings.header, nav_links: next },
-                            })
-                          }}
-                        />
-                      </div>
-                      <div className="col-span-1 flex justify-end">
-                        {settings.header.nav_links.length > 3 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = settings.header.nav_links.filter(
-                                (_, i) => i !== idx
-                              )
-                              onChange({
-                                ...settings,
-                                header: { ...settings.header, nav_links: next },
-                              })
-                            }}
-                            className="text-[#6B7280] hover:text-red-600"
-                          >
-                            <Trash className="h-3.5 w-3.5" />
-                          </button>
+                  {settings.header.nav_links.map((link, idx) => {
+                    const invalidHref = !isValidRelativeRouteInput(link.href)
+                    return (
+                      <div key={idx} className="flex flex-col gap-1">
+                        <div className="grid grid-cols-12 items-center gap-1.5">
+                          <div className="col-span-5">
+                            <Input
+                              size="small"
+                              placeholder="Etiqueta"
+                              value={link.label}
+                              onChange={(e) => {
+                                const next = [...settings.header.nav_links]
+                                next[idx] = { ...link, label: e.target.value }
+                                onChange({
+                                  ...settings,
+                                  header: { ...settings.header, nav_links: next },
+                                })
+                              }}
+                            />
+                          </div>
+                          <div className="col-span-6">
+                            <Input
+                              size="small"
+                              placeholder="/store"
+                              value={link.href}
+                              onChange={(e) => {
+                                const next = [...settings.header.nav_links]
+                                next[idx] = { ...link, href: e.target.value }
+                                onChange({
+                                  ...settings,
+                                  header: { ...settings.header, nav_links: next },
+                                })
+                              }}
+                            />
+                          </div>
+                          <div className="col-span-1 flex justify-end">
+                            {settings.header.nav_links.length > 3 && (
+                              <button
+                                type="button"
+                                aria-label={`Remover link ${link.label}`}
+                                onClick={() => {
+                                  const next = settings.header.nav_links.filter(
+                                    (_, i) => i !== idx
+                                  )
+                                  onChange({
+                                    ...settings,
+                                    header: {
+                                      ...settings.header,
+                                      nav_links: next,
+                                    },
+                                  })
+                                }}
+                                className="text-ui-fg-muted hover:text-ui-fg-error"
+                              >
+                                <Trash className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        {invalidHref && (
+                          <Text size="xsmall" className="text-ui-fg-error">
+                            A rota deve começar por &quot;/&quot;.
+                          </Text>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
-              </div>
+              </>
             )}
 
             {activeSectionKey === "hero" && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">Layout do Hero</Label>
-                  <Select
-                    value={settings.hero.layout_variant}
-                    onValueChange={(value) =>
-                      onChange({
-                        ...settings,
-                        hero: {
-                          ...settings.hero,
-                          layout_variant:
-                            value as ThemeSettingsShape["hero"]["layout_variant"],
-                        },
-                      })
-                    }
-                  >
-                    <Select.Trigger>
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.Content>
-                      <Select.Item value="full_bleed">Full Bleed</Select.Item>
-                      <Select.Item value="ribbon_card">Ribbon Card</Select.Item>
-                      <Select.Item value="split_showcase">
-                        Split Showcase
-                      </Select.Item>
-                    </Select.Content>
-                  </Select>
+              <>
+                <Alert variant="info">
+                  Secção principal protegida: o Hero mantém sempre a 1.ª posição
+                  estrutural do tema.
+                </Alert>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Variante do Hero</Label>
+                    <Select
+                      size="small"
+                      value={settings.hero.layout_variant}
+                      onValueChange={(value) =>
+                        onChange({
+                          ...settings,
+                          hero: {
+                            ...settings.hero,
+                            layout_variant:
+                              value as ThemeSettingsShape["hero"]["layout_variant"],
+                          },
+                        })
+                      }
+                    >
+                      <Select.Trigger>
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item value="full_bleed">Full Bleed</Select.Item>
+                        <Select.Item value="ribbon_card">
+                          Ribbon Card
+                        </Select.Item>
+                        <Select.Item value="split_showcase">
+                          Split Showcase
+                        </Select.Item>
+                      </Select.Content>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Densidade Vertical</Label>
+                    <Select
+                      size="small"
+                      value={String(heroSection?.settings?.density ?? "spacious")}
+                      onValueChange={(value) => {
+                        if (!heroSection) return
+                        onSectionsChange(
+                          updateThemeSectionSettings(sections, heroSection.id, {
+                            density: value,
+                          })
+                        )
+                      }}
+                    >
+                      <Select.Trigger>
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item value="spacious">Espaçoso</Select.Item>
+                        <Select.Item value="compact">Compacto</Select.Item>
+                      </Select.Content>
+                    </Select>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs text-[#5A606D]">Eyebrow</Label>
+                    <Label>Eyebrow</Label>
                     <Input
                       size="small"
                       value={settings.hero.eyebrow}
@@ -468,9 +604,7 @@ export const ThemeCustomizerSidebar = ({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs text-[#5A606D]">
-                      Badge do Hero
-                    </Label>
+                    <Label>Badge do Hero</Label>
                     <Input
                       size="small"
                       placeholder="Ex: Envio 24h"
@@ -486,9 +620,7 @@ export const ThemeCustomizerSidebar = ({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Título Principal
-                  </Label>
+                  <Label>Título Principal</Label>
                   <Input
                     size="small"
                     value={settings.hero.headline}
@@ -502,7 +634,7 @@ export const ThemeCustomizerSidebar = ({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">Subtítulo</Label>
+                  <Label>Subtítulo</Label>
                   <Textarea
                     rows={3}
                     value={settings.hero.subheadline}
@@ -517,7 +649,7 @@ export const ThemeCustomizerSidebar = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs text-[#5A606D]">Texto CTA</Label>
+                    <Label>Texto do Botão</Label>
                     <Input
                       size="small"
                       value={settings.hero.cta_label}
@@ -530,7 +662,7 @@ export const ThemeCustomizerSidebar = ({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs text-[#5A606D]">Rota CTA</Label>
+                    <Label>Rota CTA</Label>
                     <Input
                       size="small"
                       value={settings.hero.cta_href}
@@ -543,17 +675,107 @@ export const ThemeCustomizerSidebar = ({
                     />
                   </div>
                 </div>
-              </div>
+
+                <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+                  <Label>Imagem do Hero</Label>
+                  <Input
+                    size="small"
+                    value={settings.hero.image_url}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        hero: { ...settings.hero, image_url: e.target.value },
+                      })
+                    }
+                  />
+                  <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
+                    <Photo className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingTarget === "hero"
+                        ? "A enviar imagem..."
+                        : "Carregar imagem do dispositivo"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadAsset("hero", e.target.files?.[0] ?? null)
+                      }
+                    />
+                  </label>
+                </div>
+              </>
             )}
 
             {activeSectionKey === "catalog" && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
-                <Text size="xsmall" className="text-[#5A606D]">
-                  Os cartões do catálogo herdam o raio de cantos e cor de acento
-                  para destacar produtos sem ruído visual.
-                </Text>
+              <>
+                <Alert variant="info">
+                  A vitrine de coleções ocupa obrigatoriamente a 2.ª posição da
+                  página inicial.
+                </Alert>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Coleções Visíveis</Label>
+                    <Select
+                      size="small"
+                      value={String(
+                        featuredSection?.settings?.max_collections ?? 3
+                      )}
+                      onValueChange={(value) => {
+                        if (!featuredSection) return
+                        onSectionsChange(
+                          updateThemeSectionSettings(
+                            sections,
+                            featuredSection.id,
+                            { max_collections: Number(value) }
+                          )
+                        )
+                      }}
+                    >
+                      <Select.Trigger>
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item value="2">2 coleções</Select.Item>
+                        <Select.Item value="3">3 coleções</Select.Item>
+                        <Select.Item value="4">4 coleções</Select.Item>
+                        <Select.Item value="6">6 coleções</Select.Item>
+                      </Select.Content>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Colunas Desktop</Label>
+                    <Select
+                      size="small"
+                      value={String(featuredSection?.settings?.columns ?? 3)}
+                      onValueChange={(value) => {
+                        if (!featuredSection) return
+                        onSectionsChange(
+                          updateThemeSectionSettings(
+                            sections,
+                            featuredSection.id,
+                            { columns: Number(value) }
+                          )
+                        )
+                      }}
+                    >
+                      <Select.Trigger>
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item value="2">2 colunas</Select.Item>
+                        <Select.Item value="3">3 colunas</Select.Item>
+                        <Select.Item value="4">4 colunas</Select.Item>
+                      </Select.Content>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
+                  <Label className="tabular-nums">
                     Raio dos Cantos ({settings.tokens.border_radius_px}px)
                   </Label>
                   <input
@@ -571,56 +793,65 @@ export const ThemeCustomizerSidebar = ({
                         },
                       })
                     }
-                    className="w-full accent-[#1F2937]"
+                    className="w-full"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="flex flex-col gap-1">
-                    <Label className="text-xs text-[#5A606D]">
-                      Cor do Botão
-                    </Label>
-                    <Input
-                      size="small"
-                      value={settings.tokens.accent_primary}
-                      onChange={(e) =>
-                        onChange({
-                          ...settings,
-                          tokens: {
-                            ...settings.tokens,
-                            accent_primary: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <Label className="text-xs text-[#5A606D]">
-                      Superfície Card
-                    </Label>
-                    <Input
-                      size="small"
-                      value={settings.tokens.bg_surface}
-                      onChange={(e) =>
-                        onChange({
-                          ...settings,
-                          tokens: {
-                            ...settings.tokens,
-                            bg_surface: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
+              </>
             )}
 
             {activeSectionKey === "editorial" && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
+              <>
+                {storySection && !isSectionStructurallyLocked(storySection.type) && (
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="txt-compact-small-plus">
+                        Mostrar secção na página inicial
+                      </Label>
+                      <Text size="xsmall" className="text-ui-fg-muted">
+                        Pode ocultar esta secção sem afetar a publicação.
+                      </Text>
+                    </div>
+                    <Switch
+                      checked={storySection.enabled}
+                      onCheckedChange={(checked) =>
+                        onSectionsChange(
+                          toggleThemeSectionEnabled(
+                            sections,
+                            storySection.id,
+                            checked
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Título Editorial
-                  </Label>
+                  <Label>Alinhamento da Secção</Label>
+                  <Select
+                    size="small"
+                    value={String(storySection?.settings?.alignment ?? "split")}
+                    onValueChange={(value) => {
+                      if (!storySection) return
+                      onSectionsChange(
+                        updateThemeSectionSettings(sections, storySection.id, {
+                          alignment: value,
+                        })
+                      )
+                    }}
+                  >
+                    <Select.Trigger>
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="split">Texto + Imagem lado a lado</Select.Item>
+                      <Select.Item value="centered">Bloco centrado</Select.Item>
+                    </Select.Content>
+                  </Select>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>Título Editorial</Label>
                   <Input
                     size="small"
                     value={settings.editorial.title}
@@ -635,10 +866,9 @@ export const ThemeCustomizerSidebar = ({
                     }
                   />
                 </div>
+
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Texto da História
-                  </Label>
+                  <Label>Texto da História</Label>
                   <Textarea
                     rows={3}
                     value={settings.editorial.body}
@@ -653,10 +883,49 @@ export const ThemeCustomizerSidebar = ({
                     }
                   />
                 </div>
+
+                <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+                  <Label>Imagem Editorial</Label>
+                  <Input
+                    size="small"
+                    value={settings.editorial.image_url}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        editorial: {
+                          ...settings.editorial,
+                          image_url: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                  <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
+                    <Photo className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingTarget === "editorial"
+                        ? "A enviar imagem..."
+                        : "Carregar imagem editorial"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadAsset(
+                          "editorial",
+                          e.target.files?.[0] ?? null
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+
+            {activeSectionKey === "footer" && (
+              <>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs text-[#5A606D]">
-                    Titular Copyright (Rodapé)
-                  </Label>
+                  <Label>Titular de Copyright</Label>
                   <Input
                     size="small"
                     value={settings.footer.copyright_owner}
@@ -671,314 +940,273 @@ export const ThemeCustomizerSidebar = ({
                     }
                   />
                 </div>
-              </div>
+
+                <Alert variant="info">
+                  A assinatura discreta &quot;Powered by Mindshop&quot; é
+                  preservada automaticamente no rodapé conforme os guardrails da
+                  plataforma.
+                </Alert>
+              </>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Mode 2: Global Theme Settings & WCAG AA Audit */}
-        {mode === "theme-settings" && (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
-              <div className="grid grid-cols-2 gap-2.5">
-                {(
-                  [
-                    ["bg_canvas", "Canvas"],
-                    ["bg_surface", "Superfície"],
-                    ["fg_primary", "Texto Base"],
-                    ["accent_primary", "Acento CTA"],
-                    ["accent_foreground", "Texto CTA"],
-                    ["announcement_bg", "Fundo Anúncio"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="flex flex-col gap-1">
-                    <Label className="text-[11px] text-[#5A606D]">
-                      {label}
-                    </Label>
-                    <div className="flex items-center gap-1.5 rounded-xl bg-white px-2 py-1">
-                      <input
-                        type="color"
-                        value={settings.tokens[key]}
-                        onChange={(e) =>
-                          onChange({
-                            ...settings,
-                            tokens: {
-                              ...settings.tokens,
-                              [key]: e.target.value,
-                            },
-                          })
-                        }
-                        className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0"
-                      />
-                      <input
-                        type="text"
-                        value={settings.tokens[key]}
-                        onChange={(e) =>
-                          onChange({
-                            ...settings,
-                            tokens: {
-                              ...settings.tokens,
-                              [key]: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full bg-transparent font-mono text-[11px] text-[#1A1C20] focus:outline-none"
-                      />
+      {mode === "brand" && (
+        <div className="flex flex-col gap-3.5 p-4">
+          <div className="flex flex-col gap-1.5">
+            <Label>Nome da Loja na Montra</Label>
+            <Input
+              size="small"
+              value={settings.brand.store_name}
+              onChange={(e) =>
+                onChange({
+                  ...settings,
+                  brand: { ...settings.brand, store_name: e.target.value },
+                })
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>Slogan / Tagline</Label>
+            <Input
+              size="small"
+              value={settings.brand.tagline ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...settings,
+                  brand: { ...settings.brand, tagline: e.target.value },
+                })
+              }
+            />
+          </div>
+
+          <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+            <Label>Logótipo da Loja</Label>
+            <Input
+              size="small"
+              placeholder="https://... ou /images/..."
+              value={settings.brand.logo_url ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...settings,
+                  brand: {
+                    ...settings.brand,
+                    logo_url: e.target.value || null,
+                  },
+                })
+              }
+            />
+            <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
+              <Photo className="h-3.5 w-3.5" />
+              <span>
+                {uploadingTarget === "logo"
+                  ? "A enviar logótipo..."
+                  : "Carregar logótipo"}
+              </span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                className="hidden"
+                onChange={(e) =>
+                  handleUploadAsset("logo", e.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>Par Tipográfico Homologado</Label>
+            <Select
+              size="small"
+              value={settings.tokens.font_pair}
+              onValueChange={(value) =>
+                onChange({
+                  ...settings,
+                  tokens: {
+                    ...settings.tokens,
+                    font_pair: value as ThemeSettingsShape["tokens"]["font_pair"],
+                  },
+                })
+              }
+            >
+              <Select.Trigger>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="plus-jakarta-dm">
+                  Plus Jakarta Sans + DM Sans
+                </Select.Item>
+                <Select.Item value="outfit-dm">Outfit + DM Sans</Select.Item>
+                <Select.Item value="playfair-source">
+                  Playfair Display + Source Serif 4
+                </Select.Item>
+              </Select.Content>
+            </Select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label className="tabular-nums">
+              Arredondamento Global ({settings.tokens.border_radius_px}px)
+            </Label>
+            <input
+              type="range"
+              min={0}
+              max={16}
+              step={2}
+              value={settings.tokens.border_radius_px}
+              onChange={(e) =>
+                onChange({
+                  ...settings,
+                  tokens: {
+                    ...settings.tokens,
+                    border_radius_px: Number(e.target.value),
+                  },
+                })
+              }
+              className="w-full"
+            />
+          </div>
+        </div>
+      )}
+
+      {mode === "palette" && (
+        <div className="divide-y divide-ui-border-base">
+          <div className="grid grid-cols-2 gap-2.5 p-4">
+            {COLOR_TOKEN_FIELDS.map(([key, label]) => (
+              <div key={key} className="flex flex-col gap-1">
+                <Label className="txt-compact-xsmall text-ui-fg-subtle">
+                  {label}
+                </Label>
+                <div className="border-ui-border-base bg-ui-bg-field flex items-center gap-1.5 rounded-md border px-2 py-1">
+                  <input
+                    type="color"
+                    aria-label={label}
+                    value={String(settings.tokens[key])}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        tokens: {
+                          ...settings.tokens,
+                          [key]: e.target.value,
+                        },
+                      })
+                    }
+                    className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0"
+                  />
+                  <input
+                    type="text"
+                    aria-label={`${label} hexadecimal`}
+                    value={String(settings.tokens[key])}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        tokens: {
+                          ...settings.tokens,
+                          [key]: e.target.value,
+                        },
+                      })
+                    }
+                    className="text-ui-fg-base w-full bg-transparent font-mono text-[11px] focus:outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-2.5 p-4">
+            <div className="flex items-center justify-between">
+              <Heading level="h3">Contraste em Tempo Real</Heading>
+              <Button
+                size="small"
+                variant="secondary"
+                isLoading={revalidating}
+                onClick={onRevalidate}
+              >
+                <ArrowPath />
+                Validar WCAG
+              </Button>
+            </div>
+
+            <div className="border-ui-border-base divide-y divide-ui-border-base rounded-md border">
+              <div className="flex items-center justify-between px-3 py-2">
+                <Text size="xsmall" className="text-ui-fg-subtle">
+                  Texto Principal / Canvas
+                </Text>
+                <StatusBadge
+                  color={bodyContrast && bodyContrast >= 4.5 ? "green" : "red"}
+                >
+                  <span className="tabular-nums">
+                    {bodyContrast ? `${bodyContrast}:1` : "—"}
+                  </span>
+                </StatusBadge>
+              </div>
+              <div className="flex items-center justify-between px-3 py-2">
+                <Text size="xsmall" className="text-ui-fg-subtle">
+                  Texto CTA / Acento
+                </Text>
+                <StatusBadge
+                  color={ctaContrast && ctaContrast >= 4.5 ? "green" : "red"}
+                >
+                  <span className="tabular-nums">
+                    {ctaContrast ? `${ctaContrast}:1` : "—"}
+                  </span>
+                </StatusBadge>
+              </div>
+              <div className="flex items-center justify-between px-3 py-2">
+                <Text size="xsmall" className="text-ui-fg-subtle">
+                  Barra de Anúncio
+                </Text>
+                <StatusBadge
+                  color={
+                    announcementContrast && announcementContrast >= 4.5
+                      ? "green"
+                      : "red"
+                  }
+                >
+                  <span className="tabular-nums">
+                    {announcementContrast ? `${announcementContrast}:1` : "—"}
+                  </span>
+                </StatusBadge>
+              </div>
+            </div>
+
+            {auditReport ? (
+              <div className="border-ui-border-base divide-y divide-ui-border-base rounded-md border">
+                <div className="flex items-center justify-between px-3 py-2">
+                  <Text size="xsmall" weight="plus">
+                    Auditoria do Servidor
+                  </Text>
+                  <StatusBadge color={auditReport.is_valid ? "green" : "red"}>
+                    <span className="tabular-nums">{auditReport.score}%</span>
+                  </StatusBadge>
+                </div>
+                {auditReport.checks.map((chk) => (
+                  <div key={chk.code} className="px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="txt-compact-xsmall-plus text-ui-fg-base">
+                        {chk.label}
+                      </span>
+                      <StatusBadge color={chk.passed ? "green" : "red"}>
+                        {chk.passed ? "OK" : "Bloqueado"}
+                      </StatusBadge>
                     </div>
+                    <p className="txt-compact-xsmall text-ui-fg-subtle mt-0.5">
+                      {chk.detail}
+                    </p>
                   </div>
                 ))}
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-[#5A606D]">
-                  Par Tipográfico Homologado
-                </Label>
-                <Select
-                  value={settings.tokens.font_pair}
-                  onValueChange={(value) =>
-                    onChange({
-                      ...settings,
-                      tokens: {
-                        ...settings.tokens,
-                        font_pair:
-                          value as ThemeSettingsShape["tokens"]["font_pair"],
-                      },
-                    })
-                  }
-                >
-                  <Select.Trigger>
-                    <Select.Value />
-                  </Select.Trigger>
-                  <Select.Content>
-                    <Select.Item value="plus-jakarta-dm">
-                      Plus Jakarta Sans + DM Sans
-                    </Select.Item>
-                    <Select.Item value="outfit-dm">
-                      Outfit + DM Sans
-                    </Select.Item>
-                    <Select.Item value="playfair-source">
-                      Playfair Display + Source Serif 4
-                    </Select.Item>
-                  </Select.Content>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2.5 rounded-2xl bg-[#F6F6F4] p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Adjustments className="h-3.5 w-3.5 text-[#1A1C20]" />
-                  <Text size="xsmall" weight="plus" className="text-[#1A1C20]">
-                    Auditoria WCAG AA &amp; Guardrails
-                  </Text>
-                </div>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  isLoading={revalidating}
-                  onClick={onRevalidate}
-                  className="rounded-lg"
-                >
-                  <ArrowPath className="h-3.5 w-3.5" />
-                  Validar
-                </Button>
-              </div>
-
-              {auditReport ? (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2">
-                    <span className="text-xs font-medium text-[#1A1C20]">
-                      Pontuação
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                        auditReport.is_valid
-                          ? "text-[#059669]"
-                          : "text-[#DC2626]"
-                      }`}
-                    >
-                      {auditReport.is_valid && (
-                        <CheckCircleSolid className="h-3.5 w-3.5" />
-                      )}
-                      {auditReport.score}%
-                    </span>
-                  </div>
-                  {auditReport.checks.map((chk) => (
-                    <div
-                      key={chk.code}
-                      className="rounded-xl bg-white px-3 py-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-[#1A1C20]">
-                          {chk.label}
-                        </span>
-                        <span
-                          className={`text-[10px] font-semibold ${
-                            chk.passed ? "text-[#059669]" : "text-[#DC2626]"
-                          }`}
-                        >
-                          {chk.passed ? "OK" : "BLOQUEADO"}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-[#5A606D]">
-                        {chk.detail}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <Text size="xsmall" className="text-[#5A606D]">
-                  Clique em Validar para auditar contraste e estrutura.
-                </Text>
-              )}
-            </div>
+            ) : (
+              <Text size="xsmall" className="text-ui-fg-muted">
+                Clique em &quot;Validar WCAG&quot; para executar todas as regras
+                bloqueantes no servidor.
+              </Text>
+            )}
           </div>
-        )}
-
-        {/* Mode 3: Brand Identity & Backblaze B2 Upload */}
-        {mode === "brand-b2" && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F6F4] p-4">
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-[#5A606D]">
-                Nome da Loja na Montra
-              </Label>
-              <Input
-                size="small"
-                value={settings.brand.store_name}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    brand: {
-                      ...settings.brand,
-                      store_name: e.target.value,
-                    },
-                  })
-                }
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-[#5A606D]">Tagline</Label>
-              <Input
-                size="small"
-                value={settings.brand.tagline ?? ""}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    brand: {
-                      ...settings.brand,
-                      tagline: e.target.value,
-                    },
-                  })
-                }
-              />
-            </div>
-
-            <div className="flex flex-col gap-2 rounded-xl bg-white p-3">
-              <Label className="text-xs font-medium text-[#1A1C20]">
-                Logótipo (Backblaze B2)
-              </Label>
-              <Input
-                size="small"
-                placeholder="https://...backblazeb2.com/..."
-                value={settings.brand.logo_url ?? ""}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    brand: {
-                      ...settings.brand,
-                      logo_url: e.target.value || null,
-                    },
-                  })
-                }
-              />
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F6F6F4] px-3 py-2 text-xs font-medium text-[#1A1C20] hover:bg-[#EAEAE6]">
-                <Photo className="h-3.5 w-3.5" />
-                <span>
-                  {uploadingTarget === "logo"
-                    ? "A enviar para B2..."
-                    : "Carregar Logo para B2"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  className="hidden"
-                  onChange={(e) =>
-                    handleUploadAsset("logo", e.target.files?.[0] ?? null)
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-2 rounded-xl bg-white p-3">
-              <Label className="text-xs font-medium text-[#1A1C20]">
-                Imagem do Hero (Backblaze B2)
-              </Label>
-              <Input
-                size="small"
-                value={settings.hero.image_url}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    hero: { ...settings.hero, image_url: e.target.value },
-                  })
-                }
-              />
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F6F6F4] px-3 py-2 text-xs font-medium text-[#1A1C20] hover:bg-[#EAEAE6]">
-                <Photo className="h-3.5 w-3.5" />
-                <span>
-                  {uploadingTarget === "hero"
-                    ? "A enviar para B2..."
-                    : "Enviar Imagem Hero para B2"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) =>
-                    handleUploadAsset("hero", e.target.files?.[0] ?? null)
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-2 rounded-xl bg-white p-3">
-              <Label className="text-xs font-medium text-[#1A1C20]">
-                Imagem Editorial (Backblaze B2)
-              </Label>
-              <Input
-                size="small"
-                value={settings.editorial.image_url}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    editorial: {
-                      ...settings.editorial,
-                      image_url: e.target.value,
-                    },
-                  })
-                }
-              />
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F6F6F4] px-3 py-2 text-xs font-medium text-[#1A1C20] hover:bg-[#EAEAE6]">
-                <Photo className="h-3.5 w-3.5" />
-                <span>
-                  {uploadingTarget === "editorial"
-                    ? "A enviar para B2..."
-                    : "Enviar Editorial para B2"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) =>
-                    handleUploadAsset("editorial", e.target.files?.[0] ?? null)
-                  }
-                />
-              </label>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Container>
   )
 }

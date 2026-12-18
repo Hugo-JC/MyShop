@@ -137,20 +137,9 @@ export type MarketplaceThemeItem = {
   default_settings: ThemeSettingsShape | null
 }
 
-export const MYSHOP_SURFACE_TOKENS = {
-  canvas: "#FAF9F7",
-  surface: "#FFFFFF",
-  mutedTile: "#F6F6F4",
-  inkPrimary: "#1A1C20",
-  inkSecondary: "#5A606D",
-  ctaBg: "#1F2937",
-  ctaHover: "#111827",
-  accent: "#2563EB",
-  verified: "#059669",
-} as const
 
 export const STOREFRONT_BASE_URL =
-  import.meta.env.VITE_STOREFRONT_URL || "http://localhost:3000"
+  import.meta.env?.VITE_STOREFRONT_URL || "http://localhost:3000"
 
 export const RESERVED_SLUGS = new Set([
   "myshop",

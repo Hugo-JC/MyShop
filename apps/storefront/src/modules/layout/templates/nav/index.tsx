@@ -5,6 +5,7 @@ import { getLocale } from "@lib/data/locale-actions"
 import { listRegions } from "@lib/data/regions"
 import { ResolvedTenantTheme } from "@lib/theme-engine/contracts"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
+import { buildNavLinkKey } from "@lib/util/nav-links"
 import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MyShopLogo from "@modules/common/components/myshop-logo"
@@ -63,8 +64,8 @@ export default async function Nav({
             className="hidden small:flex items-center justify-center gap-x-7 h-full"
             data-testid="nav-center-links"
           >
-            {navLinks.map((link) => (
-              <li key={`${link.label}-${link.href}`} className="shrink-0">
+            {navLinks.map((link, idx) => (
+              <li key={buildNavLinkKey(link, idx)} className="shrink-0">
                 <LocalizedClientLink
                   href={link.href}
                   className="relative py-1 text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-[var(--ms-fg-primary)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200 after:ease-out"

@@ -110,9 +110,8 @@ Resultado: uma estética inspirada em **Linear**, **Antigravity** e **Emil Kowal
 - Botão "Adicionar ao carrinho" em `#1F2937` (`rounded-xl`, `h-11` / `h-12`).
 
 ### No Painel Admin (Medusa Admin & Gestão)
-- Barra lateral com `#FAF9F7`, área de conteúdo em `#FFFFFF` e blocos de métricas em `#F6F6F4` com cantos `16px`–`24px`.
-- Tabelas e listas sem grades verticais — usar apenas espaçamento e separação por linhas `bg-white` dentro de contentor `#F6F6F4` com `gap-2` (`rounded-2xl`), exatamente como no Comparativo da Landing Page.
-- Manter inputs com fundo `#FAF9F7` e `rounded-xl`, evitando bordas vermelhas em campos vazios antes do submit.
+- O Painel Admin segue o sistema visual nativo do **Medusa Admin Dashboard (`@medusajs/ui`)** com suporte automático a Light e Dark Mode — **não** aplicar a paleta `#FAF9F7` / `#F6F6F4` nem cantos `rounded-3xl` na interface administrativa.
+- Consulte a especificação completa, tokens semânticos, anatomia de `Container` / `Table` e regras de navegação em [`docs/design/Admin/README.md`](./Admin/README.md) e [`docs/design/Admin/tokens.md`](./Admin/tokens.md).
 
 ### Em Novas Páginas de Produto / Onboarding
 - Seguir estritamente o cabeçalho de 3 zonas sem borda inferior (`Logo` · `Links limpos` · `1 Ação Primária`).

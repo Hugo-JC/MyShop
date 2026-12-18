@@ -30,7 +30,7 @@ const OrderNotificationsWidget = ({
       toast.success(
         vars.channel === "whatsapp"
           ? "Notificação WhatsApp enviada para o cliente."
-          : "Recibo por email enviado via Resend."
+          : "Recibo por e-mail enviado via Resend."
       )
     },
     onError: (err: Error) => {
@@ -42,25 +42,20 @@ const OrderNotificationsWidget = ({
   const email = order.email?.trim()
 
   return (
-    <Container className="rounded-2xl border-0 bg-white p-6 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <Container className="divide-y p-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
         <div>
-          <Heading
-            level="h2"
-            className="text-base font-semibold text-[#1A1C20]"
-          >
-            Notificações do Pedido (WhatsApp &amp; Resend)
-          </Heading>
-          <Text size="xsmall" className="mt-1 text-[#5A606D]">
-            Reenvie rapidamente a confirmação ou os dados de Referência
-            Multicaixa para o cliente.
+          <Heading level="h2">Notificações do Pedido</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            Reenvie a confirmação ou os dados de Referência Multicaixa via
+            WhatsApp e Resend.
           </Text>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="small"
-            className="rounded-xl bg-[#1F2937] text-white hover:bg-[#111827]"
+            variant="primary"
             disabled={!phone || notifyMutation.isPending}
             isLoading={notifyMutation.isPending}
             onClick={() =>
@@ -70,12 +65,11 @@ const OrderNotificationsWidget = ({
               })
             }
           >
-            Enviar WhatsApp ({phone || "sem telefone"})
+            Enviar WhatsApp
           </Button>
           <Button
             size="small"
             variant="secondary"
-            className="rounded-xl"
             disabled={!phone || notifyMutation.isPending}
             onClick={() =>
               notifyMutation.mutate({
@@ -89,7 +83,6 @@ const OrderNotificationsWidget = ({
           <Button
             size="small"
             variant="secondary"
-            className="rounded-xl"
             disabled={!email || notifyMutation.isPending}
             onClick={() =>
               notifyMutation.mutate({
@@ -98,8 +91,27 @@ const OrderNotificationsWidget = ({
               })
             }
           >
-            Email Resend
+            E-mail Resend
           </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 divide-y divide-ui-border-base sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <div className="px-6 py-3">
+          <Text size="xsmall" className="text-ui-fg-muted">
+            Telefone do cliente
+          </Text>
+          <Text size="small" weight="plus" className="mt-0.5 tabular-nums">
+            {phone || "Sem telefone registado"}
+          </Text>
+        </div>
+        <div className="px-6 py-3">
+          <Text size="xsmall" className="text-ui-fg-muted">
+            E-mail do pedido
+          </Text>
+          <Text size="small" weight="plus" className="mt-0.5">
+            {email || "Sem e-mail registado"}
+          </Text>
         </div>
       </div>
     </Container>

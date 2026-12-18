@@ -11,14 +11,19 @@ export default async function FeaturedProducts({
   region: HttpTypes.StoreRegion
   maxCollections?: number
 }) {
-  const {
-    response: { products },
-  } = await listProducts({
-    regionId: region.id,
-    queryParams: {
-      limit: 6,
-    },
-  })
+  let products: HttpTypes.StoreProduct[] = []
+  try {
+    const res = await listProducts({
+      regionId: region.id,
+      queryParams: {
+        limit: 6,
+      },
+    })
+    products = res.response.products
+  } catch (error) {
+    console.warn("[MyShop] Failed to load featured products:", error)
+    return null
+  }
 
   if (products.length === 0) {
     return null

@@ -2,14 +2,22 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import {
   ArrowUpRightOnBox,
   BuildingStorefront,
-  CheckCircleSolid,
   CogSixTooth,
   CreditCard,
   ShoppingBag,
   Swatch,
   Tag,
 } from "@medusajs/icons"
-import { Button, Container, Heading, Select, Text } from "@medusajs/ui"
+import {
+  Badge,
+  Button,
+  Container,
+  Heading,
+  Select,
+  StatusBadge,
+  Table,
+  Text,
+} from "@medusajs/ui"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
@@ -96,36 +104,31 @@ const MyShopHubPage = () => {
     ? `${STOREFRONT_BASE_URL}/${activeStore.slug}/${activeStore.default_country_code || "ao"}`
     : STOREFRONT_BASE_URL
 
+  const themeEditorHref = activeStore
+    ? `/themes?store=${activeStore.id}`
+    : "/themes"
+
   return (
-    <div className="flex flex-col gap-6 rounded-3xl bg-[#FAF9F7] p-6">
-      {/* Shopify-style Command Header */}
-      <Container className="rounded-3xl border-0 bg-white p-7 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="max-w-2xl">
-            <Text size="xsmall" className="font-medium text-[#6B7280]">
-              Centro de Comando Multi-Tenant · Angola
-            </Text>
-            <Heading
-              level="h1"
-              className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1C20]"
-            >
-              Painel MyShop
-            </Heading>
-            <Text size="small" className="mt-1.5 leading-relaxed text-[#5A606D]">
-              Gerencie lojas em Kwanza (AOA), personalize temas no estilo
-              Shopify, acompanhe pedidos AppyPay e publique ativos na Backblaze
-              B2 num único lugar.
+    <div className="flex flex-col gap-y-3">
+      <Container className="divide-y p-0">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <Heading level="h1">Painel MyShop</Heading>
+            <Text size="small" className="text-ui-fg-subtle">
+              Resumo operacional em Kwanza (AOA), prontidão das lojas e acesso
+              rápido ao editor de temas.
             </Text>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {stores.length > 0 && (
               <div className="w-52">
                 <Select
+                  size="small"
                   value={activeStore?.id ?? ""}
                   onValueChange={(value) => setSelectedStoreId(value)}
                 >
-                  <Select.Trigger className="rounded-xl bg-[#F6F6F4]">
+                  <Select.Trigger>
                     <Select.Value placeholder="Selecionar loja" />
                   </Select.Trigger>
                   <Select.Content>
@@ -139,70 +142,63 @@ const MyShopHubPage = () => {
               </div>
             )}
 
-            <Link to="/marketplace">
-              <Button size="small" variant="secondary" className="rounded-xl">
-                <Swatch className="h-3.5 w-3.5" />
-                Marketplace
+            <Link to="/themes?tab=catalog">
+              <Button size="small" variant="secondary">
+                <Swatch />
+                Catálogo de Temas
               </Button>
             </Link>
 
-            <Link to="/themes">
-              <Button
-                size="small"
-                className="rounded-xl bg-[#1F2937] text-white hover:bg-[#111827]"
-              >
+            <Link to={themeEditorHref}>
+              <Button size="small" variant="primary">
                 Editor de Temas
               </Button>
             </Link>
 
-            <a
-              href={liveStorefrontUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F6F6F4] px-3.5 py-2 text-xs font-medium text-[#1A1C20] transition-colors hover:bg-[#EAEAE6]"
-            >
-              <span>Abrir Loja</span>
-              <ArrowUpRightOnBox className="h-3.5 w-3.5" />
+            <a href={liveStorefrontUrl} target="_blank" rel="noreferrer">
+              <Button size="small" variant="secondary">
+                Abrir Montra
+                <ArrowUpRightOnBox />
+              </Button>
             </a>
           </div>
         </div>
 
-        {/* 4 Clean KPI Tiles */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl bg-[#F6F6F4] p-5">
-            <Text size="xsmall" className="text-[#6B7280]">
+        <div className="grid grid-cols-1 divide-y divide-ui-border-base sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="px-6 py-4">
+            <Text size="xsmall" className="text-ui-fg-muted">
               Volume Bruto Recente
             </Text>
-            <Text className="mt-1.5 text-2xl font-semibold tabular-nums text-[#1A1C20]">
+            <Text className="mt-1 text-xl font-medium tabular-nums">
               {isLoading
                 ? "—"
                 : formatAoaCurrency(metrics?.gross_revenue_aoa ?? 0)}
             </Text>
           </div>
 
-          <div className="rounded-2xl bg-[#F6F6F4] p-5">
-            <Text size="xsmall" className="text-[#6B7280]">
+          <div className="px-6 py-4">
+            <Text size="xsmall" className="text-ui-fg-muted">
               Pedidos Registados
             </Text>
-            <Text className="mt-1.5 text-2xl font-semibold tabular-nums text-[#1A1C20]">
-              {isLoading ? "—" : metrics?.orders_total ?? 0}
+            <Text className="mt-1 text-xl font-medium tabular-nums">
+              {isLoading ? "—" : (metrics?.orders_total ?? 0)}
             </Text>
           </div>
 
-          <div className="rounded-2xl bg-[#F6F6F4] p-5">
-            <Text size="xsmall" className="text-[#6B7280]">
+          <div className="px-6 py-4">
+            <Text size="xsmall" className="text-ui-fg-muted">
               Produtos no Catálogo
             </Text>
-            <Text className="mt-1.5 text-2xl font-semibold tabular-nums text-[#1A1C20]">
-              {isLoading ? "—" : metrics?.products_total ?? 0}
+            <Text className="mt-1 text-xl font-medium tabular-nums">
+              {isLoading ? "—" : (metrics?.products_total ?? 0)}
             </Text>
           </div>
 
-          <div className="rounded-2xl bg-[#F6F6F4] p-5">
-            <Text size="xsmall" className="text-[#6B7280]">
-              Lojas Ativas / Publicadas
+          <div className="px-6 py-4">
+            <Text size="xsmall" className="text-ui-fg-muted">
+              Lojas Ativas / Total
             </Text>
-            <Text className="mt-1.5 text-2xl font-semibold tabular-nums text-[#1A1C20]">
+            <Text className="mt-1 text-xl font-medium tabular-nums">
               {isLoading
                 ? "—"
                 : `${metrics?.stores_active ?? 0} / ${metrics?.stores_total ?? 0}`}
@@ -211,140 +207,146 @@ const MyShopHubPage = () => {
         </div>
       </Container>
 
-      {/* Main Split: Setup Checklist + Recent Storefront & Order Activity */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Shopify-style Onboarding & Ops Checklist */}
-        <Container className="flex flex-col gap-4 rounded-3xl border-0 bg-white p-6 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)] lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <Container className="divide-y p-0 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
             <div>
-              <Heading level="h2" className="text-base font-semibold text-[#1A1C20]">
-                Prontidão da Operação
-              </Heading>
-              <Text size="xsmall" className="mt-0.5 text-[#5A606D]">
-                Estado em tempo real da montra, pagamentos AppyPay e Backblaze B2.
+              <Heading level="h2">Prontidão da Operação</Heading>
+              <Text size="small" className="text-ui-fg-subtle">
+                Estado da montra, pagamentos AppyPay, notificações e media.
               </Text>
             </div>
-            <span className="rounded-lg bg-[#F6F6F4] px-3 py-1 text-xs font-medium tabular-nums text-[#1A1C20]">
+            <Badge size="small" color="grey" className="tabular-nums">
               {doneChecklistCount} de {checklist.length || 5} prontos
-            </span>
+            </Badge>
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="divide-y divide-ui-border-base">
             {checklist.map((item) => (
               <Link
                 key={item.id}
                 to={item.href}
-                className="flex items-start justify-between gap-3 rounded-2xl bg-[#F6F6F4] p-4 transition-colors hover:bg-[#EFEFED]"
+                className="hover:bg-ui-bg-subtle-hover flex items-center justify-between gap-4 px-6 py-3.5 transition-colors"
               >
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
-                      item.done
-                        ? "bg-[#ECFDF5] text-[#059669]"
-                        : "bg-white text-[#6B7280]"
-                    }`}
-                  >
-                    <CheckCircleSolid className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <Text size="small" weight="plus" className="text-[#1A1C20]">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2">
+                    <Text size="small" weight="plus">
                       {item.label}
                     </Text>
-                    <Text size="xsmall" className="mt-0.5 text-[#5A606D]">
-                      {item.detail}
-                    </Text>
+                    <StatusBadge color={item.done ? "green" : "grey"}>
+                      {item.done ? "Pronto" : "Pendente"}
+                    </StatusBadge>
                   </div>
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    {item.detail}
+                  </Text>
                 </div>
-                <span className="text-xs font-medium text-[#2563EB]">
-                  Gerir
+                <span className="txt-compact-small-plus text-ui-fg-interactive shrink-0">
+                  Configurar
                 </span>
               </Link>
             ))}
           </div>
         </Container>
 
-        {/* Right: Quick Storefronts + Recent Orders */}
-        <div className="flex flex-col gap-6 lg:col-span-5">
-          <Container className="flex flex-col gap-4 rounded-3xl border-0 bg-white p-6 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
-            <div className="flex items-center justify-between">
-              <Heading level="h2" className="text-base font-semibold text-[#1A1C20]">
-                Atalhos do Ecossistema
-              </Heading>
+        <div className="flex flex-col gap-y-3 lg:col-span-5">
+          <Container className="divide-y p-0">
+            <div className="px-6 py-4">
+              <Heading level="h2">Atalhos do Ecossistema</Heading>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 divide-x divide-y divide-ui-border-base">
               <Link
                 to="/orders"
-                className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F4] p-3.5 text-xs font-medium text-[#1A1C20] hover:bg-[#EFEFED]"
+                className="hover:bg-ui-bg-subtle-hover flex items-center gap-2.5 px-5 py-3.5 transition-colors"
               >
-                <ShoppingBag className="h-4 w-4 text-[#5A606D]" />
-                <span>Pedidos</span>
+                <ShoppingBag className="text-ui-fg-subtle shrink-0" />
+                <Text size="small" weight="plus">
+                  Pedidos
+                </Text>
               </Link>
               <Link
                 to="/products"
-                className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F4] p-3.5 text-xs font-medium text-[#1A1C20] hover:bg-[#EFEFED]"
+                className="hover:bg-ui-bg-subtle-hover flex items-center gap-2.5 px-5 py-3.5 transition-colors"
               >
-                <Tag className="h-4 w-4 text-[#5A606D]" />
-                <span>Produtos</span>
+                <Tag className="text-ui-fg-subtle shrink-0" />
+                <Text size="small" weight="plus">
+                  Produtos
+                </Text>
               </Link>
               <Link
-                to="/marketplace"
-                className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F4] p-3.5 text-xs font-medium text-[#1A1C20] hover:bg-[#EFEFED]"
+                to="/settings/stores"
+                className="hover:bg-ui-bg-subtle-hover flex items-center gap-2.5 px-5 py-3.5 transition-colors"
               >
-                <BuildingStorefront className="h-4 w-4 text-[#5A606D]" />
-                <span>Marketplace</span>
+                <BuildingStorefront className="text-ui-fg-subtle shrink-0" />
+                <Text size="small" weight="plus">
+                  Lojas (Configurações)
+                </Text>
               </Link>
               <Link
-                to="/integrations"
-                className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F4] p-3.5 text-xs font-medium text-[#1A1C20] hover:bg-[#EFEFED]"
+                to="/settings/integrations"
+                className="hover:bg-ui-bg-subtle-hover flex items-center gap-2.5 px-5 py-3.5 transition-colors"
               >
-                <CogSixTooth className="h-4 w-4 text-[#5A606D]" />
-                <span>Integrações</span>
+                <CogSixTooth className="text-ui-fg-subtle shrink-0" />
+                <Text size="small" weight="plus">
+                  Integrações
+                </Text>
               </Link>
             </div>
           </Container>
 
-          <Container className="flex flex-col gap-3 rounded-3xl border-0 bg-white p-6 shadow-[0_4px_30px_-10px_rgba(24,24,27,0.06)]">
-            <div className="flex items-center justify-between">
-              <Heading level="h2" className="text-base font-semibold text-[#1A1C20]">
-                Pedidos Recentes
-              </Heading>
+          <Container className="divide-y p-0">
+            <div className="flex items-center justify-between px-6 py-4">
+              <Heading level="h2">Pedidos Recentes</Heading>
               <Link
                 to="/orders"
-                className="text-xs font-medium text-[#2563EB] hover:underline"
+                className="txt-compact-small-plus text-ui-fg-interactive hover:underline"
               >
                 Ver todos
               </Link>
             </div>
 
             {data?.recent_orders?.length ? (
-              <div className="flex flex-col gap-2">
-                {data.recent_orders.slice(0, 4).map((order) => (
-                  <Link
-                    key={order.id}
-                    to={`/orders/${order.id}`}
-                    className="flex items-center justify-between rounded-xl bg-[#F6F6F4] px-3.5 py-2.5 text-xs hover:bg-[#EFEFED]"
-                  >
-                    <div>
-                      <span className="font-medium text-[#1A1C20] tabular-nums">
-                        #{order.display_id ?? order.id.slice(-6)}
-                      </span>
-                      <span className="ml-2 text-[#5A606D]">
-                        {order.email || "Cliente MyShop"}
-                      </span>
-                    </div>
-                    <span className="font-semibold tabular-nums text-[#1A1C20]">
-                      {formatAoaCurrency(order.total ?? 0)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
+              <Table>
+                <Table.Header>
+                  <Table.Row>
+                    <Table.HeaderCell>Pedido</Table.HeaderCell>
+                    <Table.HeaderCell>Cliente</Table.HeaderCell>
+                    <Table.HeaderCell className="text-right">
+                      Total
+                    </Table.HeaderCell>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                  {data.recent_orders.slice(0, 4).map((order) => (
+                    <Table.Row key={order.id}>
+                      <Table.Cell>
+                        <Link
+                          to={`/orders/${order.id}`}
+                          className="txt-compact-small-plus text-ui-fg-base hover:text-ui-fg-interactive tabular-nums"
+                        >
+                          #{order.display_id ?? order.id.slice(-6)}
+                        </Link>
+                      </Table.Cell>
+                      <Table.Cell>
+                        <span className="txt-compact-small text-ui-fg-subtle block max-w-[160px] truncate">
+                          {order.email || "Cliente MyShop"}
+                        </span>
+                      </Table.Cell>
+                      <Table.Cell className="text-right">
+                        <span className="txt-compact-small-plus tabular-nums">
+                          {formatAoaCurrency(order.total ?? 0)}
+                        </span>
+                      </Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table>
             ) : (
-              <div className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F4] p-4 text-xs text-[#5A606D]">
-                <CreditCard className="h-4 w-4 shrink-0" />
-                <span>
-                  Assim que os clientes concluírem o checkout AppyPay, os
-                  pedidos aparecerão aqui.
-                </span>
+              <div className="flex items-center gap-3 px-6 py-5">
+                <CreditCard className="text-ui-fg-muted shrink-0" />
+                <Text size="small" className="text-ui-fg-subtle">
+                  Os pedidos concluídos aparecerão aqui automaticamente.
+                </Text>
               </div>
             )}
           </Container>
