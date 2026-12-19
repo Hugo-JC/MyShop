@@ -1,7 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { CheckCircle2, CreditCard, Landmark, Smartphone } from "lucide-react"
+import { CheckCircle2, CreditCard, Landmark, Smartphone } from "../../../components/icons"
 import { useState } from "react"
 import { PageHeader } from "../../../components/shared/page-header"
 import { ResourceCard } from "../../../components/shared/resource-card"

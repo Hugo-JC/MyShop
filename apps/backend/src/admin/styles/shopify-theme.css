@@ -1,3 +1,5 @@
+@import "./hugeicons-core.css";
+
 /* MyShop Admin Design System
  * Replicates the MyShop reference design (New Design + Polaris UI Kit screens).
  * - Outer rail: carbon black (#0a0a0a) with a soft solid-blue glow at the bottom
@@ -25,7 +27,7 @@
     --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --myshop-shell-active-text: #ffffff;
     /* Soft solid-blue glow rising from the bottom of the rail (reference gradient) */
-    --myshop-shell-glow: linear-gradient(180deg, rgba(10, 10, 10, 0) 0%, rgba(14, 62, 92, 0.55) 45%, rgba(24, 104, 156, 0.95) 100%);
+    --myshop-shell-glow: radial-gradient(70% 55% at 8% 100%, rgba(30, 118, 176, 0.95) 0%, rgba(20, 84, 128, 0.6) 35%, rgba(10, 10, 10, 0) 72%), radial-gradient(60% 40% at 60% 100%, rgba(22, 92, 140, 0.45) 0%, rgba(10, 10, 10, 0) 70%);
 
     /* Pure white workspace canvas */
     --myshop-admin-bg: #ffffff;
@@ -85,10 +87,10 @@
     --myshop-neutral-badge-fg: #616161;
 
     /* Radii: softly rounded, never pill-shaped */
-    --radius-sheet: 14px;
-    --radius-card: 14px;
-    --radius-modal: 16px;
-    --radius-popover: 12px;
+    --radius-sheet: 16px;
+    --radius-card: 16px;
+    --radius-modal: 20px;
+    --radius-popover: 14px;
     --radius-control: 10px;
     --radius-badge: 8px;
     --radius-pill: 9999px;
@@ -201,7 +203,7 @@
     --myshop-shell-active: #222222;
     --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --myshop-shell-active-text: #ffffff;
-    --myshop-shell-glow: linear-gradient(180deg, rgba(7, 7, 7, 0) 0%, rgba(14, 55, 82, 0.5) 45%, rgba(24, 96, 145, 0.85) 100%);
+    --myshop-shell-glow: radial-gradient(70% 55% at 8% 100%, rgba(26, 104, 158, 0.85) 0%, rgba(18, 74, 114, 0.5) 35%, rgba(7, 7, 7, 0) 72%), radial-gradient(60% 40% at 60% 100%, rgba(20, 84, 128, 0.38) 0%, rgba(7, 7, 7, 0) 70%);
 
     --myshop-admin-bg: #141517;
     --myshop-surface: #1b1c1f;
@@ -401,18 +403,26 @@
    MyShop Admin Shell — carbon rail + bottom blue glow + inset white sheet
    ============================================================================ */
 
+/* Layer 1: the whole viewport is carbon + a full-width blue glow at the bottom.
+   Layer 2: rail (transparent) and the floating white sheet sit on top of it. */
 #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) {
   background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
-/* Rail container: glow sits only at the bottom (reference: last ~22% of the rail) */
-#medusa div:has(> aside),
+#medusa div:has(> aside) {
+  background: transparent;
+  color: var(--myshop-shell-text);
+  border-color: transparent;
+}
+
+/* Mobile drawer has no backdrop layer of its own */
 [role="dialog"]:has(aside) {
   background-color: var(--myshop-shell-bg);
   background-image: var(--myshop-shell-glow);
   background-repeat: no-repeat;
-  background-position: left bottom;
-  background-size: 100% 240px;
   color: var(--myshop-shell-text);
   border-color: transparent;
 }
@@ -432,6 +442,11 @@
 
 #medusa aside > div > div.sticky.top-0 {
   background-color: var(--myshop-shell-bg);
+  padding-top: 6px;
+}
+
+#medusa aside > div > div.sticky.bottom-0 {
+  padding-bottom: 6px;
 }
 
 @media (min-width: 1024px) {
@@ -574,7 +589,7 @@
     margin: 8px 8px 8px 0;
     border-radius: var(--radius-sheet);
     overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 10px 40px rgba(0, 0, 0, 0.35);
   }
 }
 
@@ -765,4 +780,388 @@
 /* Theme Editor isolation boundary: prevent admin base resets inside preview */
 [data-theme-preview-canvas] {
   color-scheme: light;
+}
+
+/* ============================================================================
+   Sidebar plan card (shell/sidebar-plan-card.tsx)
+   ============================================================================ */
+
+#myshop-sidebar-plan {
+  padding: 4px 12px 10px;
+}
+
+.myshop-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--myshop-shell-border);
+}
+
+.myshop-plan-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.myshop-plan-card__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #f5c451;
+}
+
+.myshop-plan-card__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.myshop-plan-card__cta:hover {
+  background: #f1f1f1;
+}
+
+.myshop-plan-card__cta:active {
+  transform: translateY(1px);
+}
+
+.myshop-plan-card__cta:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.55);
+}
+
+/* ============================================================================
+   Global polish — scrollbars, smooth scroll, typography, radius scale
+   ============================================================================ */
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#medusa *,
+[data-radix-popper-content-wrapper] *,
+[role="dialog"] *,
+[role="alertdialog"] * {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--myshop-scrollbar, rgba(0, 0, 0, 0.18)) transparent;
+}
+
+:root {
+  --myshop-scrollbar: rgba(0, 0, 0, 0.18);
+  --myshop-scrollbar-hover: rgba(0, 0, 0, 0.32);
+}
+
+.dark {
+  --myshop-scrollbar: rgba(255, 255, 255, 0.16);
+  --myshop-scrollbar-hover: rgba(255, 255, 255, 0.3);
+}
+
+/* WebKit / Blink: slim pill thumb that floats inside a transparent track */
+#medusa ::-webkit-scrollbar,
+[role="dialog"] ::-webkit-scrollbar,
+[role="alertdialog"] ::-webkit-scrollbar,
+[data-radix-popper-content-wrapper] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+#medusa ::-webkit-scrollbar-track,
+[role="dialog"] ::-webkit-scrollbar-track,
+[role="alertdialog"] ::-webkit-scrollbar-track,
+[data-radix-popper-content-wrapper] ::-webkit-scrollbar-track,
+#medusa ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+#medusa ::-webkit-scrollbar-thumb,
+[role="dialog"] ::-webkit-scrollbar-thumb,
+[role="alertdialog"] ::-webkit-scrollbar-thumb,
+[data-radix-popper-content-wrapper] ::-webkit-scrollbar-thumb {
+  background-color: var(--myshop-scrollbar);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+#medusa ::-webkit-scrollbar-thumb:hover,
+[role="dialog"] ::-webkit-scrollbar-thumb:hover,
+[data-radix-popper-content-wrapper] ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--myshop-scrollbar-hover);
+}
+
+/* Dark rail: lighter thumb on carbon */
+#medusa aside ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+#medusa aside * {
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+/* One type family across Medusa core + extensions */
+#medusa :is(.txt-compact-small, .txt-compact-small-plus, .txt-small, .txt-small-plus,
+  .txt-compact-medium, .txt-compact-medium-plus, .txt-compact-xsmall, .txt-compact-xsmall-plus,
+  .txt-xsmall, .txt-medium, .txt-medium-plus),
+[role="dialog"] :is(.txt-compact-small, .txt-compact-small-plus, .txt-small, .txt-small-plus,
+  .txt-compact-medium, .txt-compact-medium-plus, .txt-compact-xsmall-plus),
+[role="alertdialog"] :is(.txt-compact-small, .txt-small, .txt-compact-small-plus) {
+  font-family: var(--font-sans);
+}
+
+#medusa :is(h1, h2, h3, .h1-core, .h2-core, .h3-core),
+[role="dialog"] :is(h1, h2, h3, .h1-core, .h2-core, .h3-core),
+[role="alertdialog"] :is(h1, h2, h3, .h1-core, .h2-core, .h3-core) {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* ============================================================================
+   Medusa core components — make them match our kit
+   ============================================================================ */
+
+/* Buttons: one radius scale (sm 9px / base 10px / lg 11px), readable inverted text */
+#medusa button.transition-fg.rounded-md:not([role="tab"]):not([role="menuitem"]),
+#medusa a.transition-fg.rounded-md,
+[role="dialog"] button.transition-fg.rounded-md:not([role="tab"]),
+[role="alertdialog"] button.transition-fg.rounded-md {
+  border-radius: 10px;
+}
+
+#medusa button.transition-fg.h-7.w-7,
+[role="dialog"] button.transition-fg.h-7.w-7 {
+  border-radius: 9px;
+}
+
+.bg-ui-button-inverted,
+.bg-ui-button-inverted:hover {
+  color: var(--button-inverted-fg) !important;
+}
+
+.bg-ui-button-inverted :is(svg, span) {
+  color: inherit;
+}
+
+/* Medusa paints a white gradient overlay on top of buttons; keep it subtle so
+   white-on-white can never happen on our light CTA in dark mode. */
+.dark .bg-ui-button-inverted::after {
+  opacity: 0.25;
+}
+
+/* Inputs, selects, textareas: 10px corners, 36px base height */
+#medusa :is(input, textarea).rounded-md,
+[role="dialog"] :is(input, textarea).rounded-md,
+#medusa button[role="combobox"],
+[role="dialog"] button[role="combobox"],
+#medusa .shadow-borders-base.rounded-md:has(> input),
+[role="dialog"] .shadow-borders-base.rounded-md:has(> input) {
+  border-radius: 10px;
+}
+
+/* Select / combobox dropdown content */
+[role="listbox"],
+[data-radix-popper-content-wrapper] > [role="menu"],
+[data-radix-popper-content-wrapper] > .shadow-elevation-flyout {
+  border-radius: var(--radius-popover) !important;
+  padding: 4px;
+  box-shadow: var(--elevation-flyout);
+}
+
+[role="listbox"] [role="option"] {
+  border-radius: 9px;
+  min-height: 32px;
+}
+
+[role="listbox"] [role="option"][data-highlighted],
+[role="listbox"] [role="option"]:hover {
+  background-color: var(--myshop-surface-subtle);
+}
+
+/* Checkboxes & radios */
+#medusa button[role="checkbox"],
+[role="dialog"] button[role="checkbox"] {
+  border-radius: 5px;
+}
+
+/* RadioGroup.ChoiceBox ("selection boxes"): soft 14px cards, tinted selection */
+[role="dialog"] button[role="radio"].shadow-borders-base.rounded-lg,
+#medusa button[role="radio"].shadow-borders-base.rounded-lg {
+  border-radius: 14px;
+  padding: 14px 16px;
+  gap: 12px;
+  box-shadow: inset 0 0 0 1px var(--myshop-border);
+  transition: box-shadow 150ms ease, background-color 150ms ease;
+}
+
+[role="dialog"] button[role="radio"].shadow-borders-base.rounded-lg:hover,
+#medusa button[role="radio"].shadow-borders-base.rounded-lg:hover {
+  background-color: var(--myshop-surface-subtle);
+}
+
+[role="dialog"] button[role="radio"].shadow-borders-base.rounded-lg[data-state="checked"],
+#medusa button[role="radio"].shadow-borders-base.rounded-lg[data-state="checked"] {
+  background-color: var(--myshop-surface-subtle);
+  box-shadow: inset 0 0 0 1.5px var(--myshop-text-strong);
+}
+
+[role="dialog"] button[role="radio"].rounded-lg .txt-compact-small-plus {
+  font-weight: 550;
+  color: var(--myshop-text-strong);
+}
+
+/* ----------------------------------------------------------------------------
+   FocusModal (create promotion, create product…): a floating window, not a
+   full-screen takeover. Centered, max 960px, 20px corners.
+   ---------------------------------------------------------------------------- */
+[role="dialog"].fixed.inset-2.shadow-elevation-modal {
+  inset: 40px max(24px, calc((100vw - 960px) / 2));
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+@media (max-width: 640px) {
+  [role="dialog"].fixed.inset-2.shadow-elevation-modal {
+    inset: 8px;
+    border-radius: 16px;
+  }
+}
+
+/* Overlay: soft dim + blur instead of a flat grey sheet */
+.bg-ui-bg-overlay.fixed.inset-0 {
+  background-color: rgba(10, 10, 10, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+/* Header row of the modal */
+[role="dialog"].fixed.inset-2 > form > div > div:first-child,
+[role="dialog"].fixed.inset-2 > div:first-child.border-b {
+  padding: 10px 16px;
+}
+
+/* Step tabs: grey boxed cells → light segmented pills */
+[role="dialog"] [role="tablist"].grid > [role="tab"] {
+  height: 36px;
+  margin: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--myshop-text-secondary);
+}
+
+[role="dialog"] [role="tablist"].grid > [role="tab"]:hover {
+  background-color: var(--myshop-surface-subtle);
+}
+
+[role="dialog"] [role="tablist"].grid > [role="tab"][data-state="active"] {
+  background-color: var(--myshop-surface-tonal);
+  color: var(--myshop-text-strong);
+}
+
+[role="dialog"] .-my-2.border-l:has(> [role="tablist"]) {
+  border-left: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+[role="dialog"] kbd {
+  border-radius: 6px;
+}
+
+/* Modal footer */
+[role="dialog"].fixed.inset-2 .border-t:last-child,
+[role="dialog"].fixed.inset-2 form > div > div.border-t {
+  padding: 12px 16px;
+}
+
+/* ----------------------------------------------------------------------------
+   Prompt (confirmation dialogs: delete, discard…): compact, soft and round
+   ---------------------------------------------------------------------------- */
+[role="alertdialog"] {
+  max-width: 420px !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  padding: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 64px rgba(0, 0, 0, 0.28) !important;
+}
+
+[role="alertdialog"] > div:first-child,
+[role="alertdialog"] form > div:first-child {
+  padding: 20px 20px 8px;
+}
+
+[role="alertdialog"] h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--myshop-text-strong);
+}
+
+[role="alertdialog"] p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--myshop-text-secondary);
+}
+
+[role="alertdialog"] .border-t {
+  border-top: 0 !important;
+  padding: 12px 16px 16px !important;
+}
+
+[role="alertdialog"] button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 11px !important;
+  font-size: 13px;
+}
+
+/* Drawers (edit panels): inset floating sheet */
+[role="dialog"].fixed.shadow-elevation-modal:not(.inset-2):is(.right-2, .inset-y-2) {
+  border-radius: 20px;
+}
+
+/* Containers / cards in core pages: softer, larger corners */
+#medusa main .shadow-elevation-card-rest.rounded-lg,
+#medusa main .bg-ui-bg-base.rounded-lg.shadow-elevation-card-rest {
+  border-radius: var(--radius-card);
+}
+
+/* Settings: list-row buttons/links without clear radius */
+#medusa main a.outline-hidden.transition-fg:not(.rounded-md):not([class*="rounded-"]) {
+  border-radius: 10px;
+}
+
+/* Sidebar plan CTA: beat the generic rail link/button colours */
+#medusa aside #myshop-sidebar-plan .myshop-plan-card__cta {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+#medusa aside #myshop-sidebar-plan .myshop-plan-card__cta:hover {
+  background: #f1f1f1;
+  color: #1a1a1a;
+}
+#medusa aside #myshop-sidebar-plan .myshop-plan-card__icon {
+  color: #f5c451;
 }

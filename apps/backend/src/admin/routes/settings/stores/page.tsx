@@ -9,7 +9,7 @@ import {
   Plus,
   RefreshCw,
   Store,
-} from "lucide-react"
+} from "../../../components/icons"
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { ConfirmDialog } from "../../../components/shared/confirm-dialog"

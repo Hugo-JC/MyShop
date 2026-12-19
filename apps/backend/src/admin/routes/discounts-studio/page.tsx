@@ -11,7 +11,7 @@ import {
   Sparkles,
   Tag,
   Truck,
-} from "lucide-react"
+} from "../../components/icons"
 import { useMemo, useState } from "react"
 import { DataTable } from "../../components/shared/data-table"
 import { EmptyState } from "../../components/shared/empty-state"
@@ -428,7 +428,7 @@ const DiscountsStudioPage = () => {
       )}
 
       <Dialog open={typeModalOpen} onOpenChange={setTypeModalOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Selecionar tipo de desconto</DialogTitle>
             <DialogDescription>

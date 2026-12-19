@@ -7,7 +7,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table"
-import { ChevronDown, ChevronUp } from "lucide-react"
+import { ChevronDown, ChevronUp } from "../icons"
 import * as React from "react"
 import { cn } from "../../lib/utils"
 import { Checkbox } from "../ui/checkbox"

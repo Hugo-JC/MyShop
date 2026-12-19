@@ -1,6 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3, Download, TrendingDown, TrendingUp } from "lucide-react"
+import { BarChart3, Download, TrendingDown, TrendingUp } from "../../components/icons"
 import { useMemo, useState } from "react"
 import {
   Area,

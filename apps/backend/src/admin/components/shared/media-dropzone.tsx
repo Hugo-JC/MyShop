@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ImagePlus, Link2, Trash2 } from "lucide-react"
+import { ImagePlus, Link2, Trash2 } from "../icons"
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"
 import { Input } from "../ui/input"

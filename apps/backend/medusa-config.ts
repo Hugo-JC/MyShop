@@ -178,7 +178,7 @@ module.exports = defineConfig({
               return {
                 code: code.replace(
                   /import\s+["']\.\/index\.css["'];?/,
-                  '$&\nimport "../../src/admin/styles/shopify-theme.css"'
+                  '$&\nimport "../../src/admin/styles/shopify-theme.css"\nimport "../../src/admin/shell/index.tsx"'
                 ),
                 map: null,
               }

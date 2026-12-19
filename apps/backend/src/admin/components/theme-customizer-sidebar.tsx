@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   Store,
   Trash2,
-} from "lucide-react"
+} from "./icons"
 import {
   Alert,
   Badge,

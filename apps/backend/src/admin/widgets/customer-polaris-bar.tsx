@@ -1,6 +1,6 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { DetailWidgetProps } from "@medusajs/framework/types"
-import { Mail, MapPin, MessageCircle } from "lucide-react"
+import { Mail, MapPin, MessageCircle } from "../components/icons"
 import { ResourceCard } from "../components/shared/resource-card"
 import { StatusBadge } from "../components/shared/status-badge"
 import { Button } from "../components/ui/button"
