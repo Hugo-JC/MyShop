@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowUpDown, Filter, Search, X } from "lucide-react"
+import { ArrowUpDown, Filter, Search, X } from "../icons"
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"
 import {

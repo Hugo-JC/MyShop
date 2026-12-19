@@ -1,5 +1,5 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
-import { Boxes, Plus } from "lucide-react"
+import { Boxes, Plus } from "../components/icons"
 import { Link } from "react-router-dom"
 import { Button } from "../components/ui/button"
 

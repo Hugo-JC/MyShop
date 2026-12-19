@@ -23,7 +23,7 @@ import {
   Smartphone,
   Tablet,
   Upload,
-} from "lucide-react"
+} from "./icons"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { sdk } from "../lib/client"

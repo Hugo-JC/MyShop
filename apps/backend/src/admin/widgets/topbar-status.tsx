@@ -1,6 +1,6 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
-import { RotateCcw, Store } from "lucide-react"
+import { RotateCcw, Store } from "../components/icons"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import {

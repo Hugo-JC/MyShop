@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Bold, Heading2, Italic, Link2, List, ListOrdered } from "lucide-react"
+import { Bold, Heading2, Italic, Link2, List, ListOrdered } from "../icons"
 import { cn } from "../../lib/utils"
 import { Textarea } from "../ui/textarea"
 

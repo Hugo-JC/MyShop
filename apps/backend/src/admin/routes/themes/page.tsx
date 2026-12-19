@@ -12,7 +12,7 @@ import {
   Palette,
   RotateCcw,
   Store,
-} from "lucide-react"
+} from "../../components/icons"
 import { useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import obsidianCover from "../../assets/themes/obsidian-noir.jpg"
