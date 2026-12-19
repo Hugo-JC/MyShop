@@ -297,7 +297,7 @@ export class AppyPayPaymentProviderBase extends AbstractPaymentProvider<AppyPayM
     switch (mapped) {
       case "captured":
         return {
-          action: PaymentActions.CAPTURED,
+          action: PaymentActions.SUCCESSFUL,
           data: { session_id: sessionId, amount },
         }
       case "authorized":

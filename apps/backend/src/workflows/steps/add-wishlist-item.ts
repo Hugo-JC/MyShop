@@ -35,7 +35,9 @@ type ProductWithVariants = {
 export const addWishlistItemStep = createStep(
   "add-wishlist-item",
   async (input: AddWishlistItemInput, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<{
+      graph: (args: Record<string, unknown>) => Promise<{ data?: Array<ProductWithVariants & { status?: string }> }>
+    }>(ContainerRegistrationKeys.QUERY)
     const { data: products } = await query.graph({
       entity: "product",
       fields: ["id", "status", "sales_channels.id", "variants.id"],
@@ -117,7 +119,10 @@ export const addWishlistItemStep = createStep(
       metadata: input.metadata ?? null,
     })
 
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
     await link.create({
       [WISHLIST_MODULE]: {
         wishlist_item_id: item.id,
@@ -153,7 +158,10 @@ export const addWishlistItemStep = createStep(
     }
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
     await link.dismiss({
       [WISHLIST_MODULE]: {
         wishlist_item_id: rollbackData.itemId,

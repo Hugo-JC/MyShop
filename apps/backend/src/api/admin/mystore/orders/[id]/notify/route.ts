@@ -3,8 +3,8 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import type { OrderNotificationData } from "../../../../../lib/notifications"
-import type { NotifyOrderSchema } from "../../middlewares"
+import type { OrderNotificationData } from "../../../../../../lib/notifications"
+import type { NotifyOrderSchema } from "../../../middlewares"
 
 export async function POST(
   req: AuthenticatedMedusaRequest<NotifyOrderSchema>,
@@ -33,7 +33,7 @@ export async function POST(
     filters: { id: orderId },
   })
 
-  const order = orders?.[0] as
+  const order = orders?.[0] as unknown as
     | {
         id: string
         display_id?: number

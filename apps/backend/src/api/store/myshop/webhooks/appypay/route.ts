@@ -79,15 +79,20 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   if (parsed.data.session_id) {
     try {
-      const paymentModule = req.scope.resolve(Modules.PAYMENT)
-      await paymentModule.processPaymentWebhook?.({
-        provider: "appypay-gpo_appypay",
-        payload: {
-          data: parsed.data as unknown as Record<string, unknown>,
-          rawData: rawBody,
-          headers: req.headers as Record<string, unknown>,
+      const eventBus = req.scope.resolve(Modules.EVENT_BUS)
+      await eventBus.emit([
+        {
+          name: "payment.webhook_received",
+          data: {
+            provider: "appypay-gpo_appypay",
+            payload: {
+              data: parsed.data as unknown as Record<string, unknown>,
+              rawData: rawBody,
+              headers: req.headers as Record<string, unknown>,
+            },
+          },
         },
-      })
+      ])
     } catch (error) {
       logger.warn(
         `AppyPay webhook processing notice: ${error instanceof Error ? error.message : String(error)}`

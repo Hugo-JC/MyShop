@@ -55,7 +55,10 @@ export const mergeGuestWishlistStep = createStep(
       )
     )
 
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
     const createdItemIds: { id: string; product_id: string }[] = []
 
     for (const guestItem of guestItems) {
@@ -137,7 +140,10 @@ export const mergeGuestWishlistStep = createStep(
     }
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
 
     await Promise.all(
       compensation.createdItemIds.map((entry) =>

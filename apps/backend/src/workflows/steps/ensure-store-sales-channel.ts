@@ -45,7 +45,9 @@ export const ensureStoreSalesChannelStep = createStep(
 
     // Link the tenant sales channel to active publishable API keys so shared storefront requests can target it
     try {
-      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+      const query = container.resolve<{
+        graph: (args: Record<string, unknown>) => Promise<{ data?: Array<{ id: string; revoked_at?: string | null }> }>
+      }>(ContainerRegistrationKeys.QUERY)
       const { data: apiKeys } = await query.graph({
         entity: "api_key",
         fields: ["id", "type", "revoked_at"],

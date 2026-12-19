@@ -85,7 +85,10 @@ export const ensureWishlistStep = createStep(
     }
 
     if (input.customer_id) {
-      const link = container.resolve(ContainerRegistrationKeys.LINK)
+      const link = container.resolve<{
+        create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+        dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      }>(ContainerRegistrationKeys.LINK)
       await link.create({
         [WISHLIST_MODULE]: {
           wishlist_id: created.id,
@@ -118,7 +121,10 @@ export const ensureWishlistStep = createStep(
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
     if (rollbackData.customerId) {
-      const link = container.resolve(ContainerRegistrationKeys.LINK)
+      const link = container.resolve<{
+        create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+        dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      }>(ContainerRegistrationKeys.LINK)
       await link.dismiss({
         [WISHLIST_MODULE]: {
           wishlist_id: rollbackData.wishlistId,

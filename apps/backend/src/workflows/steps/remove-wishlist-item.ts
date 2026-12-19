@@ -89,7 +89,10 @@ export const removeWishlistItemStep = createStep(
       metadata: (item.metadata as Record<string, unknown> | null) ?? null,
     }))
 
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
     await Promise.all(
       matching.map((item) =>
         link.dismiss({
@@ -132,7 +135,10 @@ export const removeWishlistItemStep = createStep(
     }
     const wishlistService =
       container.resolve<WishlistModuleService>(WISHLIST_MODULE)
-    const link = container.resolve(ContainerRegistrationKeys.LINK)
+    const link = container.resolve<{
+      create: (input: Record<string, Record<string, string>>) => Promise<unknown>
+      dismiss: (input: Record<string, Record<string, string>>) => Promise<unknown>
+    }>(ContainerRegistrationKeys.LINK)
 
     for (const snap of snapshots) {
       const recreated = await wishlistService.createWishlistItems({

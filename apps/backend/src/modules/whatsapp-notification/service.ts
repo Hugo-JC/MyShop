@@ -2,7 +2,7 @@ import { AbstractNotificationProviderService } from "@medusajs/framework/utils"
 import type {
   Logger,
   ProviderSendNotificationDTO,
-  ProviderSendNotificationResults,
+  ProviderSendNotificationResultsDTO,
 } from "@medusajs/framework/types"
 import { getBackendEnv } from "../../lib/env"
 import {
@@ -39,7 +39,7 @@ class WhatsAppNotificationProviderService extends AbstractNotificationProviderSe
 
   async send(
     notification: ProviderSendNotificationDTO
-  ): Promise<ProviderSendNotificationResults> {
+  ): Promise<ProviderSendNotificationResultsDTO> {
     const env = getBackendEnv()
     const data = (notification.data ?? {}) as OrderNotificationData
 

@@ -1,5 +1,5 @@
-import { defineConfig, loadEnv } from "@medusajs/framework/utils"
-import type { ConfigModule } from "@medusajs/framework/types"
+﻿import { defineConfig, loadEnv } from "@medusajs/framework/utils"
+import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
 import { getBackendEnv } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
 
@@ -8,7 +8,7 @@ loadEnv(process.env.NODE_ENV || "development", process.cwd())
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(env)
 
-const dynamicModules: NonNullable<ConfigModule["modules"]> = [
+const dynamicModules: InputConfigModules = [
   {
     resolve: "./src/modules/myshop",
   },
@@ -146,77 +146,6 @@ if (redisSupportsLua) {
 }
 
 const dynamicPlugins: NonNullable<ConfigModule["plugins"]> = []
-
-// Optional Meilisearch self-hosted integration (activated when env + package exist)
-if (env.MEILISEARCH_HOST && env.MEILISEARCH_API_KEY) {
-  let hasMeilisearchPlugin = false
-  try {
-    require.resolve("@rokmohar/medusa-plugin-meilisearch")
-    hasMeilisearchPlugin = true
-  } catch {
-    hasMeilisearchPlugin = false
-  }
-
-  if (hasMeilisearchPlugin) {
-    dynamicPlugins.push({
-      resolve: "@rokmohar/medusa-plugin-meilisearch",
-      options: {
-        config: {
-          host: env.MEILISEARCH_HOST,
-          apiKey: env.MEILISEARCH_API_KEY,
-        },
-        settings: {
-          [env.MEILISEARCH_PRODUCT_INDEX || "product"]: {
-            indexSettings: {
-              searchableAttributes: [
-                "title",
-                "description",
-                "option_values",
-                "category",
-              ],
-              displayedAttributes: [
-                "id",
-                "title",
-                "description",
-                "handle",
-                "thumbnail",
-                "category",
-                "labels",
-                "option_values",
-                "min_price_aoa",
-                "max_price_aoa",
-                "original_price_aoa",
-                "on_sale_aoa",
-                "min_price_eur",
-                "max_price_eur",
-                "min_price_usd",
-                "max_price_usd",
-              ],
-            },
-            primaryKey: "id",
-          },
-        },
-      },
-    })
-    dynamicModules.push({
-      resolve: "@medusajs/medusa/search",
-      options: {
-        providers: [
-          {
-            resolve: "@rokmohar/medusa-plugin-meilisearch/providers/meilisearch",
-            id: "meilisearch",
-            options: {
-              config: {
-                host: env.MEILISEARCH_HOST,
-                apiKey: env.MEILISEARCH_API_KEY,
-              },
-            },
-          },
-        ],
-      },
-    })
-  }
-}
 
 module.exports = defineConfig({
   admin: {

@@ -123,7 +123,7 @@ export async function GET(
     authorizedDraft
       ? installation.draft_sections_json
       : installation.sections_json
-  )
+  ) as Record<string, unknown>[]
 
   const payload = {
     store: {

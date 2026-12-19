@@ -1,10 +1,10 @@
-@import "../../../../node_modules/.bun/tailwindcss@4.3.5/node_modules/tailwindcss/index.css";
-@import "../../../../node_modules/.bun/@medusajs+ui-preset@2.24.2+ba6e7208efe3b8db/node_modules/@medusajs/ui-preset/dist/theme.css";
-@import "../../../../node_modules/.bun/@medusajs+dashboard@2.24.2+8e2f6003b2f8b060/node_modules/@medusajs/dashboard/dist/app.css";
+@import "../../../../node_modules/.pnpm/tailwindcss@4.3.5/node_modules/tailwindcss/index.css";
+@import "../../../../node_modules/.pnpm/@medusajs+ui-preset@2.24.2_tailwindcss@4.3.5/node_modules/@medusajs/ui-preset/dist/theme.css";
+@import "../../../../node_modules/.pnpm/@medusajs+dashboard@2.24.2__2e94ad562c33530df7102e4538343e5b/node_modules/@medusajs/dashboard/dist/app.css";
 
 @source ".";
-@source "../../../../node_modules/.bun/@medusajs+dashboard@2.24.2+8e2f6003b2f8b060/node_modules/@medusajs/dashboard/dist";
-@source "../../../../node_modules/.bun/@medusajs+ui@4.3.7+130517f03c9077ba/node_modules/@medusajs/ui/dist/cjs";
+@source "../../../../node_modules/.pnpm/@medusajs+dashboard@2.24.2__2e94ad562c33530df7102e4538343e5b/node_modules/@medusajs/dashboard/dist";
+@source "../../../../node_modules/.pnpm/@medusajs+ui@4.3.5_@types+r_7bb1258fb6d968459d5fde9e32978b71/node_modules/@medusajs/ui/dist/cjs";
 @source "../../src/admin";
-@source "../../../../node_modules/.bun/@medusajs+draft-order@2.24.2+7295aa8be6bd9a80/node_modules/@medusajs/draft-order/.medusa/server/src/admin";
-@source "../../../../node_modules/.bun/@medusajs+cloud@2.24.2+c52036c5aae3b956/node_modules/@medusajs/cloud/.medusa/server/src/admin";
+@source "../../../../node_modules/.pnpm/@medusajs+draft-order@2.24._a2c4b5cb6bcbed2f9c38f7c2587550a6/node_modules/@medusajs/draft-order/.medusa/server/src/admin";
+@source "../../../../node_modules/.pnpm/@medusajs+cloud@2.24.2_@med_ad4c02968b82e1f7cfeeb95ef7268262/node_modules/@medusajs/cloud/.medusa/server/src/admin";

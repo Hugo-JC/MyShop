@@ -11,7 +11,7 @@
     "./migration-logic": "./src/lib/migration-logic.ts"
   },
   "dependencies": {
-    "@medusajs/icons": "2.23.2",
+    "@medusajs/icons": "2.24.2",
     "@medusajs/ui": "^4.3.5",
     "framer-motion": "^15.0.3",
     "react": "19.0.5"
