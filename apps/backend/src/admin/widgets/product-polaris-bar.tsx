@@ -5,7 +5,7 @@ import { Button } from "../components/ui/button"
 
 const ProductPolarisBarWidget = () => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--bg-base)] px-5 py-3.5 shadow-[var(--elevation-card-rest)]">
       <div>
         <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
           Catálogo &amp; Estoque AOA

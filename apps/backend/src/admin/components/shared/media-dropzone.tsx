@@ -52,7 +52,7 @@ export const MediaDropzone = ({
           {images.map((src, index) => (
             <div
               key={`${src.slice(0, 24)}-${index}`}
-              className="group relative aspect-square overflow-hidden rounded-[8px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)]"
+              className="group relative aspect-square overflow-hidden rounded-[12px] bg-[var(--myshop-surface-subtle)] shadow-[var(--elevation-card-rest)]"
             >
               <img
                 src={src}
@@ -60,7 +60,7 @@ export const MediaDropzone = ({
                 className="h-full w-full object-cover"
               />
               {index === 0 && (
-                <span className="absolute left-2 top-2 rounded-[5px] bg-[var(--myshop-text-primary)]/85 px-1.5 py-0.5 text-[11px] font-medium text-[var(--myshop-surface)]">
+                <span className="absolute left-2 top-2 rounded-full bg-[var(--button-inverted)]/90 px-2 py-0.5 text-[11px] font-medium text-[var(--button-inverted-fg)]">
                   Principal
                 </span>
               )}
@@ -68,7 +68,7 @@ export const MediaDropzone = ({
                 type="button"
                 aria-label="Remover imagem"
                 onClick={() => onChange(images.filter((_, i) => i !== index))}
-                className="absolute right-2 top-2 hidden h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border-base)] bg-[var(--bg-base)]/95 text-[var(--myshop-danger)] shadow-sm hover:bg-[var(--bg-base)] group-hover:flex cursor-pointer"
+                className="absolute right-2 top-2 hidden h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--bg-base)]/95 text-[var(--myshop-danger-solid)] shadow-sm hover:bg-[var(--bg-base)] group-hover:flex cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -83,7 +83,7 @@ export const MediaDropzone = ({
           e.preventDefault()
           handleFiles(e.dataTransfer.files)
         }}
-        className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--myshop-surface-subtle)] px-4 py-6 text-center transition-colors hover:border-[var(--border-interactive)]"
+        className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--border-strong)] bg-[var(--myshop-surface-subtle)] px-4 py-6 text-center transition-colors hover:border-[var(--border-interactive)]"
       >
         <input
           ref={fileInputRef}

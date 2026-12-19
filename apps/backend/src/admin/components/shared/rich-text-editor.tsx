@@ -32,7 +32,7 @@ export const RichTextEditor = ({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-field)] focus-within:border-[var(--border-interactive)] focus-within:ring-2 focus-within:ring-[var(--border-interactive)]/25",
+        "overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-field)] focus-within:border-[var(--border-interactive)] focus-within:ring-2 focus-within:ring-[var(--border-interactive)]/25",
         className
       )}
     >
@@ -42,7 +42,7 @@ export const RichTextEditor = ({
           title="Título de secção"
           aria-label="Título de secção"
           onClick={() => insertToken("## ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Heading2 className="h-3.5 w-3.5" />
         </button>
@@ -51,7 +51,7 @@ export const RichTextEditor = ({
           title="Negrito"
           aria-label="Negrito"
           onClick={() => insertToken("**", "**")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Bold className="h-3.5 w-3.5" />
         </button>
@@ -60,7 +60,7 @@ export const RichTextEditor = ({
           title="Itálico"
           aria-label="Itálico"
           onClick={() => insertToken("_", "_")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Italic className="h-3.5 w-3.5" />
         </button>
@@ -70,7 +70,7 @@ export const RichTextEditor = ({
           title="Lista"
           aria-label="Lista"
           onClick={() => insertToken("\n- ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <List className="h-3.5 w-3.5" />
         </button>
@@ -79,7 +79,7 @@ export const RichTextEditor = ({
           title="Lista numerada"
           aria-label="Lista numerada"
           onClick={() => insertToken("\n1. ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </button>
@@ -88,7 +88,7 @@ export const RichTextEditor = ({
           title="Inserir ligação"
           aria-label="Inserir ligação"
           onClick={() => insertToken("[", "](https://)")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Link2 className="h-3.5 w-3.5" />
         </button>

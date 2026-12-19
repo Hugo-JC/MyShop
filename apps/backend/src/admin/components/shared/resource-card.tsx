@@ -23,7 +23,7 @@ export const ResourceCard = ({
   return (
     <section
       className={cn(
-        "rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--fg-base)]",
+        "rounded-[18px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]",
         className
       )}
     >
@@ -31,7 +31,7 @@ export const ResourceCard = ({
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-base)] px-5 py-4">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--fg-base)]">
+              <h2 className="font-display text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--fg-base)]">
                 {title}
               </h2>
             )}
@@ -48,7 +48,7 @@ export const ResourceCard = ({
       <div className={cn(noPadding ? "" : "p-5")}>{children}</div>
 
       {footer && (
-        <footer className="border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-3 rounded-b-[10px]">
+        <footer className="border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-3 rounded-b-[18px]">
           {footer}
         </footer>
       )}

@@ -155,6 +155,9 @@ module.exports = defineConfig({
           name: "myshop-admin-design-system",
           transformIndexHtml(html: string) {
             const headInjection = [
+              '<link rel="preconnect" href="https://fonts.googleapis.com" />',
+              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+              '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />',
               '<script>(function(){try{if(!localStorage.getItem("lng"))localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);}catch(e){}})();</script>',
             ].join("\n")
 

@@ -28,7 +28,7 @@ export const EmptyState = ({
         className
       )}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
+      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
         {icon}
       </div>
       <div className="max-w-sm space-y-1">

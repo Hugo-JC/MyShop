@@ -612,7 +612,7 @@ export const ThemeEditorShell = ({
           setDraggingSectionId(null)
           setDragOverSectionId(null)
         }}
-        className={`group flex items-center justify-between gap-1.5 rounded-[8px] px-2.5 py-2 text-[13px] transition-colors duration-150 ${
+        className={`group flex items-center justify-between gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] transition-colors duration-150 ${
           selected
             ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)] font-medium"
             : "text-[var(--fg-base)] hover:bg-[var(--bg-subtle-hover)]"
@@ -931,8 +931,8 @@ export const ThemeEditorShell = ({
         aria-label={`Editor de Tema — ${themeName}`}
         className="fixed inset-0 z-[100] flex h-screen w-screen flex-col overflow-hidden bg-[var(--myshop-admin-bg)] text-[var(--fg-base)]"
       >
-        {/* Dedicated Compact Top Toolbar (52px) */}
-        <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-3">
+        {/* Dedicated Compact Top Toolbar (54px) */}
+        <header className="flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-4">
           {/* Left: Back + Theme / Store */}
           <div className="flex min-w-0 items-center gap-2">
             <Tooltip>
@@ -987,7 +987,7 @@ export const ThemeEditorShell = ({
           {/* Center: Template + Viewport + Inspector + Undo/Redo */}
           <div className="hidden lg:flex items-center gap-2">
             <div
-              className="inline-flex h-8 items-center rounded-[8px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-2.5 text-[12px] font-medium text-[var(--fg-base)]"
+              className="inline-flex h-8 items-center rounded-full bg-[var(--myshop-surface-subtle)] px-3 text-[12px] font-medium text-[var(--fg-base)]"
               title="Template suportado pelo Theme Engine atual"
             >
               Página: Início
@@ -996,7 +996,7 @@ export const ThemeEditorShell = ({
             <div
               role="group"
               aria-label="Viewport de pré-visualização"
-              className="flex items-center gap-0.5 rounded-[8px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] p-0.5"
+              className="flex items-center gap-0.5 rounded-full bg-[var(--myshop-surface-subtle)] p-0.5"
             >
               {(
                 [
@@ -1012,9 +1012,9 @@ export const ThemeEditorShell = ({
                       aria-label={`Pré-visualização ${label}`}
                       aria-pressed={viewport === id}
                       onClick={() => setViewport(id)}
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-[6px] transition-colors cursor-pointer ${
+                      className={`inline-flex h-7 w-8 items-center justify-center rounded-full transition-all cursor-pointer ${
                         viewport === id
-                          ? "bg-[var(--bg-base)] text-[var(--fg-interactive)] shadow-xs"
+                          ? "bg-[var(--bg-base)] text-[var(--myshop-brand)] shadow-[var(--elevation-card-rest)]"
                           : "text-[var(--fg-subtle)] hover:text-[var(--fg-base)]"
                       }`}
                     >
@@ -1036,7 +1036,7 @@ export const ThemeEditorShell = ({
                   onClick={() => setInspectorEnabled((v) => !v)}
                   className={
                     inspectorEnabled
-                      ? "border-[var(--myshop-brand-border)] bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
+                      ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)] shadow-none"
                       : ""
                   }
                 >
@@ -1263,7 +1263,7 @@ export const ThemeEditorShell = ({
                           setNavMode(id)
                           setPanelCollapsed(false)
                         }}
-                        className={`flex h-10 w-10 items-center justify-center rounded-[8px] transition-colors cursor-pointer ${
+                        className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
                           active
                             ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
                             : "text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
@@ -1333,7 +1333,7 @@ export const ThemeEditorShell = ({
             )}
 
             {/* Central Isolated Preview Canvas */}
-            <main className="flex min-w-0 flex-1 flex-col overflow-auto bg-[var(--myshop-admin-bg)] p-4 sm:p-6">
+            <main className="flex min-w-0 flex-1 flex-col overflow-auto bg-[var(--myshop-surface-subtle)] p-4 sm:p-6">
               <div className="mx-auto mb-3 flex w-full max-w-[1040px] flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--fg-muted)]">
                 <span>
                   Pré-visualização isolada da loja{" "}

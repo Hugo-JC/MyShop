@@ -3,17 +3,20 @@ import { cn } from "../../lib/utils"
 
 export type StatusTone = "green" | "orange" | "red" | "blue" | "neutral"
 
-const TONE_CLASSES: Record<StatusTone, string> = {
-  green:
-    "bg-[var(--tag-green-bg)] text-[var(--tag-green-text)] border-[var(--tag-green-border)]",
-  orange:
-    "bg-[var(--tag-orange-bg)] text-[var(--tag-orange-text)] border-[var(--tag-orange-border)]",
-  red:
-    "bg-[var(--tag-red-bg)] text-[var(--tag-red-text)] border-[var(--tag-red-border)]",
-  blue:
-    "bg-[var(--tag-blue-bg)] text-[var(--tag-blue-text)] border-[var(--tag-blue-border)]",
-  neutral:
-    "bg-[var(--tag-neutral-bg)] text-[var(--tag-neutral-text)] border-[var(--tag-neutral-border)]",
+const SUBTLE_TONE_CLASSES: Record<StatusTone, string> = {
+  green: "bg-[var(--tag-green-bg)] text-[var(--tag-green-text)]",
+  orange: "bg-[var(--tag-orange-bg)] text-[var(--tag-orange-text)]",
+  red: "bg-[var(--tag-red-bg)] text-[var(--tag-red-text)]",
+  blue: "bg-[var(--tag-blue-bg)] text-[var(--tag-blue-text)]",
+  neutral: "bg-[var(--tag-neutral-bg)] text-[var(--tag-neutral-text)]",
+}
+
+const SOLID_TONE_CLASSES: Record<StatusTone, string> = {
+  green: "bg-[var(--myshop-success-solid)] text-white",
+  orange: "bg-[var(--myshop-warning-solid)] text-white",
+  red: "bg-[var(--myshop-danger-solid)] text-white",
+  blue: "bg-[var(--myshop-info-solid)] text-white",
+  neutral: "bg-[var(--button-inverted)] text-[var(--button-inverted-fg)]",
 }
 
 const DOT_CLASSES: Record<StatusTone, string> = {
@@ -26,6 +29,7 @@ const DOT_CLASSES: Record<StatusTone, string> = {
 
 export interface StatusBadgeProps {
   tone?: StatusTone
+  variant?: "subtle" | "solid"
   children: React.ReactNode
   dot?: boolean
   className?: string
@@ -33,21 +37,28 @@ export interface StatusBadgeProps {
 
 export const StatusBadge = ({
   tone = "neutral",
+  variant = "subtle",
   children,
-  dot = true,
+  dot = false,
   className,
 }: StatusBadgeProps) => {
+  const toneClasses =
+    variant === "solid" ? SOLID_TONE_CLASSES[tone] : SUBTLE_TONE_CLASSES[tone]
+
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[12px] font-medium leading-4 whitespace-nowrap",
-        TONE_CLASSES[tone],
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium leading-[18px] whitespace-nowrap",
+        toneClasses,
         className
       )}
     >
       {dot && (
         <span
-          className={cn("h-1.5 w-1.5 rounded-full shrink-0", DOT_CLASSES[tone])}
+          className={cn(
+            "h-1.5 w-1.5 rounded-full shrink-0",
+            variant === "solid" ? "bg-current opacity-85" : DOT_CLASSES[tone]
+          )}
           aria-hidden="true"
         />
       )}

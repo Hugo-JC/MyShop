@@ -14,7 +14,7 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-9 w-full items-center justify-between gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-field)] px-3 py-1.5 text-[13px] text-[var(--fg-base)] placeholder:text-[var(--fg-muted)] focus:border-[var(--border-interactive)] focus:outline-none focus:ring-2 focus:ring-[var(--border-interactive)]/25 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+      "flex h-9 w-full items-center justify-between gap-2 rounded-full border border-transparent bg-[var(--myshop-surface)] px-3.5 py-1.5 text-[13px] text-[var(--fg-base)] shadow-[var(--buttons-neutral)] placeholder:text-[var(--fg-muted)] transition-all hover:bg-[var(--bg-subtle-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--border-interactive)]/30 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
       className
     )}
     {...props}
@@ -36,13 +36,13 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-[160] max-h-72 min-w-[8rem] overflow-hidden rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)]",
+        "relative z-[160] max-h-72 min-w-[8rem] overflow-hidden rounded-[12px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)]",
         position === "popper" && "translate-y-1",
         className
       )}
       {...props}
     >
-      <SelectPrimitive.Viewport className="p-1">
+      <SelectPrimitive.Viewport className="p-1.5">
         {children}
       </SelectPrimitive.Viewport>
     </SelectPrimitive.Content>
@@ -57,7 +57,7 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-[6px] py-1.5 pl-7 pr-2.5 text-[13px] text-[var(--fg-base)] outline-none focus:bg-[var(--bg-subtle-hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[13px] text-[var(--fg-base)] outline-none transition-colors focus:bg-[var(--bg-subtle-hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}

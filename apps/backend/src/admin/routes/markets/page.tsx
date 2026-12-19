@@ -98,8 +98,8 @@ const MarketsPage = () => {
         header: "Mercado",
         cell: ({ row }) => (
           <div>
-            <p className="font-semibold text-[#303030]">{row.original.name}</p>
-            <p className="text-[12px] text-[#616161]">
+            <p className="font-semibold text-[var(--fg-base)]">{row.original.name}</p>
+            <p className="text-[12px] text-[var(--fg-subtle)]">
               Países: {row.original.countries.join(", ") || "—"}
             </p>
           </div>
@@ -109,7 +109,7 @@ const MarketsPage = () => {
         accessorKey: "currency_code",
         header: "Moeda",
         cell: ({ row }) => (
-          <span className="font-mono text-[12.5px] font-semibold text-[#303030]">
+          <span className="font-mono text-[12.5px] font-semibold text-[var(--fg-base)]">
             {row.original.currency_code}
           </span>
         ),
@@ -119,7 +119,7 @@ const MarketsPage = () => {
         header: "IVA / Tributos",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-[#303030]">
+          <span className="font-mono tabular-nums text-[var(--fg-base)]">
             {row.original.tax_rate}%
           </span>
         ),
@@ -193,21 +193,21 @@ const MarketsPage = () => {
           description="Montras e aplicações ligadas ao catálogo"
           noPadding
         >
-          <div className="divide-y divide-[#EBEBEB]">
+          <div className="divide-y divide-[var(--border-base)]">
             {salesChannels.map((channel) => (
               <div
                 key={channel.id}
                 className="flex items-center justify-between gap-3 px-5 py-3.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#616161]">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
                     <Store className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-[#303030]">
+                    <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
                       {channel.name}
                     </p>
-                    <p className="truncate text-[12px] text-[#616161]">
+                    <p className="truncate text-[12px] text-[var(--fg-subtle)]">
                       {channel.description}
                     </p>
                   </div>
@@ -225,21 +225,21 @@ const MarketsPage = () => {
           description="Regras de preço promocionais e B2B por mercado"
           noPadding
         >
-          <div className="divide-y divide-[#EBEBEB]">
+          <div className="divide-y divide-[var(--border-base)]">
             {priceLists.map((pl) => (
               <div
                 key={pl.id}
                 className="flex items-center justify-between gap-3 px-5 py-3.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#616161]">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
                     <Tag className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-[#303030]">
+                    <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
                       {pl.title}
                     </p>
-                    <p className="truncate text-[12px] text-[#616161]">
+                    <p className="truncate text-[12px] text-[var(--fg-subtle)]">
                       {pl.prices_count} preço(s) em {pl.currency_code}
                     </p>
                   </div>

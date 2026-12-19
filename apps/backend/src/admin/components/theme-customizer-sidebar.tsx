@@ -1,13 +1,13 @@
 import {
-  Adjustments,
-  ArrowPath,
-  BuildingStorefront,
-  LockClosedSolid,
-  Photo,
+  Image as ImageIcon,
+  Lock,
+  Palette,
   Plus,
-  Swatch,
-  Trash,
-} from "@medusajs/icons"
+  RefreshCw,
+  SlidersHorizontal,
+  Store,
+  Trash2,
+} from "lucide-react"
 import {
   Alert,
   Badge,
@@ -231,7 +231,7 @@ export const ThemeCustomizerSidebar = ({
                 : "text-ui-fg-subtle hover:text-ui-fg-base"
             }`}
           >
-            <Adjustments className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5" />
             Secções
           </button>
           <button
@@ -243,7 +243,7 @@ export const ThemeCustomizerSidebar = ({
                 : "text-ui-fg-subtle hover:text-ui-fg-base"
             }`}
           >
-            <BuildingStorefront className="h-3.5 w-3.5" />
+            <Store className="h-3.5 w-3.5" />
             Marca
           </button>
           <button
@@ -255,7 +255,7 @@ export const ThemeCustomizerSidebar = ({
                 : "text-ui-fg-subtle hover:text-ui-fg-base"
             }`}
           >
-            <Swatch className="h-3.5 w-3.5" />
+            <Palette className="h-3.5 w-3.5" />
             Cores
           </button>
         </div>
@@ -306,7 +306,7 @@ export const ThemeCustomizerSidebar = ({
                           title="Ordem estrutural protegida"
                           className="text-ui-fg-muted inline-flex shrink-0"
                         >
-                          <LockClosedSolid className="h-3 w-3" />
+                          <Lock className="h-3 w-3" />
                         </span>
                       )}
                     </div>
@@ -515,7 +515,7 @@ export const ThemeCustomizerSidebar = ({
                                 }}
                                 className="text-ui-fg-muted hover:text-ui-fg-error"
                               >
-                                <Trash className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             )}
                           </div>
@@ -683,7 +683,7 @@ export const ThemeCustomizerSidebar = ({
                   </div>
                 </div>
 
-                <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex flex-col gap-2 rounded-[12px] bg-[var(--myshop-surface-subtle)] p-3">
                   <Label>Imagem do Hero</Label>
                   <Input
                     size="small"
@@ -695,8 +695,8 @@ export const ThemeCustomizerSidebar = ({
                       })
                     }
                   />
-                  <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
-                    <Photo className="h-3.5 w-3.5" />
+                  <label className="bg-[var(--bg-base)] hover:bg-[var(--bg-subtle-hover)] txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 shadow-[var(--buttons-neutral)] transition-colors">
+                    <ImageIcon className="h-3.5 w-3.5" />
                     <span>
                       {uploadingTarget === "hero"
                         ? "A enviar imagem..."
@@ -891,7 +891,7 @@ export const ThemeCustomizerSidebar = ({
                   />
                 </div>
 
-                <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex flex-col gap-2 rounded-[12px] bg-[var(--myshop-surface-subtle)] p-3">
                   <Label>Imagem Editorial</Label>
                   <Input
                     size="small"
@@ -906,8 +906,8 @@ export const ThemeCustomizerSidebar = ({
                       })
                     }
                   />
-                  <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
-                    <Photo className="h-3.5 w-3.5" />
+                  <label className="bg-[var(--bg-base)] hover:bg-[var(--bg-subtle-hover)] txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 shadow-[var(--buttons-neutral)] transition-colors">
+                    <ImageIcon className="h-3.5 w-3.5" />
                     <span>
                       {uploadingTarget === "editorial"
                         ? "A enviar imagem..."
@@ -989,7 +989,7 @@ export const ThemeCustomizerSidebar = ({
             />
           </div>
 
-          <div className="border-ui-border-base flex flex-col gap-2 rounded-md border p-3">
+          <div className="flex flex-col gap-2 rounded-[12px] bg-[var(--myshop-surface-subtle)] p-3">
             <Label>Logótipo da Loja</Label>
             <Input
               size="small"
@@ -1005,8 +1005,8 @@ export const ThemeCustomizerSidebar = ({
                 })
               }
             />
-            <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover border-ui-border-base txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors">
-              <Photo className="h-3.5 w-3.5" />
+            <label className="bg-[var(--bg-base)] hover:bg-[var(--bg-subtle-hover)] txt-compact-small-plus inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 shadow-[var(--buttons-neutral)] transition-colors">
+              <ImageIcon className="h-3.5 w-3.5" />
               <span>
                 {uploadingTarget === "logo"
                   ? "A enviar logótipo..."
@@ -1086,7 +1086,7 @@ export const ThemeCustomizerSidebar = ({
                 <Label className="txt-compact-xsmall text-ui-fg-subtle">
                   {label}
                 </Label>
-                <div className="border-ui-border-base bg-ui-bg-field flex items-center gap-1.5 rounded-md border px-2 py-1">
+                <div className="bg-[var(--bg-field)] flex items-center gap-1.5 rounded-[10px] px-2 py-1 shadow-[var(--elevation-card-rest)]">
                   <input
                     type="color"
                     aria-label={label}
@@ -1131,12 +1131,12 @@ export const ThemeCustomizerSidebar = ({
                 isLoading={revalidating}
                 onClick={onRevalidate}
               >
-                <ArrowPath />
+                <RefreshCw />
                 Validar WCAG
               </Button>
             </div>
 
-            <div className="border-ui-border-base divide-y divide-ui-border-base rounded-md border">
+            <div className="divide-y divide-[var(--border-base)] rounded-[12px] bg-[var(--myshop-surface-subtle)]">
               <div className="flex items-center justify-between px-3 py-2">
                 <Text size="xsmall" className="text-ui-fg-subtle">
                   Texto Principal / Canvas
@@ -1180,7 +1180,7 @@ export const ThemeCustomizerSidebar = ({
             </div>
 
             {auditReport ? (
-              <div className="border-ui-border-base divide-y divide-ui-border-base rounded-md border">
+              <div className="divide-y divide-[var(--border-base)] rounded-[12px] bg-[var(--myshop-surface-subtle)]">
                 <div className="flex items-center justify-between px-3 py-2">
                   <Text size="xsmall" weight="plus">
                     Auditoria do Servidor

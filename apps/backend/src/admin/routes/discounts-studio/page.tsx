@@ -146,10 +146,10 @@ const DiscountsStudioPage = () => {
         header: "Código / Título",
         cell: ({ row }) => (
           <div>
-            <p className="font-mono font-semibold text-[#303030]">
+            <p className="font-mono font-semibold text-[var(--fg-base)]">
               {row.original.code}
             </p>
-            <p className="text-[12px] text-[#616161]">
+            <p className="text-[12px] text-[var(--fg-subtle)]">
               {DISCOUNT_TYPES.find((t) => t.id === row.original.type)?.title ||
                 "Desconto"}
             </p>
@@ -186,7 +186,7 @@ const DiscountsStudioPage = () => {
         header: "Utilizações",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-[#303030]">
+          <span className="font-mono tabular-nums text-[var(--fg-base)]">
             {row.original.usage_count}
             {row.original.usage_limit ? ` / ${row.original.usage_limit}` : ""}
           </span>
@@ -249,7 +249,7 @@ const DiscountsStudioPage = () => {
                     <button
                       type="button"
                       onClick={generateCode}
-                      className="inline-flex items-center gap-1 text-[12px] font-medium text-[#005BD3] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-brand)] hover:underline cursor-pointer"
                     >
                       <Sparkles className="h-3 w-3" />
                       Gerar código aleatório
@@ -262,7 +262,7 @@ const DiscountsStudioPage = () => {
                     className="font-mono uppercase"
                     placeholder="EX: NATAL20"
                   />
-                  <p className="text-[12px] text-[#616161]">
+                  <p className="text-[12px] text-[var(--fg-subtle)]">
                     Os clientes inserem este código no checkout da loja.
                   </p>
                 </div>
@@ -335,7 +335,7 @@ const DiscountsStudioPage = () => {
                   </div>
                 )}
 
-                <div className="max-w-xs flex flex-col gap-1.5 border-t border-[#EBEBEB] pt-4">
+                <div className="max-w-xs flex flex-col gap-1.5 border-t border-[var(--border-base)] pt-4">
                   <Label htmlFor="promo-limit">Limite máximo de utilizações</Label>
                   <Input
                     id="promo-limit"
@@ -357,15 +357,15 @@ const DiscountsStudioPage = () => {
             >
               <div className="flex flex-col gap-3 text-[13px]">
                 <div>
-                  <p className="font-mono text-[15px] font-semibold text-[#303030]">
+                  <p className="font-mono text-[15px] font-semibold text-[var(--fg-base)]">
                     {code || "SEM-CÓDIGO"}
                   </p>
-                  <p className="text-[12px] text-[#616161]">
+                  <p className="text-[12px] text-[var(--fg-subtle)]">
                     {selectedMeta?.title}
                   </p>
                 </div>
 
-                <ul className="list-disc space-y-1.5 pl-4 text-[12.5px] text-[#303030]">
+                <ul className="list-disc space-y-1.5 pl-4 text-[12.5px] text-[var(--fg-base)]">
                   <li>
                     {creatingType === "free_shipping"
                       ? "Portes gratuitos na encomenda"
@@ -435,7 +435,7 @@ const DiscountsStudioPage = () => {
               Escolha o formato da promoção que pretende disponibilizar na loja.
             </DialogDescription>
           </DialogHeader>
-          <div className="divide-y divide-[#EBEBEB]">
+          <div className="divide-y divide-[var(--border-base)]">
             {DISCOUNT_TYPES.map((item) => {
               const Icon = item.icon
               return (
@@ -446,22 +446,22 @@ const DiscountsStudioPage = () => {
                     setCreatingType(item.id)
                     setTypeModalOpen(false)
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[#F7F7F7] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--myshop-surface-subtle)] cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#303030]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
                       <Icon className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-[13px] font-semibold text-[#303030]">
+                      <p className="text-[13px] font-semibold text-[var(--fg-base)]">
                         {item.title}
                       </p>
-                      <p className="text-[12px] text-[#616161]">
+                      <p className="text-[12px] text-[var(--fg-subtle)]">
                         {item.subtitle}
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-[#8A8A8A]" />
+                  <ChevronRight className="h-4 w-4 text-[var(--fg-muted)]" />
                 </button>
               )
             })}

@@ -19,9 +19,7 @@ export const SheetContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed inset-y-0 z-[150] flex w-full max-w-md flex-col bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)] outline-none",
-        side === "right"
-          ? "right-0 border-l border-[var(--border-base)]"
-          : "left-0 border-r border-[var(--border-base)]",
+        side === "right" ? "right-0 rounded-l-[16px]" : "left-0 rounded-r-[16px]",
         className
       )}
       {...props}
@@ -29,7 +27,7 @@ export const SheetContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Fechar painel"
-        className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
+        className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[10px] text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>
@@ -44,7 +42,7 @@ export const SheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col gap-1 border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-4",
+      "flex flex-col gap-1 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-5 py-4",
       className
     )}
     {...props}

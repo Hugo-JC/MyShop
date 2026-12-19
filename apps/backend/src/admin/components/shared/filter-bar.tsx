@@ -77,7 +77,7 @@ export const FilterBar = ({
                   aria-selected={active}
                   onClick={() => onTabChange?.(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12.5px] transition-colors duration-150 cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12.5px] transition-colors duration-150 cursor-pointer",
                     active
                       ? "bg-[var(--myshop-surface-selected)] font-medium text-[var(--fg-interactive)]"
                       : "font-medium text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
@@ -125,7 +125,7 @@ export const FilterBar = ({
                   <Filter className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
                   <span>Filtros</span>
                   {activeFiltersCount > 0 && (
-                    <span className="rounded-[4px] bg-[var(--button-inverted)] px-1.5 text-[11px] font-medium text-white tabular-nums">
+                    <span className="rounded-full bg-[var(--button-inverted)] px-1.5 text-[11px] font-medium text-[var(--button-inverted-fg)] tabular-nums">
                       {activeFiltersCount}
                     </span>
                   )}

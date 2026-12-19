@@ -77,17 +77,17 @@ const SettingsPaymentsPage = () => {
               </StatusBadge>
             }
           >
-            <div className="divide-y divide-[#EBEBEB]">
+            <div className="divide-y divide-[var(--border-base)]">
               <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#303030]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
                     <Smartphone className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-[13.5px] font-semibold text-[#303030]">
+                    <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
                       Multicaixa Express (GPO)
                     </p>
-                    <p className="text-[12.5px] text-[#616161]">
+                    <p className="text-[12.5px] text-[var(--fg-subtle)]">
                       Aprovação imediata por notificação push no telemóvel do
                       cliente.
                     </p>
@@ -98,14 +98,14 @@ const SettingsPaymentsPage = () => {
 
               <div className="flex items-center justify-between gap-4 py-3">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#303030]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
                     <Landmark className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-[13.5px] font-semibold text-[#303030]">
+                    <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
                       Referência Multicaixa por Entidade
                     </p>
-                    <p className="text-[12.5px] text-[#616161]">
+                    <p className="text-[12.5px] text-[var(--fg-subtle)]">
                       Gera referência de 9 dígitos com confirmação automática via
                       webhook.
                     </p>
@@ -124,12 +124,12 @@ const SettingsPaymentsPage = () => {
                     className="font-mono"
                   />
                 </div>
-                <div className="flex items-center justify-between rounded-[10px] border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-3">
+                <div className="flex items-center justify-between rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] px-4 py-3">
                   <div>
-                    <p className="text-[13px] font-medium text-[#303030]">
+                    <p className="text-[13px] font-medium text-[var(--fg-base)]">
                       Modo Sandbox
                     </p>
-                    <p className="text-[12px] text-[#616161]">
+                    <p className="text-[12px] text-[var(--fg-subtle)]">
                       Simular pagamentos sem débito real
                     </p>
                   </div>
@@ -147,12 +147,12 @@ const SettingsPaymentsPage = () => {
           <ResourceCard title="Resumo da Moeda & Liquidação">
             <div className="flex flex-col gap-3 text-[13px]">
               <div className="flex items-center gap-2.5">
-                <CreditCard className="h-4 w-4 text-[#616161]" />
-                <span className="font-semibold text-[#303030]">
+                <CreditCard className="h-4 w-4 text-[var(--fg-subtle)]" />
+                <span className="font-semibold text-[var(--fg-base)]">
                   Kwanza Angolano (AOA)
                 </span>
               </div>
-              <p className="text-[12.5px] text-[#616161]">
+              <p className="text-[12.5px] text-[var(--fg-subtle)]">
                 Todos os pedidos processados via AppyPay utilizam valores em AOA
                 sem casas decimais desnecessárias e suportam reenvio de
                 referência via WhatsApp.

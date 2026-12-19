@@ -109,9 +109,9 @@ export function DataTable<TData>({
   }
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative overflow-hidden rounded-[14px] bg-[var(--bg-base)]", className)}>
       {selectable && selectedRows.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--myshop-surface-selected)] px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--myshop-surface-selected)] px-4 py-2.5">
           <span className="text-[12.5px] font-medium text-[var(--fg-base)] tabular-nums">
             {selectedRows.length} selecionado(s)
           </span>

@@ -1,6 +1,6 @@
 import { FocusModal, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ExternalLink, Eye, Paintbrush } from "lucide-react"
+import { ExternalLink, Paintbrush } from "lucide-react"
 import { useState } from "react"
 import obsidianCover from "../assets/themes/obsidian-noir.jpg"
 import skyBlueCover from "../assets/themes/sky-blue.jpg"
@@ -94,7 +94,7 @@ export const ThemeCatalogPanel = ({
 
   if (isLoading) {
     return (
-      <div className="rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)]">
+      <div className="rounded-[16px] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)] shadow-[var(--elevation-card-rest)]">
         A carregar catálogo de temas...
       </div>
     )
@@ -102,7 +102,7 @@ export const ThemeCatalogPanel = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-5 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => {
           const coverSrc =
             COVER_BY_THEME[item.theme_id] ??
@@ -114,87 +114,61 @@ export const ThemeCatalogPanel = ({
           return (
             <article
               key={`${item.theme_id}-${item.version}`}
-              className="flex flex-col justify-between overflow-hidden rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)]"
+              className="group flex flex-col gap-3"
             >
-              <div>
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--myshop-surface-subtle)] border-b border-[var(--border-base)]">
-                  <img
-                    src={coverSrc}
-                    alt={item.name}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2.5 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-[14px] font-semibold text-[var(--fg-base)]">
-                        {item.name}
-                      </h3>
-                      <p className="text-[12px] text-[var(--fg-muted)] tabular-nums">
-                        {item.creator_name} · v{item.version}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {isApplied ? (
-                        <StatusBadge tone="green">Ativo</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="neutral" dot={false}>
-                          <span className="tabular-nums">
-                            {item.price_formatted}
-                          </span>
-                        </StatusBadge>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-[13px] leading-relaxed text-[var(--fg-subtle)]">
-                    {item.description}
-                  </p>
-
-                  <ul className="flex flex-col gap-1 border-t border-[var(--border-base)] pt-2.5 text-[12px] text-[var(--fg-subtle)]">
-                    {item.highlights.slice(0, 3).map((hl) => (
-                      <li key={hl}>• {hl}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-4 py-3">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setPreviewTheme(item)}
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  Pré-visualizar
-                </Button>
-
-                {isApplied ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    className="flex-1"
-                    onClick={onSwitchToEditor}
-                  >
-                    <Paintbrush className="h-3.5 w-3.5" />
-                    Personalizar
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="flex-1"
-                    loading={
-                      applyThemeMutation.isPending &&
-                      applyThemeMutation.variables?.theme_id === item.theme_id
-                    }
-                    disabled={!activeStore}
-                    onClick={() => applyThemeMutation.mutate(item)}
-                  >
-                    Instalar e aplicar
-                  </Button>
+              <button
+                type="button"
+                onClick={() => setPreviewTheme(item)}
+                className="relative aspect-[16/10] w-full overflow-hidden rounded-[16px] bg-[var(--myshop-surface-subtle)] shadow-[var(--elevation-card-rest)] transition-all duration-200 hover:shadow-[var(--elevation-card-hover)] cursor-pointer text-left"
+                aria-label={`Pré-visualizar tema ${item.name}`}
+              >
+                <img
+                  src={coverSrc}
+                  alt={item.name}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+                {isApplied && (
+                  <span className="absolute left-3 top-3">
+                    <StatusBadge tone="green">Ativo</StatusBadge>
+                  </span>
                 )}
+              </button>
+
+              <div className="flex items-start justify-between gap-3 px-0.5">
+                <div className="min-w-0">
+                  <h3 className="font-display truncate text-[14.5px] font-semibold text-[var(--fg-base)]">
+                    {item.name}
+                  </h3>
+                  <p className="truncate text-[12.5px] text-[var(--fg-subtle)] tabular-nums">
+                    por {item.creator_name} · v{item.version}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isApplied ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={onSwitchToEditor}
+                    >
+                      <Paintbrush className="h-3.5 w-3.5" />
+                      Editar
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={
+                        applyThemeMutation.isPending &&
+                        applyThemeMutation.variables?.theme_id === item.theme_id
+                      }
+                      disabled={!activeStore}
+                      onClick={() => applyThemeMutation.mutate(item)}
+                    >
+                      Adicionar
+                    </Button>
+                  )}
+                </div>
               </div>
             </article>
           )
@@ -202,7 +176,7 @@ export const ThemeCatalogPanel = ({
       </div>
 
       {activeStore && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--bg-base)] px-5 py-3.5 shadow-[var(--elevation-card-rest)]">
           <p className="text-[13px] text-[var(--fg-subtle)]">
             Loja de destino:{" "}
             <strong className="font-medium text-[var(--fg-base)]">
@@ -272,7 +246,7 @@ export const ThemeCatalogPanel = ({
                 viewport="desktop"
               />
             ) : (
-              <div className="rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)]">
+              <div className="rounded-[16px] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)] shadow-[var(--elevation-card-rest)]">
                 Pré-visualização indisponível para este tema.
               </div>
             )}

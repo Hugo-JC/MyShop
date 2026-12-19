@@ -14,23 +14,23 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon"
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--button-inverted)] text-white hover:bg-[var(--button-inverted-hover)] active:bg-[var(--button-inverted-pressed)] border border-transparent",
+    "bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] hover:bg-[var(--button-inverted-hover)] active:bg-[var(--button-inverted-pressed)] border border-transparent shadow-[var(--buttons-inverted)]",
   secondary:
-    "bg-[var(--button-neutral)] text-[var(--fg-base)] border border-[var(--border-strong)] hover:bg-[var(--button-neutral-hover)] active:bg-[var(--button-neutral-pressed)]",
+    "bg-[var(--button-neutral)] text-[var(--fg-base)] border border-transparent shadow-[var(--buttons-neutral)] hover:bg-[var(--button-neutral-hover)] active:bg-[var(--button-neutral-pressed)]",
   outline:
-    "bg-transparent text-[var(--fg-base)] border border-[var(--border-base)] hover:bg-[var(--bg-subtle-hover)] active:bg-[var(--bg-subtle-pressed)]",
+    "bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)] border border-transparent hover:bg-[var(--bg-subtle-hover)] active:bg-[var(--bg-subtle-pressed)]",
   ghost:
     "bg-transparent text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] border border-transparent",
   destructive:
-    "bg-[var(--myshop-danger)] text-white hover:opacity-92 active:opacity-85 border border-transparent",
+    "bg-[var(--myshop-danger-solid)] text-white hover:opacity-92 active:opacity-85 border border-transparent",
   link: "bg-transparent text-[var(--fg-interactive)] hover:text-[var(--fg-interactive-hover)] hover:underline border border-transparent px-0 h-auto",
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-8 px-2.5 text-[12.5px] rounded-[8px] gap-1.5",
-  md: "h-9 px-3.5 text-[13px] rounded-[8px] gap-1.5",
-  lg: "h-10 px-4 text-[13.5px] rounded-[8px] gap-2",
-  icon: "h-8 w-8 rounded-[8px] p-0 justify-center",
+  sm: "h-8 px-3.5 text-[12.5px] rounded-full gap-1.5",
+  md: "h-9 px-4 text-[13px] rounded-full gap-1.5",
+  lg: "h-10 px-5 text-[13.5px] rounded-full gap-2",
+  icon: "h-8 w-8 rounded-full p-0 justify-center",
 }
 
 export interface ButtonProps

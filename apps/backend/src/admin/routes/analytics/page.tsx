@@ -127,7 +127,7 @@ const AnalyticsPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Análise"
         subtitle="Desempenho comercial, detalhamento contabilístico e vendas por canal."
@@ -149,7 +149,7 @@ const AnalyticsPage = () => {
               </Select>
             </div>
 
-            <div className="w-28">
+            <div className="w-32">
               <Select
                 value={currency}
                 onValueChange={(v) => setCurrency(v as "AOA" | "EUR")}
@@ -172,117 +172,136 @@ const AnalyticsPage = () => {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">Vendas brutas</p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+      {/* Clean horizontal KPI strip matching Análises reference screenshot */}
+      <div className="grid grid-cols-1 gap-6 px-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
+            Vendas brutas
+          </p>
+          <div className="flex items-center gap-3">
             <MoneyDisplay
               amount={summary.grossSales}
               currency={currency}
-              className="text-[20px] font-semibold text-[#303030]"
+              className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
             />
-            <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[#0C5132]">
-              <TrendingUp className="h-3 w-3" />
-              +14,2%
-            </span>
+            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
           </div>
-        </ResourceCard>
+          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-success)]">
+            <TrendingUp className="h-3 w-3" />
+            +14,2%
+          </span>
+        </div>
 
-        <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Valor médio do pedido
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+          <div className="flex items-center gap-3">
             <MoneyDisplay
               amount={summary.avgOrderValue}
               currency={currency}
-              className="text-[20px] font-semibold text-[#303030]"
+              className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
             />
-            <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[#0C5132]">
-              <TrendingUp className="h-3 w-3" />
-              +4,8%
-            </span>
+            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
           </div>
-        </ResourceCard>
+          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-success)]">
+            <TrendingUp className="h-3 w-3" />
+            +4,8%
+          </span>
+        </div>
 
-        <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">Pedidos</p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="text-[20px] font-semibold text-[#303030] tabular-nums">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
+            Pedidos
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
               {summary.ordersCount}
             </span>
-            <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[#616161]">
-              Estável
-            </span>
+            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
           </div>
-        </ResourceCard>
+          <span className="text-[12px] font-medium text-[var(--fg-muted)]">
+            Estável
+          </span>
+        </div>
 
-        <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Taxa de pagamento
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="text-[20px] font-semibold text-[#303030] tabular-nums">
+          <div className="flex items-center gap-3">
+            <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
               {formatPercent(summary.conversionRate)}
             </span>
-            <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[#8E1F0B]">
-              <TrendingDown className="h-3 w-3" />
-              -1,2%
-            </span>
+            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
           </div>
-        </ResourceCard>
+          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-danger)]">
+            <TrendingDown className="h-3 w-3" />
+            -1,2%
+          </span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <ResourceCard
             title="Total de vendas ao longo do tempo"
             description="Comparação entre o período selecionado e o período anterior."
             action={
-              <div className="flex items-center gap-4 text-[12px] text-[#616161]">
+              <div className="flex items-center gap-4 text-[12px] text-[var(--fg-subtle)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#007ACE]" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--myshop-brand)]" />
                   Período atual
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#9BC9EC]" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--myshop-brand)] opacity-40" />
                   Período anterior
                 </span>
               </div>
             }
           >
-            <div className="h-[280px] w-full">
+            <div className="mb-4">
+              <MoneyDisplay
+                amount={summary.totalSales}
+                currency={currency}
+                className="font-display text-[26px] font-semibold tracking-[-0.025em] text-[var(--fg-base)]"
+              />
+            </div>
+            <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={seriesData}>
                   <defs>
-                    <linearGradient id="shopifyBlue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#007ACE" stopOpacity={0.18} />
-                      <stop offset="95%" stopColor="#007ACE" stopOpacity={0} />
+                    <linearGradient id="myshopBaseBlue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--myshop-brand)" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="var(--myshop-brand)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
-                    stroke="#EBEBEB"
+                    stroke="var(--border-base)"
                     strokeDasharray="3 3"
                     vertical={false}
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: "#616161" }}
+                    tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 11, fill: "#616161" }}
+                    tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
                     axisLine={false}
                     tickLine={false}
-                    width={72}
+                    width={76}
                     tickFormatter={(v) => formatAoa(Number(v), currency)}
                   />
                   <Tooltip
                     formatter={(val) => formatAoa(Number(val), currency)}
                     contentStyle={{
-                      borderRadius: 10,
-                      border: "1px solid #E3E3E3",
+                      borderRadius: 12,
+                      border: "none",
+                      backgroundColor: "var(--bg-base)",
+                      color: "var(--fg-base)",
+                      boxShadow: "var(--elevation-flyout)",
                       fontSize: 12,
                     }}
                   />
@@ -290,7 +309,8 @@ const AnalyticsPage = () => {
                     type="monotone"
                     dataKey="anterior"
                     name="Período anterior"
-                    stroke="#9BC9EC"
+                    stroke="var(--myshop-brand)"
+                    strokeOpacity={0.38}
                     strokeDasharray="4 4"
                     fill="none"
                     strokeWidth={1.75}
@@ -299,8 +319,8 @@ const AnalyticsPage = () => {
                     type="monotone"
                     dataKey="atual"
                     name="Período atual"
-                    stroke="#007ACE"
-                    fill="url(#shopifyBlue)"
+                    stroke="var(--myshop-brand)"
+                    fill="url(#myshopBaseBlue)"
                     strokeWidth={2.25}
                   />
                 </AreaChart>
@@ -311,107 +331,136 @@ const AnalyticsPage = () => {
 
         <div className="lg:col-span-4">
           <ResourceCard
-            title="Detalhamento total das vendas"
-            description="Estrutura contabilística em vigor"
+            title="Detalhamento do total de vendas"
             noPadding
           >
-            <div className="divide-y divide-[#EBEBEB] text-[13px]">
+            <div className="divide-y divide-[var(--border-base)] text-[13px]">
               <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-[#303030]">Vendas brutas</span>
-                <MoneyDisplay amount={summary.grossSales} currency={currency} />
+                <span className="font-medium text-[var(--myshop-brand)]">
+                  Vendas brutas
+                </span>
+                <MoneyDisplay
+                  amount={summary.grossSales}
+                  currency={currency}
+                  className="font-medium text-[var(--fg-base)]"
+                />
               </div>
               <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-[#616161]">Descontos</span>
+                <span className="font-medium text-[var(--myshop-brand)]">
+                  Descontos
+                </span>
                 <MoneyDisplay
                   amount={-summary.discounts}
                   currency={currency}
-                  className="text-[#616161]"
+                  className="text-[var(--fg-subtle)]"
                 />
               </div>
               <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-[#616161]">Devoluções e cancelamentos</span>
+                <span className="font-medium text-[var(--myshop-brand)]">
+                  Devoluções e cancelamentos
+                </span>
                 <MoneyDisplay
                   amount={-summary.refunds}
                   currency={currency}
-                  className="text-[#616161]"
+                  className="text-[var(--fg-subtle)]"
                 />
               </div>
-              <div className="flex items-center justify-between bg-[#FAFAFA] px-5 py-3 font-medium">
-                <span>Vendas líquidas</span>
-                <MoneyDisplay amount={summary.netSales} currency={currency} />
+              <div className="flex items-center justify-between bg-[var(--myshop-surface-subtle)] px-5 py-3 font-medium">
+                <span className="text-[var(--myshop-brand)]">Vendas líquidas</span>
+                <MoneyDisplay
+                  amount={summary.netSales}
+                  currency={currency}
+                  className="text-[var(--fg-base)]"
+                />
               </div>
               <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-[#616161]">Frete</span>
-                <MoneyDisplay amount={summary.shipping} currency={currency} />
+                <span className="font-medium text-[var(--myshop-brand)]">
+                  Cobranças de frete
+                </span>
+                <MoneyDisplay
+                  amount={summary.shipping}
+                  currency={currency}
+                  className="text-[var(--fg-base)]"
+                />
               </div>
               <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-[#616161]">Tributos (IVA 14%)</span>
-                <MoneyDisplay amount={summary.taxes} currency={currency} />
+                <span className="font-medium text-[var(--myshop-brand)]">
+                  Tributos (IVA 14%)
+                </span>
+                <MoneyDisplay
+                  amount={summary.taxes}
+                  currency={currency}
+                  className="text-[var(--fg-base)]"
+                />
               </div>
-              <div className="flex items-center justify-between bg-[#F7F7F7] px-5 py-3.5 font-semibold text-[#303030]">
-                <span>Total de vendas</span>
-                <MoneyDisplay amount={summary.totalSales} currency={currency} />
+              <div className="flex items-center justify-between rounded-b-[18px] bg-[var(--myshop-surface-subtle)] px-5 py-3.5 font-semibold">
+                <span className="text-[var(--myshop-brand)]">Total de vendas</span>
+                <MoneyDisplay
+                  amount={summary.totalSales}
+                  currency={currency}
+                  className="text-[var(--fg-base)]"
+                />
               </div>
             </div>
           </ResourceCard>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ResourceCard title="Total de vendas por canal de vendas" noPadding>
-          <div className="divide-y divide-[#EBEBEB]">
+          <div className="divide-y divide-[var(--border-base)]">
             <div className="flex items-center justify-between px-5 py-3.5">
               <div>
-                <p className="text-[13px] font-medium text-[#303030]">
+                <p className="text-[13px] font-medium text-[var(--fg-base)]">
                   Loja Virtual (Storefront Next.js)
                 </p>
-                <p className="text-[12px] text-[#616161]">
+                <p className="text-[12px] text-[var(--fg-subtle)]">
                   Multicaixa Express &amp; Referência AppyPay
                 </p>
               </div>
               <MoneyDisplay
                 amount={Math.round(summary.totalSales * 0.82)}
                 currency={currency}
-                className="font-semibold"
+                className="font-semibold text-[var(--fg-base)]"
               />
             </div>
             <div className="flex items-center justify-between px-5 py-3.5">
               <div>
-                <p className="text-[13px] font-medium text-[#303030]">
+                <p className="text-[13px] font-medium text-[var(--fg-base)]">
                   Pedidos em Rascunho &amp; WhatsApp
                 </p>
-                <p className="text-[12px] text-[#616161]">
+                <p className="text-[12px] text-[var(--fg-subtle)]">
                   Venda assistida direta ao cliente
                 </p>
               </div>
               <MoneyDisplay
                 amount={Math.round(summary.totalSales * 0.18)}
                 currency={currency}
-                className="font-semibold"
+                className="font-semibold text-[var(--fg-base)]"
               />
             </div>
           </div>
         </ResourceCard>
 
         <ResourceCard title="Total de vendas por produto" noPadding>
-          <div className="divide-y divide-[#EBEBEB]">
+          <div className="divide-y divide-[var(--border-base)]">
             {topProducts.map((item) => (
               <div
                 key={item.id}
                 className="flex items-center justify-between gap-3 px-5 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-[#303030]">
+                  <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
                     {item.title}
                   </p>
-                  <p className="text-[12px] text-[#616161] tabular-nums">
+                  <p className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
                     {item.units} unidade(s) vendida(s)
                   </p>
                 </div>
                 <MoneyDisplay
                   amount={item.revenue}
                   currency={currency}
-                  className="font-semibold"
+                  className="font-semibold text-[var(--fg-base)]"
                 />
               </div>
             ))}

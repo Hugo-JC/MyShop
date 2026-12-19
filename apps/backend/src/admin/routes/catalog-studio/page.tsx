@@ -159,10 +159,10 @@ const CatalogStudioPage = () => {
         header: "Produto / Variante",
         cell: ({ row }) => (
           <div>
-            <p className="font-medium text-[#303030]">
+            <p className="font-medium text-[var(--fg-base)]">
               {row.original.product_title}
             </p>
-            <p className="text-[12px] text-[#616161]">
+            <p className="text-[12px] text-[var(--fg-subtle)]">
               {row.original.variant_title} · SKU{" "}
               <span className="font-mono">{row.original.sku}</span>
             </p>
@@ -178,7 +178,7 @@ const CatalogStudioPage = () => {
         header: "Comprometido",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-[#616161]">
+          <span className="font-mono tabular-nums text-[var(--fg-subtle)]">
             {row.original.committed}
           </span>
         ),
@@ -188,7 +188,7 @@ const CatalogStudioPage = () => {
         header: "Disponível",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono font-semibold tabular-nums text-[#303030]">
+          <span className="font-mono font-semibold tabular-nums text-[var(--fg-base)]">
             {row.original.available}
           </span>
         ),
@@ -198,7 +198,7 @@ const CatalogStudioPage = () => {
         header: "A receber",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-[#616161]">
+          <span className="font-mono tabular-nums text-[var(--fg-subtle)]">
             {row.original.incoming}
           </span>
         ),
@@ -234,7 +234,7 @@ const CatalogStudioPage = () => {
                       onHand: val,
                     })
                   }
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1A1A1A] text-white hover:bg-[#303030] cursor-pointer"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
                 </button>
@@ -304,7 +304,7 @@ const CatalogStudioPage = () => {
                       {...register("title")}
                     />
                     {errors.title && (
-                      <p className="text-[12px] text-[#8E1F0B]">
+                      <p className="text-[12px] text-[var(--myshop-danger)]">
                         {errors.title.message}
                       </p>
                     )}
@@ -361,16 +361,16 @@ const CatalogStudioPage = () => {
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#EBEBEB] pt-4 text-[13px]">
+                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--border-base)] pt-4 text-[13px]">
                   <div>
-                    <span className="text-[12px] text-[#616161]">Lucro estimado</span>
-                    <div className="mt-0.5 font-semibold text-[#303030]">
+                    <span className="text-[12px] text-[var(--fg-subtle)]">Lucro estimado</span>
+                    <div className="mt-0.5 font-semibold text-[var(--fg-base)]">
                       <MoneyDisplay amount={marginAoa} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-[12px] text-[#616161]">Margem</span>
-                    <p className="mt-0.5 font-mono font-semibold text-[#303030] tabular-nums">
+                    <span className="text-[12px] text-[var(--fg-subtle)]">Margem</span>
+                    <p className="mt-0.5 font-mono font-semibold text-[var(--fg-base)] tabular-nums">
                       {marginPct}%
                     </p>
                   </div>
@@ -409,17 +409,17 @@ const CatalogStudioPage = () => {
                 description="Pré-visualização do resultado no Google para este produto."
               >
                 <div className="flex flex-col gap-4">
-                  <div className="rounded-[10px] border border-[#EBEBEB] bg-[#FAFAFA] p-3.5">
-                    <p className="text-[12px] text-[#0C5132]">
+                  <div className="rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] p-3.5">
+                    <p className="text-[12px] text-[var(--myshop-success)]">
                       myshop.ao &gt; products &gt;{" "}
                       {(watched.title || "novo-produto")
                         .toLowerCase()
                         .replace(/[^a-z0-9]+/g, "-")}
                     </p>
-                    <p className="mt-0.5 text-[15px] font-medium text-[#005BD3]">
+                    <p className="mt-0.5 text-[15px] font-medium text-[var(--myshop-brand)]">
                       {watched.seo_title || watched.title || "Título do produto"}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[#616161]">
+                    <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[var(--fg-subtle)]">
                       {watched.seo_description ||
                         watched.description ||
                         "Descrição otimizada para motores de pesquisa."}
@@ -429,7 +429,7 @@ const CatalogStudioPage = () => {
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="seo-title">Título da página</Label>
-                      <span className="text-[11.5px] text-[#8A8A8A] tabular-nums">
+                      <span className="text-[11.5px] text-[var(--fg-muted)] tabular-nums">
                         {(watched.seo_title || "").length}/70
                       </span>
                     </div>
@@ -439,7 +439,7 @@ const CatalogStudioPage = () => {
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="seo-desc">Meta descrição</Label>
-                      <span className="text-[11.5px] text-[#8A8A8A] tabular-nums">
+                      <span className="text-[11.5px] text-[var(--fg-muted)] tabular-nums">
                         {(watched.seo_description || "").length}/160
                       </span>
                     </div>
@@ -477,7 +477,7 @@ const CatalogStudioPage = () => {
                   {["Loja Virtual", "Catálogo WhatsApp", "App Mobile"].map((ch) => (
                     <label
                       key={ch}
-                      className="flex items-center gap-2.5 text-[13px] text-[#303030] cursor-pointer"
+                      className="flex items-center gap-2.5 text-[13px] text-[var(--fg-base)] cursor-pointer"
                     >
                       <Checkbox
                         checked={channels.includes(ch)}

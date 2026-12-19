@@ -1,5 +1,4 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { Swatch } from "@medusajs/icons"
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -7,6 +6,7 @@ import {
   Eye,
   History,
   Paintbrush,
+  Palette,
   RotateCcw,
   Store,
 } from "lucide-react"
@@ -240,16 +240,7 @@ const ThemesManagementPage = () => {
       />
 
       {storesLoading ? (
-        <ResourceCard>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <Skeleton className="aspect-[16/9] w-full md:w-72 rounded-[8px]" />
-            <div className="flex-1 space-y-2.5">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-4 w-72" />
-              <Skeleton className="h-9 w-36 mt-2" />
-            </div>
-          </div>
-        </ResourceCard>
+        <Skeleton className="h-[340px] w-full rounded-[20px] sm:h-[400px]" />
       ) : !activeStore ? (
         <ResourceCard>
           <EmptyState
@@ -265,97 +256,95 @@ const ThemesManagementPage = () => {
         </ResourceCard>
       ) : (
         <>
-          {/* Active Theme Summary */}
-          <ResourceCard
-            title="Tema atual"
-            description={`${activeStore.name} (/${activeStore.slug})`}
-            action={
-              installation ? (
-                <StatusBadge tone={hasDraftDelta ? "orange" : "green"}>
-                  {hasDraftDelta ? "Alterações por publicar" : "Publicado"}
-                </StatusBadge>
-              ) : undefined
-            }
-          >
-            {installation ? (
-              <div className="flex flex-col gap-5 md:flex-row md:items-center">
+          {/* Active Theme Hero Showcase (matching reference New_Design_1) */}
+          {installation ? (
+            <div className="relative overflow-hidden rounded-[20px] bg-[var(--myshop-surface-subtle)] shadow-[var(--elevation-card-rest)]">
+              <div className="relative aspect-[16/7] min-h-[240px] max-h-[380px] w-full overflow-hidden">
                 {activeCover && (
-                  <div className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[8px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] md:w-72">
-                    <img
-                      src={activeCover}
-                      alt={activeThemeName || "Tema atual"}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+                  <img
+                    src={activeCover}
+                    alt={activeThemeName || "Tema atual"}
+                    className="h-full w-full object-cover"
+                  />
                 )}
+                <div
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/5"
+                  aria-hidden="true"
+                />
 
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
-                  <div>
-                    <h3 className="text-[16px] font-semibold text-[var(--fg-base)]">
-                      {activeThemeName}
-                    </h3>
-                    <p className="mt-1 text-[13px] text-[var(--fg-subtle)] tabular-nums">
-                      Revisão publicada #{installation.published_revision}
+                {/* Top status chip */}
+                <div className="absolute left-5 top-5 flex items-center gap-2">
+                  <StatusBadge tone={hasDraftDelta ? "orange" : "green"}>
+                    {hasDraftDelta ? "Rascunho por publicar" : "Publicado"}
+                  </StatusBadge>
+                </div>
+
+                {/* Bottom overlay bar matching reference */}
+                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
+                  <div className="min-w-0 text-white">
+                    <p className="font-display truncate text-[20px] font-semibold tracking-[-0.02em] sm:text-[22px]">
+                      myshop.ao/{activeStore.slug}
+                    </p>
+                    <p className="mt-1 text-[13px] text-white/80 tabular-nums">
+                      {activeThemeName} · Revisão #{installation.published_revision}
                       {installation.validation_report
-                        ? ` · Auditoria WCAG ${installation.validation_report.score}%`
+                        ? ` · Contraste WCAG ${installation.validation_report.score}%`
                         : ""}
                     </p>
                   </div>
 
-                  <p className="max-w-xl text-[13px] text-[var(--fg-subtle)]">
-                    O botão Personalizar abre o Theme Editor dedicado, com barra
-                    própria, pré-visualização Desktop, Tablet e Telemóvel,
-                    inspetor de secções e histórico de sessão (Undo/Redo).
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button
-                      size="md"
-                      variant="primary"
-                      onClick={() => openEditor(activeStore.id)}
-                    >
-                      <Paintbrush className="h-4 w-4" />
-                      Personalizar
-                    </Button>
-                    <Button
-                      size="md"
-                      variant="secondary"
-                      loading={previewOpening}
-                      onClick={handlePreviewDraft}
-                    >
-                      <Eye className="h-4 w-4" />
-                      Pré-visualizar
-                    </Button>
-                    <Button
-                      size="md"
-                      variant="secondary"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
                       onClick={() => setHistoryOpen(true)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 cursor-pointer"
                     >
-                      <History className="h-4 w-4" />
+                      <History className="h-3.5 w-3.5" />
                       Histórico
-                    </Button>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={previewOpening}
+                      onClick={handlePreviewDraft}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 disabled:opacity-60 cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Pré-visualizar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditor(activeStore.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-[#16181d] shadow-sm transition-colors hover:bg-white/92 cursor-pointer"
+                    >
+                      <Paintbrush className="h-3.5 w-3.5" />
+                      Editar tema
+                    </button>
                   </div>
                 </div>
               </div>
-            ) : (
+            </div>
+          ) : (
+            <ResourceCard>
               <EmptyState
-                icon={<Swatch className="h-5 w-5" />}
+                icon={<Palette className="h-5 w-5" />}
                 title="Nenhum tema instalado nesta loja"
                 description="Selecione um tema no catálogo abaixo para ativar o editor visual."
               />
-            )}
-          </ResourceCard>
+            </ResourceCard>
+          )}
 
           {/* Themes Catalog */}
-          <section className="flex flex-col gap-3">
-            <div>
-              <h2 className="text-[16px] font-semibold text-[var(--fg-base)]">
-                Catálogo de temas
-              </h2>
-              <p className="mt-0.5 text-[13px] text-[var(--fg-subtle)]">
-                Explore, pré-visualize ou aplique um novo tema à loja{" "}
-                {activeStore.name}.
-              </p>
+          <section className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]">
+                  Descobrir temas
+                </h2>
+                <p className="mt-0.5 text-[13px] text-[var(--fg-subtle)]">
+                  Explore, pré-visualize ou aplique um novo tema à loja{" "}
+                  {activeStore.name}.
+                </p>
+              </div>
             </div>
 
             <ThemeCatalogPanel
@@ -448,7 +437,7 @@ const ThemesManagementPage = () => {
 
 export const config = defineRouteConfig({
   label: "Temas",
-  icon: Swatch,
+  icon: Palette,
   rank: 2,
 })
 

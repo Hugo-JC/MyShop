@@ -1,53 +1,95 @@
 /* MyShop Admin Design System
- * Loaded after @medusajs/dashboard styles (no duplicate @import "tailwindcss").
- * Maps semantic MyShop tokens directly onto Medusa UI CSS variables for both
- * light and dark modes. Preview canvas ([data-theme-preview-canvas]) is excluded
- * so admin theme styles never leak into the storefront preview.
+ * Inspired directly by the MyShop / Shopify reference screenshots.
+ * - Outer rail: Deep carbon black (#0b0c0e) with subtle base-blue atmospheric glow
+ * - Workspace sheet: Pure crisp white rounded inset canvas (#ffffff) in light mode
+ * - Primary brand blue: Calm solid slate-blue (#255c8c light / #6b9fd1 dark)
+ * - Primary CTA buttons: Sleek rounded-full charcoal (#141414 light / #f4f4f5 dark)
+ * - Typography: Inter (headings, nav, KPIs, buttons) + Roboto (body, tables, prose)
+ * - Preview canvas ([data-theme-preview-canvas]) remains strictly isolated.
  */
 
 @layer base {
   :root,
   html.light {
-    --myshop-admin-bg: #f6f7f9;
+    /* Dark carbon outer shell & rail */
+    --myshop-shell-bg: #0b0c0e;
+    --myshop-shell-surface: #1d1f24;
+    --myshop-shell-border: rgba(255, 255, 255, 0.09);
+    --myshop-shell-text: #d5d9e0;
+    --myshop-shell-text-muted: #8b919d;
+    --myshop-shell-hover: rgba(255, 255, 255, 0.08);
+    --myshop-shell-active: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+    --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --myshop-shell-active-text: #ffffff;
+    --myshop-shell-glow: radial-gradient(125% 55% at 22% 100%, rgba(37, 92, 140, 0.58) 0%, rgba(37, 92, 140, 0.16) 45%, rgba(11, 12, 14, 0) 78%);
+
+    /* Pure seamless white workspace canvas (matching reference screenshots) */
+    --myshop-admin-bg: #ffffff;
     --myshop-surface: #ffffff;
-    --myshop-surface-subtle: #f9fafb;
-    --myshop-surface-hover: #f3f5f8;
-    --myshop-surface-selected: #eff6ff;
+    --myshop-surface-subtle: #f5f6f8;
+    --myshop-surface-hover: #eff1f4;
+    --myshop-surface-selected: #edf3f8;
 
-    --myshop-text-primary: #171b24;
-    --myshop-text-secondary: #525d6b;
-    --myshop-text-muted: #778292;
+    /* Typography colors */
+    --myshop-text-primary: #1a1a1a;
+    --myshop-text-secondary: #5c6169;
+    --myshop-text-muted: #838993;
 
-    --myshop-border: #e4e7ec;
-    --myshop-border-strong: #d0d5dd;
+    /* Internal hairline dividers only */
+    --myshop-border: rgba(20, 20, 24, 0.075);
+    --myshop-border-strong: rgba(20, 20, 24, 0.13);
 
-    --myshop-brand: #2563eb;
-    --myshop-brand-hover: #1d4ed8;
-    --myshop-brand-active: #1e40af;
-    --myshop-brand-subtle: #eff6ff;
-    --myshop-brand-border: #bfdbfe;
+    /* Calm solid base blue (no electric neon) */
+    --myshop-brand: #255c8c;
+    --myshop-brand-hover: #1d4a72;
+    --myshop-brand-active: #163a5a;
+    --myshop-brand-subtle: #edf3f8;
+    --myshop-brand-border: #bfd3e6;
     --myshop-brand-fg: #ffffff;
 
-    --myshop-success: #15803d;
-    --myshop-success-subtle: #f0fdf4;
-    --myshop-success-border: #bbf7d0;
-    --myshop-warning: #b45309;
-    --myshop-warning-subtle: #fffbeb;
-    --myshop-warning-border: #fde68a;
-    --myshop-danger: #b42318;
-    --myshop-danger-subtle: #fef3f2;
-    --myshop-danger-border: #fecaca;
-    --myshop-info: #0369a1;
-    --myshop-info-subtle: #f0f9ff;
-    --myshop-info-border: #bae6fd;
+    /* Primary action capsule (sleek charcoal, matches Shopify reference screenshots) */
+    --myshop-cta: #18181b;
+    --myshop-cta-hover: #2c2c31;
+    --myshop-cta-pressed: #0e0e10;
+    --myshop-cta-fg: #ffffff;
 
-    --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* Soft pastel borderless pill badges */
+    --myshop-success: #0b5d42;
+    --myshop-success-subtle: #dcf5ea;
+    --myshop-success-border: transparent;
+    --myshop-success-solid: #0f7655;
+    --myshop-warning: #7c4d0d;
+    --myshop-warning-subtle: #fdefcb;
+    --myshop-warning-border: transparent;
+    --myshop-warning-solid: #c2780a;
+    --myshop-danger: #941b35;
+    --myshop-danger-subtle: #fde7ec;
+    --myshop-danger-border: transparent;
+    --myshop-danger-solid: #b82242;
+    --myshop-info: #1d4a72;
+    --myshop-info-subtle: #e4eef7;
+    --myshop-info-border: transparent;
+    --myshop-info-solid: #255c8c;
+    --myshop-neutral-badge-bg: #f1f2f4;
+    --myshop-neutral-badge-fg: #454a54;
+
+    /* Radii */
+    --radius-sheet: 18px;
+    --radius-card: 18px;
+    --radius-modal: 18px;
+    --radius-popover: 14px;
+    --radius-control: 10px;
+    --radius-pill: 9999px;
+
+    /* Typography pairing: Inter (display/UI) + Roboto (body/data) */
+    --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-sans: "Roboto", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* Medusa UI token mapping (Light) */
-    --bg-subtle: var(--myshop-admin-bg);
+    --bg-subtle: var(--myshop-surface-subtle);
     --bg-subtle-hover: var(--myshop-surface-hover);
-    --bg-subtle-pressed: #e8ecf1;
+    --bg-subtle-pressed: #e5e8ed;
     --bg-base: var(--myshop-surface);
     --bg-base-hover: var(--myshop-surface-subtle);
     --bg-base-pressed: var(--myshop-surface-hover);
@@ -59,7 +101,7 @@
     --bg-field-component: var(--myshop-surface);
     --bg-field-component-hover: var(--myshop-surface-subtle);
     --bg-highlight: var(--myshop-surface-selected);
-    --bg-highlight-hover: #dbeafe;
+    --bg-highlight-hover: #dfeaf4;
     --bg-interactive: var(--myshop-brand);
     --bg-disabled: var(--myshop-surface-hover);
 
@@ -74,86 +116,118 @@
     --fg-interactive: var(--myshop-brand);
     --fg-interactive-hover: var(--myshop-brand-hover);
 
-    --button-inverted: var(--myshop-brand);
-    --button-inverted-hover: var(--myshop-brand-hover);
-    --button-inverted-pressed: var(--myshop-brand-active);
+    --button-inverted: var(--myshop-cta);
+    --button-inverted-hover: var(--myshop-cta-hover);
+    --button-inverted-pressed: var(--myshop-cta-pressed);
+    --button-inverted-fg: var(--myshop-cta-fg);
     --button-neutral: var(--myshop-surface);
     --button-neutral-hover: var(--myshop-surface-subtle);
     --button-neutral-pressed: var(--myshop-surface-hover);
 
     --tag-green-bg: var(--myshop-success-subtle);
     --tag-green-text: var(--myshop-success);
-    --tag-green-border: var(--myshop-success-border);
-    --tag-green-icon: var(--myshop-success);
+    --tag-green-border: transparent;
+    --tag-green-icon: var(--myshop-success-solid);
 
     --tag-orange-bg: var(--myshop-warning-subtle);
     --tag-orange-text: var(--myshop-warning);
-    --tag-orange-border: var(--myshop-warning-border);
-    --tag-orange-icon: var(--myshop-warning);
+    --tag-orange-border: transparent;
+    --tag-orange-icon: var(--myshop-warning-solid);
 
     --tag-red-bg: var(--myshop-danger-subtle);
     --tag-red-text: var(--myshop-danger);
-    --tag-red-border: var(--myshop-danger-border);
-    --tag-red-icon: var(--myshop-danger);
+    --tag-red-border: transparent;
+    --tag-red-icon: var(--myshop-danger-solid);
 
-    --tag-neutral-bg: var(--myshop-surface-hover);
-    --tag-neutral-text: var(--myshop-text-secondary);
-    --tag-neutral-border: var(--myshop-border);
+    --tag-neutral-bg: var(--myshop-neutral-badge-bg);
+    --tag-neutral-text: var(--myshop-neutral-badge-fg);
+    --tag-neutral-border: transparent;
     --tag-neutral-icon: var(--myshop-text-muted);
 
     --tag-blue-bg: var(--myshop-info-subtle);
     --tag-blue-text: var(--myshop-info);
-    --tag-blue-border: var(--myshop-info-border);
-    --tag-blue-icon: var(--myshop-info);
+    --tag-blue-border: transparent;
+    --tag-blue-icon: var(--myshop-info-solid);
 
-    --elevation-card-rest: 0 0 0 1px var(--myshop-border);
-    --elevation-card-hover: 0 0 0 1px var(--myshop-border-strong);
-    --elevation-flyout: 0 4px 16px rgba(17, 24, 39, 0.08), 0 0 0 1px var(--myshop-border);
-    --borders-focus: 0 0 0 1px var(--myshop-surface), 0 0 0 3px rgba(37, 99, 235, 0.35);
-    --buttons-inverted: 0 1px 2px rgba(37, 99, 235, 0.18);
-    --buttons-neutral: 0 0 0 1px var(--myshop-border-strong);
+    /* Ultra-soft ambient elevation matching the reference screenshots */
+    --elevation-card-rest: 0 1px 3px rgba(0, 0, 0, 0.045), 0 0 0 1px rgba(0, 0, 0, 0.055);
+    --elevation-card-hover: 0 8px 24px rgba(0, 0, 0, 0.075), 0 0 0 1px rgba(0, 0, 0, 0.07);
+    --elevation-flyout: 0 16px 40px rgba(0, 0, 0, 0.13), 0 2px 8px rgba(0, 0, 0, 0.05);
+    --elevation-tooltip: 0 8px 24px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --borders-focus: 0 0 0 1px var(--myshop-surface), 0 0 0 3px rgba(37, 92, 140, 0.34);
+    --buttons-inverted: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --buttons-neutral: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.09);
 
     color-scheme: light;
   }
 
   html.dark {
-    --myshop-admin-bg: #111318;
-    --myshop-surface: #191d24;
-    --myshop-surface-subtle: #202630;
-    --myshop-surface-hover: #252d38;
-    --myshop-surface-selected: #172b4d;
+    /* Dark carbon outer shell & rail */
+    --myshop-shell-bg: #07080a;
+    --myshop-shell-surface: #15181e;
+    --myshop-shell-border: rgba(255, 255, 255, 0.08);
+    --myshop-shell-text: #d5d9e0;
+    --myshop-shell-text-muted: #848b99;
+    --myshop-shell-hover: rgba(255, 255, 255, 0.07);
+    --myshop-shell-active: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+    --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.45);
+    --myshop-shell-active-text: #ffffff;
+    --myshop-shell-glow: radial-gradient(125% 55% at 22% 100%, rgba(45, 108, 162, 0.45) 0%, rgba(45, 108, 162, 0.12) 48%, rgba(7, 8, 10, 0) 78%);
 
+    /* Workspace surfaces */
+    --myshop-admin-bg: #12151b;
+    --myshop-surface: #181c24;
+    --myshop-surface-subtle: #1f242e;
+    --myshop-surface-hover: #252b36;
+    --myshop-surface-selected: rgba(107, 159, 209, 0.15);
+
+    /* Typography colors */
     --myshop-text-primary: #f3f4f6;
-    --myshop-text-secondary: #c1c8d2;
-    --myshop-text-muted: #8993a2;
+    --myshop-text-secondary: #c0c6d0;
+    --myshop-text-muted: #8992a0;
 
-    --myshop-border: #303846;
-    --myshop-border-strong: #414c5c;
+    /* Internal hairline dividers */
+    --myshop-border: rgba(255, 255, 255, 0.08);
+    --myshop-border-strong: rgba(255, 255, 255, 0.14);
 
-    --myshop-brand: #60a5fa;
-    --myshop-brand-hover: #93c5fd;
-    --myshop-brand-active: #3b82f6;
-    --myshop-brand-subtle: #172b4d;
-    --myshop-brand-border: #2563eb;
-    --myshop-brand-fg: #0b1120;
+    /* Calm solid base blue (Dark mode calibrated) */
+    --myshop-brand: #6b9fd1;
+    --myshop-brand-hover: #90b9e0;
+    --myshop-brand-active: #4c83b8;
+    --myshop-brand-subtle: rgba(107, 159, 209, 0.15);
+    --myshop-brand-border: rgba(107, 159, 209, 0.35);
+    --myshop-brand-fg: #0d1520;
 
-    --myshop-success: #4ade80;
-    --myshop-success-subtle: rgba(74, 222, 128, 0.12);
-    --myshop-success-border: rgba(74, 222, 128, 0.32);
-    --myshop-warning: #fbbf24;
-    --myshop-warning-subtle: rgba(251, 191, 36, 0.12);
-    --myshop-warning-border: rgba(251, 191, 36, 0.32);
-    --myshop-danger: #f87171;
-    --myshop-danger-subtle: rgba(248, 113, 113, 0.12);
-    --myshop-danger-border: rgba(248, 113, 113, 0.32);
-    --myshop-info: #38bdf8;
-    --myshop-info-subtle: rgba(56, 189, 248, 0.12);
-    --myshop-info-border: rgba(56, 189, 248, 0.32);
+    /* Primary action capsule */
+    --myshop-cta: #f4f4f5;
+    --myshop-cta-hover: #e4e4e7;
+    --myshop-cta-pressed: #d4d4d8;
+    --myshop-cta-fg: #111318;
+
+    /* Soft pastel borderless pill badges */
+    --myshop-success: #7ae2b8;
+    --myshop-success-subtle: rgba(16, 185, 129, 0.16);
+    --myshop-success-border: transparent;
+    --myshop-success-solid: #10b981;
+    --myshop-warning: #fcd370;
+    --myshop-warning-subtle: rgba(245, 158, 11, 0.16);
+    --myshop-warning-border: transparent;
+    --myshop-warning-solid: #d97706;
+    --myshop-danger: #fca5b6;
+    --myshop-danger-subtle: rgba(244, 63, 94, 0.16);
+    --myshop-danger-border: transparent;
+    --myshop-danger-solid: #e11d48;
+    --myshop-info: #9bc4e8;
+    --myshop-info-subtle: rgba(107, 159, 209, 0.18);
+    --myshop-info-border: transparent;
+    --myshop-info-solid: #4c83b8;
+    --myshop-neutral-badge-bg: rgba(255, 255, 255, 0.09);
+    --myshop-neutral-badge-fg: #d1d5db;
 
     /* Medusa UI token mapping (Dark) */
     --bg-subtle: var(--myshop-admin-bg);
     --bg-subtle-hover: var(--myshop-surface-hover);
-    --bg-subtle-pressed: #2c3542;
+    --bg-subtle-pressed: #2b3240;
     --bg-base: var(--myshop-surface);
     --bg-base-hover: var(--myshop-surface-subtle);
     --bg-base-pressed: var(--myshop-surface-hover);
@@ -165,7 +239,7 @@
     --bg-field-component: var(--myshop-surface-subtle);
     --bg-field-component-hover: var(--myshop-surface-hover);
     --bg-highlight: var(--myshop-surface-selected);
-    --bg-highlight-hover: #1e3a66;
+    --bg-highlight-hover: rgba(107, 159, 209, 0.22);
     --bg-interactive: var(--myshop-brand);
     --bg-disabled: var(--myshop-surface-subtle);
 
@@ -180,44 +254,46 @@
     --fg-interactive: var(--myshop-brand);
     --fg-interactive-hover: var(--myshop-brand-hover);
 
-    --button-inverted: #2563eb;
-    --button-inverted-hover: #3b82f6;
-    --button-inverted-pressed: #1d4ed8;
+    --button-inverted: var(--myshop-cta);
+    --button-inverted-hover: var(--myshop-cta-hover);
+    --button-inverted-pressed: var(--myshop-cta-pressed);
+    --button-inverted-fg: var(--myshop-cta-fg);
     --button-neutral: var(--myshop-surface-subtle);
     --button-neutral-hover: var(--myshop-surface-hover);
-    --button-neutral-pressed: #2e3847;
+    --button-neutral-pressed: #2e3645;
 
     --tag-green-bg: var(--myshop-success-subtle);
     --tag-green-text: var(--myshop-success);
-    --tag-green-border: var(--myshop-success-border);
-    --tag-green-icon: var(--myshop-success);
+    --tag-green-border: transparent;
+    --tag-green-icon: var(--myshop-success-solid);
 
     --tag-orange-bg: var(--myshop-warning-subtle);
     --tag-orange-text: var(--myshop-warning);
-    --tag-orange-border: var(--myshop-warning-border);
-    --tag-orange-icon: var(--myshop-warning);
+    --tag-orange-border: transparent;
+    --tag-orange-icon: var(--myshop-warning-solid);
 
     --tag-red-bg: var(--myshop-danger-subtle);
     --tag-red-text: var(--myshop-danger);
-    --tag-red-border: var(--myshop-danger-border);
-    --tag-red-icon: var(--myshop-danger);
+    --tag-red-border: transparent;
+    --tag-red-icon: var(--myshop-danger-solid);
 
-    --tag-neutral-bg: var(--myshop-surface-subtle);
-    --tag-neutral-text: var(--myshop-text-secondary);
-    --tag-neutral-border: var(--myshop-border);
+    --tag-neutral-bg: var(--myshop-neutral-badge-bg);
+    --tag-neutral-text: var(--myshop-neutral-badge-fg);
+    --tag-neutral-border: transparent;
     --tag-neutral-icon: var(--myshop-text-muted);
 
     --tag-blue-bg: var(--myshop-info-subtle);
     --tag-blue-text: var(--myshop-info);
-    --tag-blue-border: var(--myshop-info-border);
-    --tag-blue-icon: var(--myshop-info);
+    --tag-blue-border: transparent;
+    --tag-blue-icon: var(--myshop-info-solid);
 
-    --elevation-card-rest: 0 0 0 1px var(--myshop-border);
-    --elevation-card-hover: 0 0 0 1px var(--myshop-border-strong);
-    --elevation-flyout: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--myshop-border);
-    --borders-focus: 0 0 0 1px var(--myshop-surface), 0 0 0 3px rgba(96, 165, 250, 0.45);
+    --elevation-card-rest: 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --elevation-card-hover: 0 10px 24px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    --elevation-flyout: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --elevation-tooltip: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    --borders-focus: 0 0 0 1px var(--myshop-surface), 0 0 0 3px rgba(107, 159, 209, 0.42);
     --buttons-inverted: none;
-    --buttons-neutral: 0 0 0 1px var(--myshop-border-strong);
+    --buttons-neutral: 0 0 0 1px rgba(255, 255, 255, 0.12);
 
     color-scheme: dark;
   }
@@ -225,9 +301,19 @@
   body {
     font-family: var(--font-sans);
     color: var(--fg-base);
-    background-color: var(--bg-subtle);
+    background-color: var(--myshop-shell-bg);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Inter for display headings, navigation, buttons, and KPIs */
+  #medusa :is(h1, h2, h3, h4, nav, button, [role="tab"]),
+  [data-myshop-theme-editor] :is(h1, h2, h3, h4, nav, button, [role="tab"]) {
+    font-family: var(--font-display);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
   }
 
   .tabular-nums {
@@ -252,75 +338,129 @@
 }
 
 /* ============================================================================
-   MyShop Admin Adaptive Shell (Neutral surface sidebar + calm workspace canvas)
+   MyShop Admin Shell (Carbon black rail + base-blue glow + pure white sheet)
    ============================================================================ */
 
 #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) {
-  background-color: var(--myshop-admin-bg);
+  background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 320px 420px;
 }
 
 #medusa aside,
 #medusa div:has(> aside),
 [role="dialog"]:has(aside) {
-  background-color: var(--myshop-surface);
-  color: var(--myshop-text-primary);
-  border-color: var(--myshop-border);
+  background-color: transparent;
+  color: var(--myshop-shell-text);
+  border-color: transparent;
+}
+
+[role="dialog"]:has(aside) {
+  background-color: var(--myshop-shell-bg);
 }
 
 @media (min-width: 1024px) {
   #medusa div:has(> aside).lg\:flex {
-    width: 244px;
-    border-inline-end: 1px solid var(--myshop-border);
+    width: 236px;
+    border-inline-end: none;
   }
 }
 
 #medusa aside a,
 #medusa aside button {
-  border-radius: 8px;
-  transition: background-color 140ms ease, color 140ms ease;
+  font-family: var(--font-display);
+  color: var(--myshop-shell-text);
+  border-radius: 10px;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+#medusa aside svg {
+  color: var(--myshop-shell-text-muted);
+  transition: color 150ms ease;
+}
+
+#medusa aside p,
+#medusa aside span {
+  color: inherit;
+}
+
+#medusa aside [class*="text-ui-fg-muted"],
+#medusa aside [class*="text-ui-fg-subtle"] {
+  color: var(--myshop-shell-text-muted);
 }
 
 #medusa aside a:hover,
 #medusa aside button:hover {
-  background-color: var(--myshop-surface-hover);
+  background-color: var(--myshop-shell-hover);
+  color: var(--myshop-shell-active-text);
+}
+
+#medusa aside a:hover svg,
+#medusa aside button:hover svg {
+  color: var(--myshop-shell-active-text);
 }
 
 #medusa aside a[aria-current="page"],
 #medusa aside a[data-active="true"] {
-  background-color: var(--myshop-surface-selected);
-  color: var(--myshop-brand);
+  background: var(--myshop-shell-active);
+  box-shadow: var(--myshop-shell-active-shadow);
+  color: var(--myshop-shell-active-text);
   font-weight: 500;
 }
 
 #medusa aside a[aria-current="page"] svg,
 #medusa aside a[data-active="true"] svg {
-  color: var(--myshop-brand);
+  color: var(--myshop-shell-active-text);
 }
 
+/* Pill-shaped Ctrl+K search trigger matching reference screenshots */
 #medusa aside nav button:first-of-type {
-  background-color: var(--myshop-surface-subtle);
-  border: 1px solid var(--myshop-border);
-  padding-top: 6px;
-  padding-bottom: 6px;
-  margin-bottom: 6px;
-  color: var(--myshop-text-secondary);
+  background-color: var(--myshop-shell-surface);
+  border: 1px solid var(--myshop-shell-border);
+  border-radius: 9999px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-inline: 12px;
+  margin-bottom: 8px;
+  color: var(--myshop-shell-text-muted);
 }
 
 #medusa aside nav button:first-of-type:hover {
-  background-color: var(--myshop-surface-hover);
-  color: var(--myshop-text-primary);
+  background-color: rgba(255, 255, 255, 0.11);
+  color: var(--myshop-shell-active-text);
 }
 
+#medusa aside hr,
+#medusa aside [class*="border-ui-border-base"],
+#medusa aside [class*="border-b"],
+#medusa aside [class*="border-t"] {
+  border-color: var(--myshop-shell-border);
+}
+
+/* Inset rounded pure-white workspace sheet */
 #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) > div:last-child {
-  background-color: var(--myshop-admin-bg);
+  background-color: var(--myshop-shell-bg);
   color: var(--myshop-text-primary);
 }
 
+@media (min-width: 1024px) {
+  #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) > div:last-child {
+    margin: 8px 8px 8px 0;
+    border-radius: var(--radius-sheet);
+    overflow: hidden;
+    background-color: var(--myshop-admin-bg);
+    box-shadow: 0 2px 24px rgba(0, 0, 0, 0.32);
+  }
+}
+
+/* Seamless minimal top bar (no heavy divider line) */
 #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) > div:last-child > div:first-child {
-  background-color: var(--myshop-surface);
-  border-bottom: 1px solid var(--myshop-border);
+  background-color: var(--myshop-admin-bg);
+  border-bottom: none;
   min-height: 52px;
-  padding: 8px 20px;
+  padding: 10px 26px 4px;
 }
 
 #medusa main {
@@ -328,25 +468,27 @@
 }
 
 #medusa main > div {
-  max-width: 1380px;
-  padding: 20px 24px 36px;
-  gap: 20px;
+  max-width: 1360px;
+  padding: 12px 26px 44px;
+  gap: 22px;
 }
 
 @media (min-width: 1024px) {
   #medusa main > div {
-    padding: 24px 28px 40px;
+    padding: 14px 32px 48px;
     gap: 24px;
   }
 }
 
 #medusa main .shadow-elevation-card-rest {
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--elevation-card-rest);
+  border: none;
 }
 
 /* Exclude storefront preview canvas from admin table overrides */
 #medusa main table:not([data-theme-preview-canvas] table) th {
+  font-family: var(--font-display);
   background-color: var(--myshop-surface-subtle);
   color: var(--myshop-text-secondary);
   font-weight: 500;
@@ -354,17 +496,29 @@
 }
 
 #medusa main table:not([data-theme-preview-canvas] table) td {
+  font-family: var(--font-sans);
   font-size: 13px;
 }
 
-/* Login screen (respects neutral MyShop identity) */
+#medusa main table:not([data-theme-preview-canvas] table) th,
+#medusa main table:not([data-theme-preview-canvas] table) td {
+  border-inline-start: none;
+  border-inline-end: none;
+}
+
+/* Login screen (respects MyShop calm base-blue identity) */
 #medusa div.min-h-dvh.w-dvw {
-  background-color: var(--myshop-admin-bg);
+  background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 55% 65%;
   color: var(--myshop-text-primary);
 }
 
 #medusa div.min-h-dvh.w-dvw h1,
 #medusa div.min-h-dvh.w-dvw h2 {
+  font-family: var(--font-display);
   color: var(--myshop-text-primary);
 }
 
@@ -372,8 +526,9 @@
 #medusa div.min-h-dvh.w-dvw .bg-ui-bg-base {
   background-color: var(--myshop-surface);
   color: var(--myshop-text-primary);
-  border: 1px solid var(--myshop-border);
-  border-radius: 12px;
+  border: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--elevation-flyout);
 }
 
 /* Theme Editor isolation boundary: prevent admin base resets inside preview */

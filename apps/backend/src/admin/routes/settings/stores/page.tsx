@@ -322,8 +322,8 @@ const SettingsStoresPage = () => {
         header: "Loja & Rota",
         cell: ({ row }) => (
           <div>
-            <p className="font-semibold text-[#303030]">{row.original.name}</p>
-            <p className="font-mono text-[11.5px] text-[#616161]">
+            <p className="font-semibold text-[var(--fg-base)]">{row.original.name}</p>
+            <p className="font-mono text-[11.5px] text-[var(--fg-subtle)]">
               /{row.original.slug}/{row.original.default_country_code || "ao"}
             </p>
           </div>
@@ -333,7 +333,7 @@ const SettingsStoresPage = () => {
         accessorKey: "primary_domain",
         header: "Domínio Principal",
         cell: ({ row }) => (
-          <span className="text-[#616161]">{row.original.primary_domain}</span>
+          <span className="text-[var(--fg-subtle)]">{row.original.primary_domain}</span>
         ),
       },
       {
@@ -341,10 +341,10 @@ const SettingsStoresPage = () => {
         header: "Tema & Revisão",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span className="rounded-[6px] border border-[#E3E3E3] bg-[#F7F7F7] px-2 py-0.5 font-mono text-[11.5px] text-[#303030]">
+            <span className="rounded-full border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--fg-base)]">
               {row.original.installation?.theme_id || "sem tema"}
             </span>
-            <span className="text-[12px] text-[#616161] tabular-nums">
+            <span className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
               Rev #{row.original.installation?.published_revision ?? 0}
             </span>
           </div>
@@ -416,7 +416,7 @@ const SettingsStoresPage = () => {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Abrir montra pública de ${store.name}`}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] border border-[#E3E3E3] bg-[#FFFFFF] text-[#616161] hover:bg-[#F7F7F7] hover:text-[#303030]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border-0 shadow-[var(--buttons-neutral)] bg-[var(--bg-base)] text-[var(--fg-subtle)] hover:bg-[var(--myshop-surface-subtle)] hover:text-[var(--fg-base)]"
               >
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
@@ -529,7 +529,7 @@ const SettingsStoresPage = () => {
                 }}
               />
               {newStoreNameConflict && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   O nome &quot;{cleanedNewStoreName}&quot; já está em uso.
                 </p>
               )}
@@ -551,12 +551,12 @@ const SettingsStoresPage = () => {
                 }}
               />
               {!newSlugValidation.valid && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   {newSlugValidation.reason}
                 </p>
               )}
               {newSlugConflict && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   O slug &apos;{newStore.slug}&apos; já está em uso.
                 </p>
               )}
@@ -640,7 +640,7 @@ const SettingsStoresPage = () => {
                 }
               />
               {editStoreNameConflict && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   Este nome já pertence à loja &quot;{editStoreNameConflict.name}
                   &quot;.
                 </p>
@@ -661,12 +661,12 @@ const SettingsStoresPage = () => {
                 }
               />
               {!editSlugValidation.valid && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   {editSlugValidation.reason}
                 </p>
               )}
               {editSlugConflict && (
-                <p className="text-[12px] text-[#8E1F0B]">
+                <p className="text-[12px] text-[var(--myshop-danger)]">
                   Slug já em uso por outra loja.
                 </p>
               )}

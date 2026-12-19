@@ -103,8 +103,8 @@ const SettingsIntegrationsPage = () => {
         header: "Serviço",
         cell: ({ row }) => (
           <div className="max-w-md py-1">
-            <p className="font-semibold text-[#303030]">{row.original.name}</p>
-            <p className="text-[12px] text-[#616161]">{row.original.summary}</p>
+            <p className="font-semibold text-[var(--fg-base)]">{row.original.name}</p>
+            <p className="text-[12px] text-[var(--fg-subtle)]">{row.original.summary}</p>
           </div>
         ),
       },
@@ -112,7 +112,7 @@ const SettingsIntegrationsPage = () => {
         accessorKey: "category",
         header: "Categoria",
         cell: ({ row }) => (
-          <span className="rounded-[6px] border border-[#E3E3E3] bg-[#F7F7F7] px-2 py-0.5 text-[11.5px] font-medium text-[#303030]">
+          <span className="rounded-full border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--fg-base)]">
             {CATEGORY_LABELS[row.original.category]}
           </span>
         ),
@@ -149,7 +149,7 @@ const SettingsIntegrationsPage = () => {
             {row.original.requiredEnvVars.map((envVar) => (
               <code
                 key={envVar}
-                className="rounded-[5px] border border-[#E3E3E3] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[11px] text-[#303030]"
+                className="rounded-[6px] border-0 bg-[var(--myshop-surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-base)]"
               >
                 {envVar}
               </code>
@@ -192,19 +192,19 @@ const SettingsIntegrationsPage = () => {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
             Módulos Configurados
           </p>
-          <p className="mt-1 text-[22px] font-semibold text-[#303030] tabular-nums">
+          <p className="mt-1 text-[22px] font-semibold text-[var(--fg-base)] tabular-nums">
             {isLoading ? "—" : `${configuredCount} / ${items.length || 6}`}
           </p>
         </ResourceCard>
 
         <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
             Cache &amp; Rate-Limit
           </p>
-          <p className="mt-1 text-[18px] font-semibold text-[#303030]">
+          <p className="mt-1 text-[18px] font-semibold text-[var(--fg-base)]">
             {health?.cache.provider === "redis"
               ? "Redis Cluster"
               : "Memória Local"}
@@ -212,10 +212,10 @@ const SettingsIntegrationsPage = () => {
         </ResourceCard>
 
         <ResourceCard>
-          <p className="text-[12px] font-medium text-[#616161]">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
             Motor de Filas &amp; Eventos
           </p>
-          <p className="mt-1 text-[18px] font-semibold text-[#303030]">
+          <p className="mt-1 text-[18px] font-semibold text-[var(--fg-base)]">
             {health?.queue.driver === "bullmq-redis"
               ? "BullMQ + Redis"
               : "In-Process Dev"}
@@ -234,14 +234,14 @@ const SettingsIntegrationsPage = () => {
       <ResourceCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#303030]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
               <CreditCard className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[13.5px] font-semibold text-[#303030]">
+              <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
                 Recebimento em Kwanza (AOA) com AppyPay
               </p>
-              <p className="text-[12.5px] text-[#616161]">
+              <p className="text-[12.5px] text-[var(--fg-subtle)]">
                 Para processar pagamentos reais no Multicaixa Express e por
                 Referência, vincule uma aplicação ativa na AppyPay.
               </p>

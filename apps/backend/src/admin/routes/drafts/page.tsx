@@ -100,7 +100,7 @@ const DraftsPage = () => {
         accessorKey: "display_id",
         header: "Rascunho",
         cell: ({ row }) => (
-          <span className="font-mono font-semibold text-[#303030] tabular-nums">
+          <span className="font-mono font-semibold text-[var(--fg-base)] tabular-nums">
             #D{row.original.display_id}
           </span>
         ),
@@ -109,7 +109,7 @@ const DraftsPage = () => {
         accessorKey: "created_at",
         header: "Data",
         cell: ({ row }) => (
-          <span className="text-[#616161]">
+          <span className="text-[var(--fg-subtle)]">
             {formatDatePt(row.original.created_at)}
           </span>
         ),
@@ -119,10 +119,10 @@ const DraftsPage = () => {
         header: "Cliente",
         cell: ({ row }) => (
           <div>
-            <p className="font-medium text-[#303030]">
+            <p className="font-medium text-[var(--fg-base)]">
               {row.original.customer_name}
             </p>
-            <p className="text-[12px] text-[#616161]">
+            <p className="text-[12px] text-[var(--fg-subtle)]">
               {row.original.customer_email}
             </p>
           </div>
@@ -146,7 +146,7 @@ const DraftsPage = () => {
         cell: ({ row }) => (
           <MoneyDisplay
             amount={row.original.total_aoa}
-            className="font-semibold text-[#303030]"
+            className="font-semibold text-[var(--fg-base)]"
           />
         ),
       },
@@ -169,7 +169,7 @@ const DraftsPage = () => {
               Converter em pedido
             </Button>
           ) : (
-            <span className="text-[12px] text-[#8A8A8A]">Faturado</span>
+            <span className="text-[12px] text-[var(--fg-muted)]">Faturado</span>
           ),
       },
     ],
