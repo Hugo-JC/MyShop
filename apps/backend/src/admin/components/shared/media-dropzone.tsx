@@ -60,7 +60,7 @@ export const MediaDropzone = ({
                 className="h-full w-full object-cover"
               />
               {index === 0 && (
-                <span className="absolute left-2 top-2 rounded-full bg-[var(--button-inverted)]/90 px-2 py-0.5 text-[11px] font-medium text-[var(--button-inverted-fg)]">
+                <span className="absolute left-2 top-2 rounded-[7px] bg-[var(--button-inverted)]/90 px-2 py-0.5 text-[11px] font-medium text-[var(--button-inverted-fg)]">
                   Principal
                 </span>
               )}

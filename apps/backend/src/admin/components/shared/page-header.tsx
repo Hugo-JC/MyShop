@@ -38,7 +38,7 @@ export const PageHeader = ({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {dirty && onSave && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--myshop-surface-selected)] px-4 py-2.5 text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--myshop-surface-selected)] px-4 py-2.5 text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]">
           <span className="text-[13px] font-medium">
             Alterações por guardar
           </span>
@@ -99,7 +99,7 @@ export const PageHeader = ({
               asChild
               variant="secondary"
               size="icon"
-              className="h-8 w-8 rounded-full shrink-0"
+              className="h-8 w-8 rounded-[9px] shrink-0"
               aria-label="Voltar"
             >
               <Link to={backTo}>
@@ -108,13 +108,13 @@ export const PageHeader = ({
             </Button>
           )}
           {icon && !backTo && (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
               {icon}
             </span>
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display truncate text-[22px] leading-7 font-semibold tracking-[-0.025em] text-[var(--fg-base)]">
+              <h1 className="font-display truncate text-[20px] leading-7 font-bold tracking-[-0.015em] text-[var(--myshop-text-strong)]">
                 {title}
               </h1>
               {badge}

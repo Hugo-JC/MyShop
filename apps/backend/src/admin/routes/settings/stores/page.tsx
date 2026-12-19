@@ -341,7 +341,7 @@ const SettingsStoresPage = () => {
         header: "Tema & Revisão",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span className="rounded-full border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--fg-base)]">
+            <span className="rounded-[8px] border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--fg-base)]">
               {row.original.installation?.theme_id || "sem tema"}
             </span>
             <span className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
@@ -416,7 +416,7 @@ const SettingsStoresPage = () => {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Abrir montra pública de ${store.name}`}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border-0 shadow-[var(--buttons-neutral)] bg-[var(--bg-base)] text-[var(--fg-subtle)] hover:bg-[var(--myshop-surface-subtle)] hover:text-[var(--fg-base)]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] border-0 shadow-[var(--buttons-neutral)] bg-[var(--bg-base)] text-[var(--fg-subtle)] hover:bg-[var(--myshop-surface-subtle)] hover:text-[var(--fg-base)]"
               >
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>

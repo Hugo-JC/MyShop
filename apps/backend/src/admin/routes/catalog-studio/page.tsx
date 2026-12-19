@@ -234,7 +234,7 @@ const CatalogStudioPage = () => {
                       onHand: val,
                     })
                   }
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 cursor-pointer"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
                 </button>
