@@ -85,6 +85,66 @@ function runMedusaDbMigrate() {
   return typeof res.status === "number" ? res.status : 1
 }
 
+function runMedusaSearchReindex() {
+  const cliEntry = resolveMedusaCliEntry()
+  const args = ["exec", "./src/scripts/reindex-search.ts"]
+  if (cliEntry) {
+    const res = spawnSync(process.execPath, [cliEntry, ...args], {
+      cwd: backendDir,
+      stdio: "inherit",
+      env: process.env,
+    })
+    return typeof res.status === "number" ? res.status : 1
+  }
+
+  const res = spawnSync(
+    process.platform === "win32" ? "npx.cmd" : "npx",
+    ["medusa", ...args],
+    {
+      cwd: backendDir,
+      stdio: "inherit",
+      env: process.env,
+      shell: process.platform === "win32",
+    }
+  )
+  return typeof res.status === "number" ? res.status : 1
+}
+
+/**
+ * Active search index versions whose physical index is missing from the
+ * postgres search provider. Seeding fails on these at boot with
+ * "The postgres search provider has no index <name>".
+ */
+async function findBrokenSearchIndexes(client) {
+  const tablesRes = await client.query(
+    `SELECT table_name
+     FROM information_schema.tables
+     WHERE table_schema = 'public'
+       AND table_name IN (
+         'search_index',
+         'search_index_version',
+         'search_postgres_index'
+       )`
+  )
+  if (tablesRes.rows.length < 3) {
+    return []
+  }
+
+  const res = await client.query(
+    `SELECT i.name, v.physical_name
+     FROM search_index i
+     JOIN search_index_version v
+       ON v.search_index_id = i.id
+      AND v.version = i.active_version
+     WHERE i.deleted_at IS NULL
+       AND v.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM search_postgres_index p WHERE p.name = v.physical_name
+       )`
+  )
+  return res.rows
+}
+
 async function main() {
   loadBackendEnvFile(backendDir)
 
@@ -120,6 +180,7 @@ async function main() {
   }
 
   let verdict
+  let brokenSearchIndexes = []
   try {
     const tablesRes = await client.query(
       `SELECT table_name
@@ -147,28 +208,49 @@ async function main() {
       existingTables: tablesRes.rows.map((r) => r.table_name),
       existingColumns: columnsRes.rows,
     })
+    brokenSearchIndexes = await findBrokenSearchIndexes(client)
   } finally {
     await client.end().catch(() => undefined)
   }
 
-  if (!verdict.needsMigration) {
-    return 0
-  }
-
-  console.log(
-    `[MyShop DB Guard] Pending Medusa migration detected: ${verdict.reason}`
-  )
-  console.log('[MyShop DB Guard] Running "medusa db:migrate" automatically...')
-
-  const migrateExit = runMedusaDbMigrate()
-  if (migrateExit !== 0) {
-    console.error(
-      `[MyShop DB Guard] "medusa db:migrate" failed with exit code ${migrateExit}. Fix the database issue before starting the backend.`
+  if (verdict.needsMigration) {
+    console.log(
+      `[MyShop DB Guard] Pending Medusa migration detected: ${verdict.reason}`
     )
-    return migrateExit
+    console.log('[MyShop DB Guard] Running "medusa db:migrate" automatically...')
+
+    const migrateExit = runMedusaDbMigrate()
+    if (migrateExit !== 0) {
+      console.error(
+        `[MyShop DB Guard] "medusa db:migrate" failed with exit code ${migrateExit}. Fix the database issue before starting the backend.`
+      )
+      return migrateExit
+    }
+
+    console.log("[MyShop DB Guard] Database schema is now up to date.")
   }
 
-  console.log("[MyShop DB Guard] Database schema is now up to date.")
+  if (brokenSearchIndexes.length > 0) {
+    const names = brokenSearchIndexes
+      .map((row) => `${row.name} (${row.physical_name})`)
+      .join(", ")
+    console.log(
+      `[MyShop DB Guard] Search index out of sync with its provider: ${names}`
+    )
+    console.log(
+      '[MyShop DB Guard] Rebuilding the search index automatically...'
+    )
+
+    const reindexExit = runMedusaSearchReindex()
+    if (reindexExit !== 0) {
+      console.warn(
+        `[MyShop DB Guard] Search reindex failed with exit code ${reindexExit}. Run "pnpm --filter @dtc/backend run search:reindex" manually.`
+      )
+    } else {
+      console.log("[MyShop DB Guard] Search index rebuilt.")
+    }
+  }
+
   return 0
 }
 
