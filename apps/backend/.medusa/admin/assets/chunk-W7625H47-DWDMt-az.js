@@ -1,0 +1,1 @@
+import{Nl as e}from"./index-C0er7jDw.js";var t=()=>{let{t}=e();return[{label:t(`fields.createdAt`),key:`created_at`},{label:t(`fields.updatedAt`),key:`updated_at`}].map(e=>({key:e.key,label:e.label,type:`date`}))};export{t};

@@ -1,0 +1,550 @@
+import { defineRouteConfig } from "@medusajs/admin-sdk"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "@medusajs/ui"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
+import { Boxes, Check, PackagePlus } from "lucide-react"
+import { useMemo, useState } from "react"
+import { Controller, useForm } from "react-hook-form"
+import { z } from "zod"
+import { DataTable } from "../../components/shared/data-table"
+import { EmptyState } from "../../components/shared/empty-state"
+import { FilterBar } from "../../components/shared/filter-bar"
+import { MediaDropzone } from "../../components/shared/media-dropzone"
+import { MoneyDisplay } from "../../components/shared/money-display"
+import { PageHeader } from "../../components/shared/page-header"
+import { ResourceCard } from "../../components/shared/resource-card"
+import { RichTextEditor } from "../../components/shared/rich-text-editor"
+import { Button } from "../../components/ui/button"
+import { Checkbox } from "../../components/ui/checkbox"
+import { Input } from "../../components/ui/input"
+import { Label } from "../../components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs"
+import { Textarea } from "../../components/ui/textarea"
+import { adminApi } from "../../lib/admin-api"
+import type { InventoryRow } from "../../lib/types"
+
+const productSchema = z.object({
+  title: z.string().min(2, "Indique o título do produto."),
+  description: z.string().optional(),
+  status: z.enum(["published", "draft"]),
+  vendor: z.string().optional(),
+  product_type: z.string().optional(),
+  collection_title: z.string().optional(),
+  tagsRaw: z.string().optional(),
+  price_aoa: z.coerce.number().min(0),
+  compare_at_aoa: z.coerce.number().min(0).optional(),
+  cost_aoa: z.coerce.number().min(0).optional(),
+  sku: z.string().min(1, "Indique o SKU."),
+  inventory_quantity: z.coerce.number().min(0),
+  weight_grams: z.coerce.number().min(0),
+  seo_title: z.string().max(70).optional(),
+  seo_description: z.string().max(160).optional(),
+})
+
+type ProductFormValues = z.infer<typeof productSchema>
+
+const CatalogStudioPage = () => {
+  const queryClient = useQueryClient()
+  const [activeTab, setActiveTab] = useState<"product" | "inventory">("product")
+  const [images, setImages] = useState<string[]>([])
+  const [channels, setChannels] = useState<string[]>(["Loja Virtual"])
+  const [invSearch, setInvSearch] = useState("")
+  const [draftOnHand, setDraftOnHand] = useState<Record<string, number>>({})
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { isDirty, errors },
+  } = useForm<ProductFormValues>({
+    resolver: zodResolver(productSchema) as any,
+    defaultValues: {
+      title: "",
+      description: "",
+      status: "published",
+      vendor: "Atelier Luanda",
+      product_type: "Vestuário",
+      collection_title: "Coleção Luanda",
+      tagsRaw: "angola, premium",
+      price_aoa: 24500,
+      compare_at_aoa: 29000,
+      cost_aoa: 13000,
+      sku: "LU-NEW-001",
+      inventory_quantity: 25,
+      weight_grams: 350,
+      seo_title: "",
+      seo_description: "",
+    },
+  })
+
+  const watched = watch()
+  const marginAoa = Math.max(0, (watched.price_aoa || 0) - (watched.cost_aoa || 0))
+  const marginPct =
+    watched.price_aoa > 0 ? Math.round((marginAoa / watched.price_aoa) * 100) : 0
+
+  const { data: inventory = [], isLoading: invLoading } = useQuery({
+    queryKey: ["polaris-inventory"],
+    queryFn: () => adminApi.listInventory(),
+  })
+
+  const createProductMutation = useMutation({
+    mutationFn: (values: ProductFormValues) =>
+      adminApi.createProduct({
+        title: values.title,
+        description: values.description || "",
+        status: values.status,
+        thumbnail: images[0] ?? null,
+        vendor: values.vendor || "Atelier Luanda",
+        product_type: values.product_type || "Geral",
+        collection_title: values.collection_title || null,
+        tags: (values.tagsRaw || "")
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+        price_aoa: values.price_aoa,
+        compare_at_aoa: values.compare_at_aoa || null,
+        cost_aoa: values.cost_aoa || null,
+        sku: values.sku,
+        inventory_quantity: values.inventory_quantity,
+        weight_grams: values.weight_grams,
+        sales_channels: channels,
+        seo_title: values.seo_title || values.title,
+        seo_description: values.seo_description || values.description || "",
+      }),
+    onSuccess: (created) => {
+      toast.success(`Produto "${created.title}" guardado com sucesso.`)
+      reset()
+      setImages([])
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+    },
+    onError: () => {
+      toast.error("Não foi possível guardar o produto.")
+    },
+  })
+
+  const updateInventoryMutation = useMutation({
+    mutationFn: ({ id, onHand }: { id: string; onHand: number }) =>
+      adminApi.updateInventoryOnHand(id, onHand),
+    onSuccess: () => {
+      toast.success("Estoque atualizado.")
+      queryClient.invalidateQueries({ queryKey: ["polaris-inventory"] })
+    },
+  })
+
+  const filteredInventory = useMemo(() => {
+    const q = invSearch.trim().toLowerCase()
+    if (!q) return inventory
+    return inventory.filter(
+      (item) =>
+        item.product_title.toLowerCase().includes(q) ||
+        item.sku.toLowerCase().includes(q) ||
+        item.location_name.toLowerCase().includes(q)
+    )
+  }, [inventory, invSearch])
+
+  const inventoryColumns = useMemo<ColumnDef<InventoryRow, unknown>[]>(
+    () => [
+      {
+        accessorKey: "product_title",
+        header: "Produto / Variante",
+        cell: ({ row }) => (
+          <div>
+            <p className="font-medium text-[#303030]">
+              {row.original.product_title}
+            </p>
+            <p className="text-[12px] text-[#616161]">
+              {row.original.variant_title} · SKU{" "}
+              <span className="font-mono">{row.original.sku}</span>
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "location_name",
+        header: "Local",
+      },
+      {
+        accessorKey: "committed",
+        header: "Comprometido",
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums text-[#616161]">
+            {row.original.committed}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "available",
+        header: "Disponível",
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <span className="font-mono font-semibold tabular-nums text-[#303030]">
+            {row.original.available}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "incoming",
+        header: "A receber",
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums text-[#616161]">
+            {row.original.incoming}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "on_hand",
+        header: "Em estoque",
+        meta: { align: "right" },
+        cell: ({ row }) => {
+          const val = draftOnHand[row.original.id] ?? row.original.on_hand
+          const changed = val !== row.original.on_hand
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <Input
+                type="number"
+                min={0}
+                value={val}
+                onChange={(e) =>
+                  setDraftOnHand((prev) => ({
+                    ...prev,
+                    [row.original.id]: Number(e.target.value),
+                  }))
+                }
+                className="h-7 w-20 text-right font-mono tabular-nums"
+              />
+              {changed && (
+                <button
+                  type="button"
+                  aria-label="Aplicar estoque"
+                  onClick={() =>
+                    updateInventoryMutation.mutate({
+                      id: row.original.id,
+                      onHand: val,
+                    })
+                  }
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1A1A1A] text-white hover:bg-[#303030] cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )
+        },
+      },
+    ],
+    [draftOnHand, updateInventoryMutation]
+  )
+
+  const toggleChannel = (name: string) => {
+    setChannels((prev) =>
+      prev.includes(name) ? prev.filter((c) => c !== name) : [...prev, name]
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Estúdio de Produto & Estoque"
+        subtitle="Criação de produtos no padrão Shopify Polaris e controlo de inventário em tempo real."
+        backTo="/products"
+        dirty={activeTab === "product" && isDirty}
+        saving={createProductMutation.isPending}
+        onDiscard={() => reset()}
+        onSave={handleSubmit((values) => createProductMutation.mutate(values))}
+        primaryAction={
+          activeTab === "product" ? (
+            <Button
+              variant="primary"
+              size="md"
+              loading={createProductMutation.isPending}
+              onClick={handleSubmit((values) => createProductMutation.mutate(values))}
+            >
+              Guardar produto
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "product" | "inventory")}
+      >
+        <TabsList>
+          <TabsTrigger value="product">Adicionar produto</TabsTrigger>
+          <TabsTrigger value="inventory">
+            Estoque ({inventory.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="product">
+          <form
+            onSubmit={handleSubmit((values) => createProductMutation.mutate(values))}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+          >
+            <div className="flex flex-col gap-4 lg:col-span-8">
+              <ResourceCard>
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-title">Título</Label>
+                    <Input
+                      id="prod-title"
+                      placeholder="Camisa de Linho Luanda"
+                      {...register("title")}
+                    />
+                    {errors.title && (
+                      <p className="text-[12px] text-[#8E1F0B]">
+                        {errors.title.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Descrição</Label>
+                    <Controller
+                      control={control}
+                      name="description"
+                      render={({ field }) => (
+                        <RichTextEditor
+                          value={field.value || ""}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </div>
+                </div>
+              </ResourceCard>
+
+              <ResourceCard title="Mídia">
+                <MediaDropzone images={images} onChange={setImages} />
+              </ResourceCard>
+
+              <ResourceCard title="Preços (AOA)">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-price">Preço (Kz)</Label>
+                    <Input
+                      id="prod-price"
+                      type="number"
+                      className="font-mono tabular-nums"
+                      {...register("price_aoa")}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-compare">Comparação de preços (Kz)</Label>
+                    <Input
+                      id="prod-compare"
+                      type="number"
+                      className="font-mono tabular-nums"
+                      {...register("compare_at_aoa")}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-cost">Custo por item (Kz)</Label>
+                    <Input
+                      id="prod-cost"
+                      type="number"
+                      className="font-mono tabular-nums"
+                      {...register("cost_aoa")}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#EBEBEB] pt-4 text-[13px]">
+                  <div>
+                    <span className="text-[12px] text-[#616161]">Lucro estimado</span>
+                    <div className="mt-0.5 font-semibold text-[#303030]">
+                      <MoneyDisplay amount={marginAoa} />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[12px] text-[#616161]">Margem</span>
+                    <p className="mt-0.5 font-mono font-semibold text-[#303030] tabular-nums">
+                      {marginPct}%
+                    </p>
+                  </div>
+                </div>
+              </ResourceCard>
+
+              <ResourceCard title="Estoque e Frete">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-sku">SKU (Unidade de manutenção)</Label>
+                    <Input id="prod-sku" className="font-mono" {...register("sku")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-qty">Quantidade disponível</Label>
+                    <Input
+                      id="prod-qty"
+                      type="number"
+                      className="font-mono tabular-nums"
+                      {...register("inventory_quantity")}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-weight">Peso do produto (g)</Label>
+                    <Input
+                      id="prod-weight"
+                      type="number"
+                      className="font-mono tabular-nums"
+                      {...register("weight_grams")}
+                    />
+                  </div>
+                </div>
+              </ResourceCard>
+
+              <ResourceCard
+                title="Listagem nos mecanismos de pesquisa"
+                description="Pré-visualização do resultado no Google para este produto."
+              >
+                <div className="flex flex-col gap-4">
+                  <div className="rounded-[10px] border border-[#EBEBEB] bg-[#FAFAFA] p-3.5">
+                    <p className="text-[12px] text-[#0C5132]">
+                      myshop.ao &gt; products &gt;{" "}
+                      {(watched.title || "novo-produto")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")}
+                    </p>
+                    <p className="mt-0.5 text-[15px] font-medium text-[#005BD3]">
+                      {watched.seo_title || watched.title || "Título do produto"}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[#616161]">
+                      {watched.seo_description ||
+                        watched.description ||
+                        "Descrição otimizada para motores de pesquisa."}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="seo-title">Título da página</Label>
+                      <span className="text-[11.5px] text-[#8A8A8A] tabular-nums">
+                        {(watched.seo_title || "").length}/70
+                      </span>
+                    </div>
+                    <Input id="seo-title" maxLength={70} {...register("seo_title")} />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="seo-desc">Meta descrição</Label>
+                      <span className="text-[11.5px] text-[#8A8A8A] tabular-nums">
+                        {(watched.seo_description || "").length}/160
+                      </span>
+                    </div>
+                    <Textarea
+                      id="seo-desc"
+                      maxLength={160}
+                      {...register("seo_description")}
+                    />
+                  </div>
+                </div>
+              </ResourceCard>
+            </div>
+
+            <div className="flex flex-col gap-4 lg:col-span-4">
+              <ResourceCard title="Status">
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="published">Ativo</SelectItem>
+                        <SelectItem value="draft">Rascunho</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </ResourceCard>
+
+              <ResourceCard title="Publicação (Canais de vendas)">
+                <div className="flex flex-col gap-2.5">
+                  {["Loja Virtual", "Catálogo WhatsApp", "App Mobile"].map((ch) => (
+                    <label
+                      key={ch}
+                      className="flex items-center gap-2.5 text-[13px] text-[#303030] cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={channels.includes(ch)}
+                        onCheckedChange={() => toggleChannel(ch)}
+                      />
+                      <span>{ch}</span>
+                    </label>
+                  ))}
+                </div>
+              </ResourceCard>
+
+              <ResourceCard title="Organização de produtos">
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-type">Tipo</Label>
+                    <Input id="prod-type" {...register("product_type")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-vendor">Fabricante</Label>
+                    <Input id="prod-vendor" {...register("vendor")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-collection">Coleções</Label>
+                    <Input id="prod-collection" {...register("collection_title")} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="prod-tags">Tags (separadas por vírgula)</Label>
+                    <Input id="prod-tags" {...register("tagsRaw")} />
+                  </div>
+                </div>
+              </ResourceCard>
+            </div>
+          </form>
+        </TabsContent>
+
+        <TabsContent value="inventory">
+          <ResourceCard noPadding>
+            <FilterBar
+              searchValue={invSearch}
+              onSearchChange={setInvSearch}
+              searchPlaceholder="Pesquisar SKU, produto ou armazém..."
+            />
+            <DataTable
+              data={filteredInventory}
+              columns={inventoryColumns}
+              loading={invLoading}
+              emptyState={
+                <EmptyState
+                  icon={<Boxes className="h-5 w-5" />}
+                  title="Nenhum estoque encontrado"
+                  description="Tente alterar os filtros ou o termo de pesquisa."
+                  actionLabel="Limpar pesquisa"
+                  onAction={() => setInvSearch("")}
+                />
+              }
+            />
+          </ResourceCard>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+export const config = defineRouteConfig({
+  label: "Estúdio & Estoque",
+  icon: PackagePlus,
+  nested: "/products",
+})
+
+export default CatalogStudioPage

@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{Fc as t,bc as n,bf as r,xc as i,yf as a}from"./index-C0er7jDw.js";var o=e(r(),1),s=a(),c=()=>{let e=t(),{hasPermission:r,isLoading:a}=n(),c=o.useMemo(()=>i.find(e=>r(e.permission))?.to??`/settings/profile`,[r]);return o.useEffect(()=>{a||e(c,{replace:!0})},[a,c,e]),s.jsx(`div`,{})};export{c as Component};

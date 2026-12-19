@@ -1,7 +1,10 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { DetailWidgetProps } from "@medusajs/framework/types"
-import { Button, Container, Heading, Text, toast } from "@medusajs/ui"
+import { toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
+import { CreditCard, Mail, MessageCircle } from "lucide-react"
+import { ResourceCard } from "../components/shared/resource-card"
+import { Button } from "../components/ui/button"
 import { sdk } from "../lib/client"
 
 type AdminOrderSubset = {
@@ -42,22 +45,16 @@ const OrderNotificationsWidget = ({
   const email = order.email?.trim()
 
   return (
-    <Container className="divide-y p-0">
-      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <div>
-          <Heading level="h2">Notificações do Pedido</Heading>
-          <Text size="small" className="text-ui-fg-subtle">
-            Reenvie a confirmação ou os dados de Referência Multicaixa via
-            WhatsApp e Resend.
-          </Text>
-        </div>
-
+    <ResourceCard
+      title="Notificações do Pedido"
+      description="Reenvie a confirmação ou os dados de Referência Multicaixa via WhatsApp e Resend."
+      action={
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            size="small"
+            size="sm"
             variant="primary"
             disabled={!phone || notifyMutation.isPending}
-            isLoading={notifyMutation.isPending}
+            loading={notifyMutation.isPending}
             onClick={() =>
               notifyMutation.mutate({
                 channel: "whatsapp",
@@ -65,10 +62,11 @@ const OrderNotificationsWidget = ({
               })
             }
           >
-            Enviar WhatsApp
+            <MessageCircle className="h-3.5 w-3.5" />
+            WhatsApp
           </Button>
           <Button
-            size="small"
+            size="sm"
             variant="secondary"
             disabled={!phone || notifyMutation.isPending}
             onClick={() =>
@@ -78,10 +76,11 @@ const OrderNotificationsWidget = ({
               })
             }
           >
+            <CreditCard className="h-3.5 w-3.5" />
             Enviar Referência
           </Button>
           <Button
-            size="small"
+            size="sm"
             variant="secondary"
             disabled={!email || notifyMutation.isPending}
             onClick={() =>
@@ -91,35 +90,37 @@ const OrderNotificationsWidget = ({
               })
             }
           >
+            <Mail className="h-3.5 w-3.5" />
             E-mail Resend
           </Button>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 divide-y divide-ui-border-base sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-        <div className="px-6 py-3">
-          <Text size="xsmall" className="text-ui-fg-muted">
+      }
+      noPadding
+    >
+      <div className="grid grid-cols-1 divide-y divide-[#EBEBEB] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <div className="px-5 py-3.5">
+          <p className="text-[11.5px] font-medium text-[#616161]">
             Telefone do cliente
-          </Text>
-          <Text size="small" weight="plus" className="mt-0.5 tabular-nums">
+          </p>
+          <p className="mt-0.5 font-mono text-[13px] font-semibold text-[#303030] tabular-nums">
             {phone || "Sem telefone registado"}
-          </Text>
+          </p>
         </div>
-        <div className="px-6 py-3">
-          <Text size="xsmall" className="text-ui-fg-muted">
+        <div className="px-5 py-3.5">
+          <p className="text-[11.5px] font-medium text-[#616161]">
             E-mail do pedido
-          </Text>
-          <Text size="small" weight="plus" className="mt-0.5">
+          </p>
+          <p className="mt-0.5 text-[13px] font-semibold text-[#303030]">
             {email || "Sem e-mail registado"}
-          </Text>
+          </p>
         </div>
       </div>
-    </Container>
+    </ResourceCard>
   )
 }
 
 export const config = defineWidgetConfig({
-  zone: "order.details.after",
+  zone: "order.details",
 })
 
 export default OrderNotificationsWidget

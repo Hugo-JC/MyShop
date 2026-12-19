@@ -219,6 +219,47 @@ if (env.MEILISEARCH_HOST && env.MEILISEARCH_API_KEY) {
 }
 
 module.exports = defineConfig({
+  admin: {
+    vite: () => ({
+      plugins: [
+        {
+          name: "myshop-shopify-polaris-admin",
+          transformIndexHtml(html: string) {
+            const headInjection = [
+              '<link rel="preconnect" href="https://fonts.googleapis.com" />',
+              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+              '<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />',
+              '<script>(function(){try{if(!localStorage.getItem("lng"))localStorage.setItem("lng","ptPT");if(!localStorage.getItem("medusa_admin_theme"))localStorage.setItem("medusa_admin_theme","light");document.documentElement.lang="pt-PT";if(localStorage.getItem("medusa_admin_theme")==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}}catch(e){}})();</script>',
+            ].join("\n")
+
+            let updated = html
+              .replace(/<html([^>]*)>/i, '<html$1 lang="pt-PT" class="light">')
+              .replace(/<title>.*?<\/title>/i, "<title>MyShop Admin</title>")
+
+            if (!updated.includes("Plus+Jakarta+Sans")) {
+              updated = updated.replace("</head>", `${headInjection}\n</head>`)
+            }
+            return updated
+          },
+          transform(code: string, id: string) {
+            if (
+              id.endsWith(".medusa/client/entry.jsx") &&
+              !code.includes("src/admin/styles/shopify-theme.css")
+            ) {
+              return {
+                code: code.replace(
+                  /import\s+["']\.\/index\.css["'];?/,
+                  '$&\nimport "../../src/admin/styles/shopify-theme.css"'
+                ),
+                map: null,
+              }
+            }
+            return null
+          },
+        },
+      ],
+    }),
+  },
   projectConfig: {
     databaseUrl: env.DATABASE_URL,
     redisUrl: redisSupportsLua ? env.REDIS_URL : undefined,

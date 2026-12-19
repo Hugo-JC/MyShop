@@ -1,0 +1,67 @@
+{
+  "app": {
+    "topbar": {
+      "search": "Pesquisar",
+      "actions": {
+        "search": "Pesquisar"
+      }
+    }
+  },
+  "actions": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "create": "Criar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "confirm": "Confirmar",
+    "close": "Fechar",
+    "continue": "Continuar",
+    "clearFilters": "Limpar filtros"
+  },
+  "nav": {
+    "home": "Início",
+    "orders": "Pedidos",
+    "draftOrders": "Rascunhos",
+    "products": "Produtos",
+    "collections": "Coleções",
+    "categories": "Categorias",
+    "inventory": "Estoque",
+    "customers": "Clientes",
+    "promotions": "Descontos",
+    "priceLists": "Catálogos",
+    "settings": "Configurações"
+  },
+  "orders": {
+    "domain": "Pedidos",
+    "subtitle": "Gerencie encomendas, pagamentos Multicaixa e entregas.",
+    "drafts": {
+      "domain": "Rascunhos"
+    }
+  },
+  "products": {
+    "domain": "Produtos",
+    "collections": "Coleções",
+    "categories": "Categorias"
+  },
+  "inventory": {
+    "domain": "Estoque"
+  },
+  "customers": {
+    "domain": "Clientes"
+  },
+  "promotions": {
+    "domain": "Descontos"
+  },
+  "settings": {
+    "domain": "Configurações",
+    "store": {
+      "domain": "Geral"
+    },
+    "locations": {
+      "domain": "Locais"
+    },
+    "taxRegions": {
+      "domain": "Tributos"
+    }
+  }
+}

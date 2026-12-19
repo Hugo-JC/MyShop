@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "apps/admin",
+    "apps/backend",
     "apps/storefront",
     "apps/myshop"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/admin",
-    "build": "npm run build --workspace=apps/admin",
-    "start": "npm run preview --workspace=apps/admin",
-    "lint": "npm run lint --workspace=apps/admin",
+    "dev": "npm run dev --workspace=apps/backend",
+    "build": "npm run build --workspace=apps/backend",
+    "start": "npm run start --workspace=apps/backend",
+    "lint": "npm run lint --workspace=apps/backend",
     "dev:storefront": "npm run dev --workspace=apps/storefront",
     "build:storefront": "npm run build --workspace=apps/storefront",
     "start:storefront": "npm run start --workspace=apps/storefront",

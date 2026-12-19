@@ -1,0 +1,10 @@
+@import "../../../../node_modules/.bun/tailwindcss@4.3.5/node_modules/tailwindcss/index.css";
+@import "../../../../node_modules/.bun/@medusajs+ui-preset@2.24.2+ba6e7208efe3b8db/node_modules/@medusajs/ui-preset/dist/theme.css";
+@import "../../../../node_modules/.bun/@medusajs+dashboard@2.24.2+8e2f6003b2f8b060/node_modules/@medusajs/dashboard/dist/app.css";
+
+@source ".";
+@source "../../../../node_modules/.bun/@medusajs+dashboard@2.24.2+8e2f6003b2f8b060/node_modules/@medusajs/dashboard/dist";
+@source "../../../../node_modules/.bun/@medusajs+ui@4.3.7+130517f03c9077ba/node_modules/@medusajs/ui/dist/cjs";
+@source "../../src/admin";
+@source "../../../../node_modules/.bun/@medusajs+draft-order@2.24.2+7295aa8be6bd9a80/node_modules/@medusajs/draft-order/.medusa/server/src/admin";
+@source "../../../../node_modules/.bun/@medusajs+cloud@2.24.2+c52036c5aae3b956/node_modules/@medusajs/cloud/.medusa/server/src/admin";

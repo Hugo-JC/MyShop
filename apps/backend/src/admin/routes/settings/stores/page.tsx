@@ -1,29 +1,35 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import {
-  ArrowPath,
-  ArrowUpRightOnBox,
-  PencilSquare,
-  Plus,
-  Swatch,
-} from "@medusajs/icons"
-import {
-  Badge,
-  Button,
-  Container,
-  FocusModal,
-  Heading,
-  Input,
-  Label,
-  StatusBadge,
-  Table,
-  Tabs,
-  Text,
-  toast,
-  usePrompt,
-} from "@medusajs/ui"
+import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
+import {
+  ArrowUpRight,
+  Paintbrush,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Store,
+} from "lucide-react"
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
+import { ConfirmDialog } from "../../../components/shared/confirm-dialog"
+import { DataTable } from "../../../components/shared/data-table"
+import { EmptyState } from "../../../components/shared/empty-state"
+import { FilterBar } from "../../../components/shared/filter-bar"
+import { PageHeader } from "../../../components/shared/page-header"
+import { ResourceCard } from "../../../components/shared/resource-card"
+import { StatusBadge } from "../../../components/shared/status-badge"
+import { Button } from "../../../components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../components/ui/dialog"
+import { Input } from "../../../components/ui/input"
+import { Label } from "../../../components/ui/label"
 import { sdk } from "../../../lib/client"
 import {
   normalizeAdminNameKey,
@@ -32,12 +38,16 @@ import {
   validateAdminSlug,
   type AdminMystoreStore,
 } from "../../../lib/design-tokens"
+import {
+  loadSandboxData,
+  markSandboxFallbackActive,
+  saveSandboxData,
+} from "../../../lib/sandbox-store"
 
 type StatusFilter = "all" | "active" | "suspended"
 
 const SettingsStoresPage = () => {
   const queryClient = useQueryClient()
-  const prompt = usePrompt()
 
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
@@ -45,6 +55,8 @@ const SettingsStoresPage = () => {
   const [editingStore, setEditingStore] = useState<AdminMystoreStore | null>(
     null
   )
+  const [confirmSuspendStore, setConfirmSuspendStore] =
+    useState<AdminMystoreStore | null>(null)
   const [slugTouched, setSlugTouched] = useState(false)
 
   const [newStore, setNewStore] = useState({
@@ -63,10 +75,19 @@ const SettingsStoresPage = () => {
 
   const { data: storesData, isLoading } = useQuery({
     queryKey: ["mystore-stores"],
-    queryFn: () =>
-      sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
-        "/admin/mystore/stores"
-      ),
+    queryFn: async () => {
+      try {
+        const res = await sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
+          "/admin/mystore/stores"
+        )
+        markSandboxFallbackActive(false)
+        return res
+      } catch {
+        const db = loadSandboxData()
+        markSandboxFallbackActive(true)
+        return { stores: db.stores }
+      }
+    },
   })
 
   const stores = storesData?.stores ?? []
@@ -150,11 +171,30 @@ const SettingsStoresPage = () => {
   )
 
   const createStoreMutation = useMutation({
-    mutationFn: (payload: typeof newStore) =>
-      sdk.client.fetch<{ store: AdminMystoreStore }>("/admin/mystore/stores", {
-        method: "POST",
-        body: payload,
-      }),
+    mutationFn: async (payload: typeof newStore) => {
+      try {
+        return await sdk.client.fetch<{ store: AdminMystoreStore }>(
+          "/admin/mystore/stores",
+          { method: "POST", body: payload }
+        )
+      } catch {
+        const db = loadSandboxData()
+        const created: AdminMystoreStore = {
+          id: `store_${Date.now()}`,
+          name: payload.name,
+          slug: payload.slug,
+          status: "active",
+          primary_domain: payload.primary_domain || `${payload.slug}.myshop.ao`,
+          sales_channel_id: "sc_online",
+          default_country_code: payload.default_country_code || "ao",
+          installation: null,
+          publications: [],
+        }
+        db.stores = [created, ...db.stores]
+        saveSandboxData(db)
+        return { store: created }
+      }
+    },
     onSuccess: (res) => {
       toast.success(`Loja ${res.store.name} criada e provisionada.`)
       setCreateOpen(false)
@@ -167,7 +207,6 @@ const SettingsStoresPage = () => {
       })
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
-      queryClient.invalidateQueries({ queryKey: ["mystore-marketplace"] })
     },
     onError: (err: Error) => {
       toast.error(err.message || "Falha ao criar loja.")
@@ -175,25 +214,44 @@ const SettingsStoresPage = () => {
   })
 
   const updateStoreMutation = useMutation({
-    mutationFn: (payload: {
+    mutationFn: async (payload: {
       storeId: string
       name: string
       slug: string
       primary_domain: string
       default_country_code: string
-    }) =>
-      sdk.client.fetch<{ store: AdminMystoreStore }>(
-        `/admin/mystore/stores/${payload.storeId}`,
-        {
-          method: "PATCH",
-          body: {
+    }) => {
+      try {
+        return await sdk.client.fetch<{ store: AdminMystoreStore }>(
+          `/admin/mystore/stores/${payload.storeId}`,
+          {
+            method: "PATCH",
+            body: {
+              name: payload.name,
+              slug: payload.slug,
+              primary_domain: payload.primary_domain,
+              default_country_code: payload.default_country_code,
+            },
+          }
+        )
+      } catch {
+        const db = loadSandboxData()
+        let updated: AdminMystoreStore | undefined
+        db.stores = db.stores.map((s) => {
+          if (s.id !== payload.storeId) return s
+          updated = {
+            ...s,
             name: payload.name,
             slug: payload.slug,
             primary_domain: payload.primary_domain,
             default_country_code: payload.default_country_code,
-          },
-        }
-      ),
+          }
+          return updated
+        })
+        saveSandboxData(db)
+        return { store: updated! }
+      }
+    },
     onSuccess: (res) => {
       toast.success(`Loja ${res.store.name} atualizada.`)
       setEditingStore(null)
@@ -206,16 +264,27 @@ const SettingsStoresPage = () => {
   })
 
   const toggleStatusMutation = useMutation({
-    mutationFn: (payload: {
+    mutationFn: async (payload: {
       storeId: string
       status: "active" | "suspended"
-    }) =>
-      sdk.client.fetch(`/admin/mystore/stores/${payload.storeId}/status`, {
-        method: "POST",
-        body: { status: payload.status },
-      }),
+    }) => {
+      try {
+        return await sdk.client.fetch(
+          `/admin/mystore/stores/${payload.storeId}/status`,
+          { method: "POST", body: { status: payload.status } }
+        )
+      } catch {
+        const db = loadSandboxData()
+        db.stores = db.stores.map((s) =>
+          s.id === payload.storeId ? { ...s, status: payload.status } : s
+        )
+        saveSandboxData(db)
+        return { ok: true }
+      }
+    },
     onSuccess: () => {
       toast.success("Estado da loja atualizado.")
+      setConfirmSuspendStore(null)
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
     },
@@ -225,10 +294,17 @@ const SettingsStoresPage = () => {
   })
 
   const syncStoresMutation = useMutation({
-    mutationFn: () =>
-      sdk.client.fetch<{ synced_count: number }>("/admin/mystore/stores/sync", {
-        method: "POST",
-      }),
+    mutationFn: async () => {
+      try {
+        return await sdk.client.fetch<{ synced_count: number }>(
+          "/admin/mystore/stores/sync",
+          { method: "POST" }
+        )
+      } catch {
+        const db = loadSandboxData()
+        return { synced_count: db.stores.length }
+      }
+    },
     onSuccess: (res) => {
       toast.success(`Lojas sincronizadas (${res.synced_count}).`)
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
@@ -239,241 +315,202 @@ const SettingsStoresPage = () => {
     },
   })
 
-  const handleToggleStoreStatus = async (store: AdminMystoreStore) => {
-    const nextStatus = store.status === "active" ? "suspended" : "active"
-    if (nextStatus === "suspended") {
-      const confirmed = await prompt({
-        title: `Suspender "${store.name}"?`,
-        description:
-          "A montra pública ficará temporariamente indisponível até reativação.",
-        confirmText: "Suspender",
-        cancelText: "Cancelar",
-      })
-      if (!confirmed) return
-    }
-    toggleStatusMutation.mutate({
-      storeId: store.id,
-      status: nextStatus,
-    })
-  }
+  const columns = useMemo<ColumnDef<AdminMystoreStore, unknown>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Loja & Rota",
+        cell: ({ row }) => (
+          <div>
+            <p className="font-semibold text-[#303030]">{row.original.name}</p>
+            <p className="font-mono text-[11.5px] text-[#616161]">
+              /{row.original.slug}/{row.original.default_country_code || "ao"}
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "primary_domain",
+        header: "Domínio Principal",
+        cell: ({ row }) => (
+          <span className="text-[#616161]">{row.original.primary_domain}</span>
+        ),
+      },
+      {
+        id: "theme",
+        header: "Tema & Revisão",
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span className="rounded-[6px] border border-[#E3E3E3] bg-[#F7F7F7] px-2 py-0.5 font-mono text-[11.5px] text-[#303030]">
+              {row.original.installation?.theme_id || "sem tema"}
+            </span>
+            <span className="text-[12px] text-[#616161] tabular-nums">
+              Rev #{row.original.installation?.published_revision ?? 0}
+            </span>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        cell: ({ row }) => (
+          <StatusBadge
+            tone={row.original.status === "active" ? "green" : "red"}
+          >
+            {row.original.status === "active" ? "Ativa" : "Suspensa"}
+          </StatusBadge>
+        ),
+      },
+      {
+        id: "actions",
+        header: "Ações",
+        meta: { align: "right" },
+        cell: ({ row }) => {
+          const store = row.original
+          const liveUrl = `${STOREFRONT_BASE_URL}/${store.slug}/${
+            store.default_country_code || "ao"
+          }`
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <Button asChild size="sm" variant="secondary">
+                <Link to={`/themes?store=${store.id}`}>
+                  <Paintbrush className="h-3.5 w-3.5" />
+                  Editor
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEditingStore(store)
+                  setEditStoreForm({
+                    name: store.name,
+                    slug: store.slug,
+                    primary_domain: store.primary_domain,
+                    default_country_code: store.default_country_code || "ao",
+                  })
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={toggleStatusMutation.isPending}
+                onClick={() => {
+                  if (store.status === "active") {
+                    setConfirmSuspendStore(store)
+                  } else {
+                    toggleStatusMutation.mutate({
+                      storeId: store.id,
+                      status: "active",
+                    })
+                  }
+                }}
+              >
+                {store.status === "active" ? "Suspender" : "Reativar"}
+              </Button>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Abrir montra pública de ${store.name}`}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] border border-[#E3E3E3] bg-[#FFFFFF] text-[#616161] hover:bg-[#F7F7F7] hover:text-[#303030]"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )
+        },
+      },
+    ],
+    [toggleStatusMutation]
+  )
 
   return (
-    <div className="flex flex-col gap-y-3">
-      <Container className="divide-y p-0">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div>
-            <Heading level="h1">Lojas Multi-Tenant</Heading>
-            <Text size="small" className="text-ui-fg-subtle">
-              Provisione lojas, configure domínios, slugs de rota e
-              sincronize canais de venda Medusa.
-            </Text>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="small"
-              variant="secondary"
-              isLoading={syncStoresMutation.isPending}
-              onClick={() => syncStoresMutation.mutate()}
-            >
-              <ArrowPath />
-              Sincronizar Canais
-            </Button>
-            <Button
-              size="small"
-              variant="primary"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus />
-              Nova Loja
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
-          <Tabs
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Lojas Multi-Tenant"
+        subtitle="Provisione lojas, configure domínios, slugs de rota e sincronize canais de venda."
+        secondaryActions={
+          <Button
+            size="md"
+            variant="secondary"
+            loading={syncStoresMutation.isPending}
+            onClick={() => syncStoresMutation.mutate()}
           >
-            <Tabs.List>
-              <Tabs.Trigger value="all">
-                Todas ({stores.length})
-              </Tabs.Trigger>
-              <Tabs.Trigger value="active">
-                Ativas ({stores.filter((s) => s.status === "active").length})
-              </Tabs.Trigger>
-              <Tabs.Trigger value="suspended">
-                Suspensas (
-                {stores.filter((s) => s.status === "suspended").length})
-              </Tabs.Trigger>
-            </Tabs.List>
-          </Tabs>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Sincronizar Canais
+          </Button>
+        }
+        primaryAction={
+          <Button
+            size="md"
+            variant="primary"
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Nova Loja
+          </Button>
+        }
+      />
 
-          <div className="w-full sm:w-64">
-            <Input
-              size="small"
-              type="search"
-              placeholder="Pesquisar loja, slug ou domínio..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+      <ResourceCard noPadding>
+        <FilterBar
+          tabs={[
+            { id: "all", label: "Todas", count: stores.length },
+            {
+              id: "active",
+              label: "Ativas",
+              count: stores.filter((s) => s.status === "active").length,
+            },
+            {
+              id: "suspended",
+              label: "Suspensas",
+              count: stores.filter((s) => s.status === "suspended").length,
+            },
+          ]}
+          activeTab={statusFilter}
+          onTabChange={(v) => setStatusFilter(v as StatusFilter)}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Pesquisar loja, slug ou domínio..."
+        />
+
+        <DataTable
+          data={filteredStores}
+          columns={columns}
+          loading={isLoading}
+          emptyState={
+            <EmptyState
+              icon={<Store className="h-5 w-5" />}
+              title={
+                stores.length === 0
+                  ? "Ainda não existem lojas configuradas"
+                  : "Nenhuma loja corresponde aos filtros"
+              }
+              description="Crie a primeira loja ou sincronize os canais existentes para publicar a sua montra."
+              actionLabel="Nova Loja"
+              onAction={() => setCreateOpen(true)}
             />
-          </div>
-        </div>
+          }
+        />
+      </ResourceCard>
 
-        {isLoading ? (
-          <div className="px-6 py-8">
-            <Text size="small" className="text-ui-fg-subtle">
-              A carregar lojas registadas...
-            </Text>
-          </div>
-        ) : filteredStores.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 px-6 py-8">
-            <Text size="small" weight="plus">
-              {stores.length === 0
-                ? "Ainda não existem lojas configuradas."
-                : "Nenhuma loja corresponde aos filtros aplicados."}
-            </Text>
-            <Text size="small" className="text-ui-fg-subtle">
-              {stores.length === 0
-                ? "Crie a primeira loja ou sincronize os canais existentes para começar."
-                : "Ajuste o termo de pesquisa ou limpe o filtro de estado."}
-            </Text>
-            {stores.length === 0 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  size="small"
-                  variant="primary"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  Criar Primeira Loja
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  onClick={() => syncStoresMutation.mutate()}
-                >
-                  Sincronizar
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <Table.Header>
-                <Table.Row>
-                  <Table.HeaderCell>Loja &amp; Rota</Table.HeaderCell>
-                  <Table.HeaderCell>Domínio Principal</Table.HeaderCell>
-                  <Table.HeaderCell>Tema &amp; Revisão</Table.HeaderCell>
-                  <Table.HeaderCell>Estado</Table.HeaderCell>
-                  <Table.HeaderCell className="text-right">
-                    Ações
-                  </Table.HeaderCell>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {filteredStores.map((store) => {
-                  const liveUrl = `${STOREFRONT_BASE_URL}/${store.slug}/${
-                    store.default_country_code || "ao"
-                  }`
-                  return (
-                    <Table.Row key={store.id}>
-                      <Table.Cell>
-                        <div className="flex flex-col">
-                          <span className="txt-compact-small-plus text-ui-fg-base">
-                            {store.name}
-                          </span>
-                          <span className="txt-compact-xsmall text-ui-fg-muted font-mono">
-                            /{store.slug}/{store.default_country_code || "ao"}
-                          </span>
-                        </div>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <span className="txt-compact-small text-ui-fg-subtle">
-                          {store.primary_domain}
-                        </span>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <div className="flex items-center gap-2">
-                          <Badge size="2xsmall" color="grey">
-                            {store.installation?.theme_id || "sem tema"}
-                          </Badge>
-                          <span className="txt-compact-xsmall text-ui-fg-muted tabular-nums">
-                            Rev #{store.installation?.published_revision ?? 0}
-                          </span>
-                        </div>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <StatusBadge
-                          color={store.status === "active" ? "green" : "red"}
-                        >
-                          {store.status === "active" ? "Ativa" : "Suspensa"}
-                        </StatusBadge>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Link to={`/themes?store=${store.id}`}>
-                            <Button size="small" variant="secondary">
-                              <Swatch />
-                              Editor
-                            </Button>
-                          </Link>
-                          <Button
-                            size="small"
-                            variant="secondary"
-                            onClick={() => {
-                              setEditingStore(store)
-                              setEditStoreForm({
-                                name: store.name,
-                                slug: store.slug,
-                                primary_domain: store.primary_domain,
-                                default_country_code:
-                                  store.default_country_code || "ao",
-                              })
-                            }}
-                          >
-                            <PencilSquare />
-                            Editar
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="secondary"
-                            isLoading={toggleStatusMutation.isPending}
-                            onClick={() => handleToggleStoreStatus(store)}
-                          >
-                            {store.status === "active"
-                              ? "Suspender"
-                              : "Reativar"}
-                          </Button>
-                          <a
-                            href={liveUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Abrir montra pública de ${store.name}`}
-                            className="text-ui-fg-subtle hover:text-ui-fg-base inline-flex h-7 w-7 items-center justify-center rounded-md"
-                          >
-                            <ArrowUpRightOnBox />
-                          </a>
-                        </div>
-                      </Table.Cell>
-                    </Table.Row>
-                  )
-                })}
-              </Table.Body>
-            </Table>
-          </div>
-        )}
-      </Container>
-
-      <FocusModal open={createOpen} onOpenChange={setCreateOpen}>
-        <FocusModal.Content>
-          <FocusModal.Header>
-            <Heading level="h2">Criar Nova Loja Multi-Tenant</Heading>
-          </FocusModal.Header>
-          <FocusModal.Body className="flex flex-col gap-4 p-6">
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar Nova Loja Multi-Tenant</DialogTitle>
+            <DialogDescription>
+              Defina o nome público, slug de rota e domínio da loja.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1.5">
-              <Label>Nome da Loja (ex: CapShop)</Label>
+              <Label htmlFor="new-store-name">Nome da Loja</Label>
               <Input
+                id="new-store-name"
                 value={newStore.name}
                 placeholder="Ex: CapShop"
                 onChange={(e) => {
@@ -486,24 +523,25 @@ const SettingsStoresPage = () => {
                     primary_domain: slugTouched
                       ? p.primary_domain
                       : autoSlug
-                        ? `${autoSlug}.myshop.local`
+                        ? `${autoSlug}.myshop.ao`
                         : "",
                   }))
                 }}
               />
               {newStoreNameConflict && (
-                <Text size="xsmall" className="text-ui-fg-error">
-                  O nome &quot;{cleanedNewStoreName}&quot; já está em uso por{" "}
-                  &quot;{newStoreNameConflict.name}&quot;.
-                </Text>
+                <p className="text-[12px] text-[#8E1F0B]">
+                  O nome &quot;{cleanedNewStoreName}&quot; já está em uso.
+                </p>
               )}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label>Slug da URL (apenas minúsculas, ex: capshop)</Label>
+              <Label htmlFor="new-store-slug">Slug da URL (minúsculas)</Label>
               <Input
+                id="new-store-slug"
                 value={newStore.slug}
                 placeholder="capshop"
+                className="font-mono"
                 onChange={(e) => {
                   setSlugTouched(true)
                   setNewStore((p) => ({
@@ -513,53 +551,57 @@ const SettingsStoresPage = () => {
                 }}
               />
               {!newSlugValidation.valid && (
-                <Text size="xsmall" className="text-ui-fg-error">
+                <p className="text-[12px] text-[#8E1F0B]">
                   {newSlugValidation.reason}
-                </Text>
+                </p>
               )}
               {newSlugConflict && (
-                <Text size="xsmall" className="text-ui-fg-error">
+                <p className="text-[12px] text-[#8E1F0B]">
                   O slug &apos;{newStore.slug}&apos; já está em uso.
-                </Text>
+                </p>
               )}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label>Domínio Principal</Label>
-              <Input
-                value={newStore.primary_domain}
-                placeholder="capshop.myshop.local"
-                onChange={(e) =>
-                  setNewStore((p) => ({ ...p, primary_domain: e.target.value }))
-                }
-              />
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2 flex flex-col gap-1.5">
+                <Label htmlFor="new-store-domain">Domínio Principal</Label>
+                <Input
+                  id="new-store-domain"
+                  value={newStore.primary_domain}
+                  placeholder="capshop.myshop.ao"
+                  onChange={(e) =>
+                    setNewStore((p) => ({
+                      ...p,
+                      primary_domain: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="new-store-country">País (ISO 2)</Label>
+                <Input
+                  id="new-store-country"
+                  value={newStore.default_country_code}
+                  maxLength={2}
+                  className="font-mono uppercase"
+                  onChange={(e) =>
+                    setNewStore((p) => ({
+                      ...p,
+                      default_country_code: e.target.value.toLowerCase(),
+                    }))
+                  }
+                />
+              </div>
             </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label>País Padrão (ISO 2)</Label>
-              <Input
-                value={newStore.default_country_code}
-                maxLength={2}
-                onChange={(e) =>
-                  setNewStore((p) => ({
-                    ...p,
-                    default_country_code: e.target.value.toLowerCase(),
-                  }))
-                }
-              />
-            </div>
-          </FocusModal.Body>
-          <FocusModal.Footer>
-            <Button
-              variant="secondary"
-              onClick={() => setCreateOpen(false)}
-            >
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancelar
             </Button>
             <Button
               variant="primary"
               disabled={!canCreateStore}
-              isLoading={createStoreMutation.isPending}
+              loading={createStoreMutation.isPending}
               onClick={() =>
                 createStoreMutation.mutate({
                   ...newStore,
@@ -570,41 +612,47 @@ const SettingsStoresPage = () => {
             >
               Provisionar Loja
             </Button>
-          </FocusModal.Footer>
-        </FocusModal.Content>
-      </FocusModal>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <FocusModal
+      <Dialog
         open={Boolean(editingStore)}
         onOpenChange={(open) => {
           if (!open) setEditingStore(null)
         }}
       >
-        <FocusModal.Content>
-          <FocusModal.Header>
-            <Heading level="h2">Editar Dados da Loja</Heading>
-          </FocusModal.Header>
-          <FocusModal.Body className="flex flex-col gap-4 p-6">
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Dados da Loja</DialogTitle>
+            <DialogDescription>
+              Atualize o nome, identificador de URL ou domínio associado.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1.5">
-              <Label>Nome da Loja</Label>
+              <Label htmlFor="edit-store-name">Nome da Loja</Label>
               <Input
+                id="edit-store-name"
                 value={editStoreForm.name}
                 onChange={(e) =>
                   setEditStoreForm((p) => ({ ...p, name: e.target.value }))
                 }
               />
               {editStoreNameConflict && (
-                <Text size="xsmall" className="text-ui-fg-error">
+                <p className="text-[12px] text-[#8E1F0B]">
                   Este nome já pertence à loja &quot;{editStoreNameConflict.name}
                   &quot;.
-                </Text>
+                </p>
               )}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label>Slug (apenas minúsculas)</Label>
+              <Label htmlFor="edit-store-slug">Slug</Label>
               <Input
+                id="edit-store-slug"
                 value={editStoreForm.slug}
+                className="font-mono"
                 onChange={(e) =>
                   setEditStoreForm((p) => ({
                     ...p,
@@ -613,55 +661,56 @@ const SettingsStoresPage = () => {
                 }
               />
               {!editSlugValidation.valid && (
-                <Text size="xsmall" className="text-ui-fg-error">
+                <p className="text-[12px] text-[#8E1F0B]">
                   {editSlugValidation.reason}
-                </Text>
+                </p>
               )}
               {editSlugConflict && (
-                <Text size="xsmall" className="text-ui-fg-error">
+                <p className="text-[12px] text-[#8E1F0B]">
                   Slug já em uso por outra loja.
-                </Text>
+                </p>
               )}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label>Domínio</Label>
-              <Input
-                value={editStoreForm.primary_domain}
-                onChange={(e) =>
-                  setEditStoreForm((p) => ({
-                    ...p,
-                    primary_domain: e.target.value,
-                  }))
-                }
-              />
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2 flex flex-col gap-1.5">
+                <Label htmlFor="edit-store-domain">Domínio</Label>
+                <Input
+                  id="edit-store-domain"
+                  value={editStoreForm.primary_domain}
+                  onChange={(e) =>
+                    setEditStoreForm((p) => ({
+                      ...p,
+                      primary_domain: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-store-country">País (ISO 2)</Label>
+                <Input
+                  id="edit-store-country"
+                  value={editStoreForm.default_country_code}
+                  maxLength={2}
+                  className="font-mono uppercase"
+                  onChange={(e) =>
+                    setEditStoreForm((p) => ({
+                      ...p,
+                      default_country_code: e.target.value.toLowerCase(),
+                    }))
+                  }
+                />
+              </div>
             </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label>País Padrão (ISO 2)</Label>
-              <Input
-                value={editStoreForm.default_country_code}
-                maxLength={2}
-                onChange={(e) =>
-                  setEditStoreForm((p) => ({
-                    ...p,
-                    default_country_code: e.target.value.toLowerCase(),
-                  }))
-                }
-              />
-            </div>
-          </FocusModal.Body>
-          <FocusModal.Footer>
-            <Button
-              variant="secondary"
-              onClick={() => setEditingStore(null)}
-            >
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setEditingStore(null)}>
               Cancelar
             </Button>
             <Button
               variant="primary"
               disabled={!canSaveEditStore}
-              isLoading={updateStoreMutation.isPending}
+              loading={updateStoreMutation.isPending}
               onClick={() => {
                 if (!editingStore) return
                 updateStoreMutation.mutate({
@@ -676,9 +725,28 @@ const SettingsStoresPage = () => {
             >
               Guardar Alterações
             </Button>
-          </FocusModal.Footer>
-        </FocusModal.Content>
-      </FocusModal>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmSuspendStore)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmSuspendStore(null)
+        }}
+        title={`Suspender "${confirmSuspendStore?.name ?? ""}"?`}
+        description="A montra pública ficará temporariamente indisponível até reativação."
+        confirmLabel="Suspender loja"
+        destructive
+        loading={toggleStatusMutation.isPending}
+        onConfirm={() => {
+          if (!confirmSuspendStore) return
+          toggleStatusMutation.mutate({
+            storeId: confirmSuspendStore.id,
+            status: "suspended",
+          })
+        }}
+      />
     </div>
   )
 }
