@@ -1,1 +1,0 @@
-import{yf as e}from"./index-C0er7jDw.js";var t=e(),n=({children:e})=>t.jsx(`span`,{className:`sr-only`,children:e});export{n as t};
