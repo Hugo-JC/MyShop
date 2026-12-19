@@ -8,10 +8,10 @@
     "apps/myshop"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/backend",
-    "build": "npm run build --workspace=apps/backend",
-    "start": "npm run start --workspace=apps/backend",
-    "lint": "npm run lint --workspace=apps/backend",
+    "dev": "npm run dev --workspace=apps/storefront",
+    "build": "npm run build --workspace=apps/storefront",
+    "start": "npm run start --workspace=apps/storefront",
+    "lint": "npm run lint --workspace=apps/storefront",
     "dev:storefront": "npm run dev --workspace=apps/storefront",
     "build:storefront": "npm run build --workspace=apps/storefront",
     "start:storefront": "npm run start --workspace=apps/storefront",
