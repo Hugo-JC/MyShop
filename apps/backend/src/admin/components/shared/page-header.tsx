@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft } from "../icons"
 import { Link } from "react-router-dom"
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"

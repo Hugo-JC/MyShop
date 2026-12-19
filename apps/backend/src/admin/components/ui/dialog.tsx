@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import { X } from "lucide-react"
+import { X } from "../icons"
 import { cn } from "../../lib/utils"
 
 export const Dialog = DialogPrimitive.Root
@@ -15,7 +15,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-[140] bg-[var(--bg-overlay)] transition-opacity",
+      "fixed inset-0 z-[140] bg-black/45 backdrop-blur-[3px] transition-opacity",
       className
     )}
     {...props}
@@ -34,7 +34,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-[150] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[16px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-modal)] outline-none",
+        "fixed left-1/2 top-1/2 z-[150] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-modal)] outline-none",
         className
       )}
       {...props}
@@ -59,7 +59,7 @@ export const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col gap-1 border-b border-[var(--myshop-border-strong)] bg-[var(--bg-base)] px-4 py-3.5 rounded-t-[16px] [&_h2]:font-display [&_h2]:text-[14px] [&_h2]:font-medium",
+      "flex flex-col gap-1 border-b border-[var(--myshop-border-strong)] bg-[var(--bg-base)] px-5 pt-5 pb-3.5 rounded-t-[20px] [&_h2]:font-display [&_h2]:text-[14px] [&_h2]:font-medium",
       className
     )}
     {...props}
@@ -72,7 +72,7 @@ export const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-wrap items-center justify-end gap-2 border-t border-[var(--myshop-border-strong)] px-4 py-3 rounded-b-[16px]",
+      "flex flex-wrap items-center justify-end gap-2 border-t border-[var(--myshop-border-strong)] px-5 py-3.5 rounded-b-[20px]",
       className
     )}
     {...props}

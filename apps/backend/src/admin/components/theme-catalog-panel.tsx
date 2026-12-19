@@ -1,6 +1,6 @@
 import { FocusModal, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ExternalLink, Paintbrush } from "lucide-react"
+import { ExternalLink, Paintbrush } from "./icons"
 import { useState } from "react"
 import obsidianCover from "../assets/themes/obsidian-noir.jpg"
 import skyBlueCover from "../assets/themes/sky-blue.jpg"

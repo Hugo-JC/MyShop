@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
-import { Check, ChevronDown } from "lucide-react"
+import { Check, ChevronDown } from "../icons"
 import { cn } from "../../lib/utils"
 
 export const Select = SelectPrimitive.Root
@@ -36,7 +36,7 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-[160] max-h-72 min-w-[8rem] overflow-hidden rounded-[12px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)]",
+        "relative z-[160] max-h-72 min-w-[8rem] overflow-hidden rounded-[14px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)]",
         position === "popper" && "translate-y-1",
         className
       )}
@@ -57,7 +57,7 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[13px] text-[var(--fg-base)] outline-none transition-colors focus:bg-[var(--bg-subtle-hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-[9px] py-2 pl-7 pr-2.5 text-[13px] text-[var(--fg-base)] outline-none transition-colors focus:bg-[var(--bg-subtle-hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
