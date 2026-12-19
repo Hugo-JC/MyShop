@@ -1,15 +1,6 @@
-import { ArrowUpRightOnBox, Eye, Swatch } from "@medusajs/icons"
-import {
-  Badge,
-  Button,
-  Container,
-  FocusModal,
-  Heading,
-  StatusBadge,
-  Text,
-  toast,
-} from "@medusajs/ui"
+import { FocusModal, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ExternalLink, Eye, Paintbrush } from "lucide-react"
 import { useState } from "react"
 import obsidianCover from "../assets/themes/obsidian-noir.jpg"
 import skyBlueCover from "../assets/themes/sky-blue.jpg"
@@ -22,7 +13,9 @@ import {
   type MarketplaceThemeItem,
   type ThemeSettingsShape,
 } from "../lib/design-tokens"
+import { StatusBadge } from "./shared/status-badge"
 import { ThemePreviewCanvas } from "./theme-preview-canvas"
+import { Button } from "./ui/button"
 
 type MarketplaceResponse = {
   creator_default: string
@@ -101,17 +94,15 @@ export const ThemeCatalogPanel = ({
 
   if (isLoading) {
     return (
-      <Container className="p-6">
-        <Text size="small" className="text-ui-fg-subtle">
-          A carregar catálogo oficial de temas...
-        </Text>
-      </Container>
+      <div className="rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)]">
+        A carregar catálogo de temas...
+      </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-y-3">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => {
           const coverSrc =
             COVER_BY_THEME[item.theme_id] ??
@@ -121,12 +112,12 @@ export const ThemeCatalogPanel = ({
             activeStore?.installation?.theme_id === item.theme_id
 
           return (
-            <Container
+            <article
               key={`${item.theme_id}-${item.version}`}
-              className="flex flex-col justify-between divide-y overflow-hidden p-0"
+              className="flex flex-col justify-between overflow-hidden rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)]"
             >
               <div>
-                <div className="bg-ui-bg-subtle relative aspect-[16/9] w-full overflow-hidden">
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--myshop-surface-subtle)] border-b border-[var(--border-base)]">
                   <img
                     src={coverSrc}
                     alt={item.name}
@@ -134,29 +125,34 @@ export const ThemeCatalogPanel = ({
                   />
                 </div>
 
-                <div className="flex flex-col gap-2.5 p-5">
+                <div className="flex flex-col gap-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <Heading level="h2">{item.name}</Heading>
-                      <Text size="xsmall" className="text-ui-fg-muted">
-                        Por {item.creator_name} · v{item.version}
-                      </Text>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-[14px] font-semibold text-[var(--fg-base)]">
+                        {item.name}
+                      </h3>
+                      <p className="text-[12px] text-[var(--fg-muted)] tabular-nums">
+                        {item.creator_name} · v{item.version}
+                      </p>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <Badge size="2xsmall" color="green" className="tabular-nums">
-                        {item.price_formatted}
-                      </Badge>
-                      {isApplied && (
-                        <StatusBadge color="green">Ativo</StatusBadge>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {isApplied ? (
+                        <StatusBadge tone="green">Ativo</StatusBadge>
+                      ) : (
+                        <StatusBadge tone="neutral" dot={false}>
+                          <span className="tabular-nums">
+                            {item.price_formatted}
+                          </span>
+                        </StatusBadge>
                       )}
                     </div>
                   </div>
 
-                  <Text size="small" className="text-ui-fg-subtle">
+                  <p className="text-[13px] leading-relaxed text-[var(--fg-subtle)]">
                     {item.description}
-                  </Text>
+                  </p>
 
-                  <ul className="border-ui-border-base text-ui-fg-subtle flex flex-col gap-1 border-t pt-2.5 text-xs">
+                  <ul className="flex flex-col gap-1 border-t border-[var(--border-base)] pt-2.5 text-[12px] text-[var(--fg-subtle)]">
                     {item.highlights.slice(0, 3).map((hl) => (
                       <li key={hl}>• {hl}</li>
                     ))}
@@ -164,72 +160,72 @@ export const ThemeCatalogPanel = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 px-5 py-3.5">
+              <div className="flex items-center gap-2 border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-4 py-3">
                 <Button
-                  size="small"
+                  size="sm"
                   variant="secondary"
                   onClick={() => setPreviewTheme(item)}
                 >
-                  <Eye />
+                  <Eye className="h-3.5 w-3.5" />
                   Pré-visualizar
                 </Button>
 
                 {isApplied ? (
                   <Button
-                    size="small"
-                    variant="secondary"
+                    size="sm"
+                    variant="primary"
                     className="flex-1"
                     onClick={onSwitchToEditor}
                   >
-                    <Swatch />
-                    Personalizar Tema
+                    <Paintbrush className="h-3.5 w-3.5" />
+                    Personalizar
                   </Button>
                 ) : (
                   <Button
-                    size="small"
-                    variant="primary"
+                    size="sm"
+                    variant="secondary"
                     className="flex-1"
-                    isLoading={
+                    loading={
                       applyThemeMutation.isPending &&
                       applyThemeMutation.variables?.theme_id === item.theme_id
                     }
                     disabled={!activeStore}
                     onClick={() => applyThemeMutation.mutate(item)}
                   >
-                    Instalar e Aplicar
+                    Instalar e aplicar
                   </Button>
                 )}
               </div>
-            </Container>
+            </article>
           )
         })}
       </div>
 
       {activeStore && (
-        <Container className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <Text size="small" className="text-ui-fg-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] px-5 py-3.5">
+          <p className="text-[13px] text-[var(--fg-subtle)]">
             Loja de destino:{" "}
-            <strong className="text-ui-fg-base font-medium">
+            <strong className="font-medium text-[var(--fg-base)]">
               {activeStore.name}
             </strong>{" "}
-            · tema atual:{" "}
-            <span className="text-ui-fg-base font-medium">
+            · Tema ativo:{" "}
+            <span className="font-medium text-[var(--fg-base)]">
               {activeStore.installation?.theme_id || "—"}
             </span>
-          </Text>
-          <a
-            href={`${STOREFRONT_BASE_URL}/${activeStore.slug}/${
-              activeStore.default_country_code || "ao"
-            }`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Button size="small" variant="secondary">
-              Abrir Montra
-              <ArrowUpRightOnBox />
-            </Button>
-          </a>
-        </Container>
+          </p>
+          <Button asChild size="sm" variant="secondary">
+            <a
+              href={`${STOREFRONT_BASE_URL}/${activeStore.slug}/${
+                activeStore.default_country_code || "ao"
+              }`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Abrir montra
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+        </div>
       )}
 
       <FocusModal
@@ -242,19 +238,18 @@ export const ThemeCatalogPanel = ({
           <FocusModal.Header>
             <div className="flex w-full items-center justify-between gap-4 pr-6">
               <div>
-                <Heading level="h2">
+                <h2 className="text-[15px] font-semibold text-[var(--fg-base)]">
                   {previewTheme?.name} · {previewTheme?.creator_name}
-                </Heading>
-                <Text size="xsmall" className="text-ui-fg-subtle">
-                  Pré-visualização do tema com cabeçalho, hero, catálogo AOA e
-                  secção editorial.
-                </Text>
+                </h2>
+                <p className="text-[12px] text-[var(--fg-subtle)]">
+                  Pré-visualização do tema com cabeçalho, hero, coleções e secção editorial.
+                </p>
               </div>
               {previewTheme && (
                 <Button
-                  size="small"
+                  size="sm"
                   variant="primary"
-                  isLoading={applyThemeMutation.isPending}
+                  loading={applyThemeMutation.isPending}
                   disabled={
                     !activeStore ||
                     activeStore.installation?.theme_id ===
@@ -269,7 +264,7 @@ export const ThemeCatalogPanel = ({
               )}
             </div>
           </FocusModal.Header>
-          <FocusModal.Body className="bg-ui-bg-subtle overflow-y-auto p-6">
+          <FocusModal.Body className="overflow-y-auto bg-[var(--myshop-admin-bg)] p-6">
             {previewTheme?.default_settings ? (
               <ThemePreviewCanvas
                 settings={previewTheme.default_settings as ThemeSettingsShape}
@@ -277,11 +272,9 @@ export const ThemeCatalogPanel = ({
                 viewport="desktop"
               />
             ) : (
-              <Container className="p-6">
-                <Text size="small" className="text-ui-fg-subtle">
-                  Pré-visualização indisponível para este tema.
-                </Text>
-              </Container>
+              <div className="rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] p-6 text-[13px] text-[var(--fg-subtle)]">
+                Pré-visualização indisponível para este tema.
+              </div>
             )}
           </FocusModal.Body>
         </FocusModal.Content>

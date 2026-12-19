@@ -164,7 +164,7 @@ const SettingsIntegrationsPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Integrações & Infraestrutura"
+        title="Integrações"
         subtitle="AppyPay (Multicaixa Express e Referência), WhatsApp, Resend, Backblaze B2, pesquisa AOA e Redis."
         secondaryActions={
           <Button
@@ -265,7 +265,7 @@ const SettingsIntegrationsPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Integrações & Infra",
+  label: "Integrações",
 })
 
 export default SettingsIntegrationsPage

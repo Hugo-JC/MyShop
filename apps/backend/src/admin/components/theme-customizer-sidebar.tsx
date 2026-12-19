@@ -12,7 +12,6 @@ import {
   Alert,
   Badge,
   Button,
-  Container,
   Heading,
   Input,
   Label,
@@ -56,6 +55,8 @@ type ThemeCustomizerSidebarProps = {
   auditReport: ValidationReport | null
   onRevalidate: () => void
   revalidating?: boolean
+  headerHidden?: boolean
+  sectionListHidden?: boolean
 }
 
 type UploadResponse = {
@@ -132,6 +133,8 @@ export const ThemeCustomizerSidebar = ({
   auditReport,
   onRevalidate,
   revalidating,
+  headerHidden = false,
+  sectionListHidden = false,
 }: ThemeCustomizerSidebarProps) => {
   const [uploadingTarget, setUploadingTarget] = useState<
     "logo" | "hero" | "editorial" | null
@@ -215,8 +218,9 @@ export const ThemeCustomizerSidebar = ({
   )
 
   return (
-    <Container className="divide-y p-0">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+    <div className={headerHidden ? "divide-y divide-[var(--border-base)]" : "rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] divide-y divide-[var(--border-base)]"}>
+      {!headerHidden && (
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -265,11 +269,13 @@ export const ThemeCustomizerSidebar = ({
             Ver Todas
           </Button>
         )}
-      </div>
+        </div>
+      )}
 
       {mode === "sections" && (
-        <div className="divide-y divide-ui-border-base">
-          <div className="divide-y divide-ui-border-base">
+        <div className="divide-y divide-[var(--border-base)]">
+          {!sectionListHidden && (
+            <div className="divide-y divide-[var(--border-base)]">
             {SECTION_ITEMS.map((item) => {
               const isSelected = activeSectionKey === item.id
               const isHidden =
@@ -314,7 +320,8 @@ export const ThemeCustomizerSidebar = ({
                 </button>
               )
             })}
-          </div>
+            </div>
+          )}
 
           <div className="flex flex-col gap-3.5 p-4">
             {activeSectionKey === "announcement" && (
@@ -1207,6 +1214,6 @@ export const ThemeCustomizerSidebar = ({
           </div>
         </div>
       )}
-    </Container>
+    </div>
   )
 }

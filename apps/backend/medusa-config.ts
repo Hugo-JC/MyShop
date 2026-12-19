@@ -1,4 +1,4 @@
-﻿import { defineConfig, loadEnv } from "@medusajs/framework/utils"
+import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
 import { getBackendEnv } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
@@ -152,20 +152,17 @@ module.exports = defineConfig({
     vite: () => ({
       plugins: [
         {
-          name: "myshop-shopify-polaris-admin",
+          name: "myshop-admin-design-system",
           transformIndexHtml(html: string) {
             const headInjection = [
-              '<link rel="preconnect" href="https://fonts.googleapis.com" />',
-              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
-              '<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />',
-              '<script>(function(){try{if(!localStorage.getItem("lng"))localStorage.setItem("lng","ptPT");if(!localStorage.getItem("medusa_admin_theme"))localStorage.setItem("medusa_admin_theme","light");document.documentElement.lang="pt-PT";if(localStorage.getItem("medusa_admin_theme")==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}}catch(e){}})();</script>',
+              '<script>(function(){try{if(!localStorage.getItem("lng"))localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);}catch(e){}})();</script>',
             ].join("\n")
 
             let updated = html
-              .replace(/<html([^>]*)>/i, '<html$1 lang="pt-PT" class="light">')
+              .replace(/<html([^>]*)>/i, '<html$1 lang="pt-PT">')
               .replace(/<title>.*?<\/title>/i, "<title>MyShop Admin</title>")
 
-            if (!updated.includes("Plus+Jakarta+Sans")) {
+            if (!updated.includes("medusa_admin_theme")) {
               updated = updated.replace("</head>", `${headInjection}\n</head>`)
             }
             return updated

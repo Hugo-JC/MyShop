@@ -21,13 +21,13 @@ export const RadioGroupItem = React.forwardRef<
   <RadioGroupPrimitive.Item
     ref={ref}
     className={cn(
-      "aspect-square h-4 w-4 rounded-full border border-[#8A8A8A] bg-[#FFFFFF] text-[#1A1A1A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#005BD3]/40 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[#1A1A1A] cursor-pointer",
+      "aspect-square h-4 w-4 rounded-full border border-[var(--border-strong)] bg-[var(--bg-field)] text-[var(--button-inverted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[var(--button-inverted)] cursor-pointer",
       className
     )}
     {...props}
   >
     <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
-      <span className="h-2 w-2 rounded-full bg-[#1A1A1A]" />
+      <span className="h-2 w-2 rounded-full bg-[var(--button-inverted)]" />
     </RadioGroupPrimitive.Indicator>
   </RadioGroupPrimitive.Item>
 ))

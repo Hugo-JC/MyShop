@@ -191,3 +191,67 @@ export function isValidRelativeRouteInput(raw: string): boolean {
   const trimmed = raw.trim()
   return trimmed.startsWith("/") && !trimmed.startsWith("//")
 }
+
+export type HistoryState<T> = {
+  past: T[]
+  present: T
+  future: T[]
+}
+
+const DEFAULT_MAX_HISTORY = 50
+
+export function createHistoryState<T>(initial: T): HistoryState<T> {
+  return {
+    past: [],
+    present: initial,
+    future: [],
+  }
+}
+
+export function pushHistoryState<T>(
+  state: HistoryState<T>,
+  next: T,
+  maxEntries: number = DEFAULT_MAX_HISTORY
+): HistoryState<T> {
+  if (Object.is(state.present, next)) return state
+  const nextPast = [...state.past, state.present]
+  const trimmedPast =
+    nextPast.length > maxEntries
+      ? nextPast.slice(nextPast.length - maxEntries)
+      : nextPast
+
+  return {
+    past: trimmedPast,
+    present: next,
+    future: [],
+  }
+}
+
+export function undoHistoryState<T>(state: HistoryState<T>): HistoryState<T> {
+  if (state.past.length === 0) return state
+  const previous = state.past[state.past.length - 1]
+  return {
+    past: state.past.slice(0, -1),
+    present: previous,
+    future: [state.present, ...state.future],
+  }
+}
+
+export function redoHistoryState<T>(state: HistoryState<T>): HistoryState<T> {
+  if (state.future.length === 0) return state
+  const [next, ...remainingFuture] = state.future
+  return {
+    past: [...state.past, state.present],
+    present: next,
+    future: remainingFuture,
+  }
+}
+
+export function canUndoHistory<T>(state: HistoryState<T>): boolean {
+  return state.past.length > 0
+}
+
+export function canRedoHistory<T>(state: HistoryState<T>): boolean {
+  return state.future.length > 0
+}
+

@@ -32,57 +32,63 @@ export const RichTextEditor = ({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[8px] border border-[#C9C9C9] bg-[#FFFFFF] focus-within:border-[#005BD3] focus-within:ring-2 focus-within:ring-[#005BD3]/20",
+        "overflow-hidden rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-field)] focus-within:border-[var(--border-interactive)] focus-within:ring-2 focus-within:ring-[var(--border-interactive)]/25",
         className
       )}
     >
-      <div className="flex flex-wrap items-center gap-1 border-b border-[#EBEBEB] bg-[#F7F7F7] px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-2 py-1.5">
         <button
           type="button"
           title="Título de secção"
+          aria-label="Título de secção"
           onClick={() => insertToken("## ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Heading2 className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           title="Negrito"
+          aria-label="Negrito"
           onClick={() => insertToken("**", "**")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Bold className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           title="Itálico"
+          aria-label="Itálico"
           onClick={() => insertToken("_", "_")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Italic className="h-3.5 w-3.5" />
         </button>
-        <span className="mx-1 h-4 w-px bg-[#D9D9D9]" />
+        <span className="mx-1 h-4 w-px bg-[var(--border-base)]" />
         <button
           type="button"
           title="Lista"
+          aria-label="Lista"
           onClick={() => insertToken("\n- ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <List className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           title="Lista numerada"
+          aria-label="Lista numerada"
           onClick={() => insertToken("\n1. ")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           title="Inserir ligação"
+          aria-label="Inserir ligação"
           onClick={() => insertToken("[", "](https://)")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
         >
           <Link2 className="h-3.5 w-3.5" />
         </button>

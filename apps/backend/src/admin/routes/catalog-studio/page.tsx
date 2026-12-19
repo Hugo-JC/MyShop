@@ -256,8 +256,8 @@ const CatalogStudioPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Estúdio de Produto & Estoque"
-        subtitle="Criação de produtos no padrão Shopify Polaris e controlo de inventário em tempo real."
+        title="Catálogo & Estoque"
+        subtitle="Criação de produtos em Kwanza (AOA) e controlo de inventário por armazém."
         backTo="/products"
         dirty={activeTab === "product" && isDirty}
         saving={createProductMutation.isPending}
@@ -542,7 +542,7 @@ const CatalogStudioPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Estúdio & Estoque",
+  label: "Catálogo & Estoque",
   icon: PackagePlus,
   nested: "/products",
 })

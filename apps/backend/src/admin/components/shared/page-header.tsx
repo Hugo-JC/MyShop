@@ -38,79 +38,91 @@ export const PageHeader = ({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {dirty && onSave && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#1A1A1A] px-4 py-2.5 text-white shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--myshop-brand-border)] bg-[var(--myshop-surface-selected)] px-4 py-2.5 text-[var(--fg-base)]">
           <span className="text-[13px] font-medium">
-            Alterações não guardadas
+            Alterações por guardar
           </span>
           <div className="flex items-center gap-2">
             {onDiscard && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={onDiscard}
                 disabled={saving}
-                className="rounded-[7px] bg-white/10 px-3 py-1 text-[12.5px] font-medium text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
               >
                 Descartar
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={onSave}
-              disabled={saving}
-              className="rounded-[7px] bg-white px-3 py-1 text-[12.5px] font-semibold text-[#1A1A1A] hover:bg-[#EBEBEB] disabled:opacity-50 cursor-pointer"
+              loading={saving}
             >
               {saving ? "A guardar..." : "Guardar"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label="Navegação estrutural" className="flex items-center gap-1.5 text-[12px] text-[#616161]">
+        <nav
+          aria-label="Navegação estrutural"
+          className="flex items-center gap-1.5 text-[12px] text-[var(--fg-subtle)]"
+        >
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={crumb.label}>
-              {idx > 0 && <span className="text-[#8A8A8A]">/</span>}
+              {idx > 0 && <span className="text-[var(--fg-muted)]">/</span>}
               {crumb.to ? (
-                <Link to={crumb.to} className="hover:text-[#303030] hover:underline">
+                <Link
+                  to={crumb.to}
+                  className="hover:text-[var(--fg-base)] hover:underline"
+                >
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-[#303030] font-medium">{crumb.label}</span>
+                <span className="font-medium text-[var(--fg-base)]">
+                  {crumb.label}
+                </span>
               )}
             </React.Fragment>
           ))}
         </nav>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {backTo && (
             <Button
               asChild
               variant="secondary"
               size="icon"
-              className="h-7 w-7 rounded-full shrink-0"
+              className="h-8 w-8 rounded-[8px] shrink-0"
               aria-label="Voltar"
             >
               <Link to={backTo}>
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>
           )}
           {icon && !backTo && (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-[#E3E3E3] bg-[#FFFFFF] text-[#303030]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--fg-subtle)]">
               {icon}
             </span>
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-[20px] font-semibold tracking-[-0.02em] text-[#303030]">
+              <h1 className="truncate text-[24px] leading-8 font-semibold tracking-[-0.02em] text-[var(--fg-base)]">
                 {title}
               </h1>
               {badge}
             </div>
             {subtitle && (
-              <p className="mt-0.5 text-[13px] text-[#616161]">{subtitle}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--fg-subtle)]">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>

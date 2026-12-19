@@ -14,14 +14,14 @@ export const SheetContent = React.forwardRef<
   }
 >(({ className, children, side = "right", ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-[140] bg-black/40" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 z-50 flex w-full max-w-md flex-col bg-[#FFFFFF] text-[#303030] shadow-2xl outline-none",
+        "fixed inset-y-0 z-[150] flex w-full max-w-md flex-col bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)] outline-none",
         side === "right"
-          ? "right-0 border-l border-[#E3E3E3]"
-          : "left-0 border-r border-[#E3E3E3]",
+          ? "right-0 border-l border-[var(--border-base)]"
+          : "left-0 border-r border-[var(--border-base)]",
         className
       )}
       {...props}
@@ -29,7 +29,7 @@ export const SheetContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Fechar painel"
-        className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] cursor-pointer"
+        className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] cursor-pointer"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>
@@ -44,7 +44,7 @@ export const SheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col gap-1 border-b border-[#EBEBEB] bg-[#F7F7F7] px-5 py-4",
+      "flex flex-col gap-1 border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-4",
       className
     )}
     {...props}
@@ -57,7 +57,7 @@ export const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-[15px] font-semibold text-[#303030] pr-6", className)}
+    className={cn("text-[15px] font-semibold text-[var(--fg-base)] pr-6", className)}
     {...props}
   />
 ))
@@ -69,7 +69,7 @@ export const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-[13px] text-[#616161]", className)}
+    className={cn("text-[13px] text-[var(--fg-subtle)]", className)}
     {...props}
   />
 ))
@@ -81,7 +81,7 @@ export const SheetFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "mt-auto flex items-center justify-end gap-2 border-t border-[#EBEBEB] px-5 py-3.5",
+      "mt-auto flex items-center justify-end gap-2 border-t border-[var(--border-base)] px-5 py-3.5",
       className
     )}
     {...props}

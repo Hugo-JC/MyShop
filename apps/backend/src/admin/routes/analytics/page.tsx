@@ -129,7 +129,7 @@ const AnalyticsPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Análises"
+        title="Análise"
         subtitle="Desempenho comercial, detalhamento contabilístico e vendas por canal."
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
@@ -423,7 +423,7 @@ const AnalyticsPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Análises",
+  label: "Análise",
   icon: BarChart3,
   rank: 8,
 })

@@ -27,7 +27,7 @@ const CustomerPolarisBarWidget = ({
 
   return (
     <ResourceCard
-      title="Contacto Rápido & Perfil Polaris"
+      title="Contacto Rápido do Cliente"
       description={`${fullName} · ${city}`}
       action={
         <StatusBadge tone={customer.has_account ? "green" : "neutral"}>
@@ -36,7 +36,7 @@ const CustomerPolarisBarWidget = ({
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4 text-[12.5px] text-[#616161]">
+        <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--fg-subtle)]">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5" />
             {city}

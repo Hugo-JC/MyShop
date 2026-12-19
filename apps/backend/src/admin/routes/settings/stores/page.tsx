@@ -431,7 +431,7 @@ const SettingsStoresPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Lojas Multi-Tenant"
+        title="Lojas"
         subtitle="Provisione lojas, configure domínios, slugs de rota e sincronize canais de venda."
         secondaryActions={
           <Button
@@ -501,7 +501,7 @@ const SettingsStoresPage = () => {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Criar Nova Loja Multi-Tenant</DialogTitle>
+            <DialogTitle>Criar nova loja</DialogTitle>
             <DialogDescription>
               Defina o nome público, slug de rota e domínio da loja.
             </DialogDescription>
@@ -752,7 +752,7 @@ const SettingsStoresPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Lojas Multi-Tenant",
+  label: "Lojas",
 })
 
 export default SettingsStoresPage

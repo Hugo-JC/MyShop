@@ -11,7 +11,7 @@ export const Checkbox = React.forwardRef<
     ref={ref}
     checked={checked}
     className={cn(
-      "peer flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-[#C9C9C9] bg-[#FFFFFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005BD3]/40 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[#1A1A1A] data-[state=checked]:bg-[#1A1A1A] data-[state=checked]:text-white data-[state=indeterminate]:border-[#1A1A1A] data-[state=indeterminate]:bg-[#1A1A1A] data-[state=indeterminate]:text-white cursor-pointer",
+      "peer flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-field)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[var(--button-inverted)] data-[state=checked]:bg-[var(--button-inverted)] data-[state=checked]:text-white data-[state=indeterminate]:border-[var(--button-inverted)] data-[state=indeterminate]:bg-[var(--button-inverted)] data-[state=indeterminate]:text-white cursor-pointer",
       className
     )}
     {...props}

@@ -97,20 +97,20 @@ const OrderNotificationsWidget = ({
       }
       noPadding
     >
-      <div className="grid grid-cols-1 divide-y divide-[#EBEBEB] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-[var(--border-base)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         <div className="px-5 py-3.5">
-          <p className="text-[11.5px] font-medium text-[#616161]">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
             Telefone do cliente
           </p>
-          <p className="mt-0.5 font-mono text-[13px] font-semibold text-[#303030] tabular-nums">
+          <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--fg-base)] tabular-nums">
             {phone || "Sem telefone registado"}
           </p>
         </div>
         <div className="px-5 py-3.5">
-          <p className="text-[11.5px] font-medium text-[#616161]">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
             E-mail do pedido
           </p>
-          <p className="mt-0.5 text-[13px] font-semibold text-[#303030]">
+          <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--fg-base)]">
             {email || "Sem e-mail registado"}
           </p>
         </div>

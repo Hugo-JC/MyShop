@@ -5,26 +5,26 @@ import { Button } from "../components/ui/button"
 
 const ProductPolarisBarWidget = () => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#E3E3E3] bg-[#FFFFFF] px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] px-4 py-3">
       <div>
-        <p className="text-[13px] font-semibold text-[#303030]">
-          Estúdio Polaris &amp; Estoque AOA
+        <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
+          Catálogo &amp; Estoque AOA
         </p>
-        <p className="text-[12px] text-[#616161]">
-          Crie produtos com calculadora de margem em Kwanza ou ajuste o inventário por armazém.
+        <p className="text-[12.5px] text-[var(--fg-subtle)]">
+          Crie produtos com margem em Kwanza ou ajuste o inventário por armazém.
         </p>
       </div>
       <div className="flex items-center gap-2">
         <Button asChild variant="secondary" size="sm">
           <Link to="/products/catalog-studio">
             <Boxes className="h-3.5 w-3.5" />
-            Gerir Estoque
+            Gerir estoque
           </Link>
         </Button>
         <Button asChild variant="primary" size="sm">
           <Link to="/products/catalog-studio">
             <Plus className="h-3.5 w-3.5" />
-            Adicionar Produto Polaris
+            Adicionar produto
           </Link>
         </Button>
       </div>

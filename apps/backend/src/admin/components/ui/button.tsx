@@ -14,22 +14,22 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon"
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#1A1A1A] text-white hover:bg-[#303030] active:bg-[#404040] shadow-[0_1px_0_rgba(255,255,255,0.14)_inset,0_1px_2px_rgba(0,0,0,0.28)] border border-transparent",
+    "bg-[var(--button-inverted)] text-white hover:bg-[var(--button-inverted-hover)] active:bg-[var(--button-inverted-pressed)] border border-transparent",
   secondary:
-    "bg-[#FFFFFF] text-[#303030] border border-[#D4D4D4] hover:bg-[#F7F7F7] active:bg-[#EBEBEB] shadow-[0_1px_2px_rgba(0,0,0,0.05)]",
+    "bg-[var(--button-neutral)] text-[var(--fg-base)] border border-[var(--border-strong)] hover:bg-[var(--button-neutral-hover)] active:bg-[var(--button-neutral-pressed)]",
   outline:
-    "bg-transparent text-[#303030] border border-[#E3E3E3] hover:bg-[#F7F7F7] active:bg-[#EBEBEB]",
+    "bg-transparent text-[var(--fg-base)] border border-[var(--border-base)] hover:bg-[var(--bg-subtle-hover)] active:bg-[var(--bg-subtle-pressed)]",
   ghost:
-    "bg-transparent text-[#616161] hover:bg-[#EBEBEB]/70 hover:text-[#303030] border border-transparent",
+    "bg-transparent text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] border border-transparent",
   destructive:
-    "bg-[#C5280C] text-white hover:bg-[#A32009] active:bg-[#8E1F0B] border border-transparent shadow-xs",
-  link: "bg-transparent text-[#005BD3] hover:underline border border-transparent px-0 h-auto",
+    "bg-[var(--myshop-danger)] text-white hover:opacity-92 active:opacity-85 border border-transparent",
+  link: "bg-transparent text-[var(--fg-interactive)] hover:text-[var(--fg-interactive-hover)] hover:underline border border-transparent px-0 h-auto",
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-7 px-2.5 text-[12px] rounded-[8px] gap-1.5",
-  md: "h-8 px-3 text-[13px] rounded-[8px] gap-1.5",
-  lg: "h-9 px-4 text-[13px] rounded-[8px] gap-2",
+  sm: "h-8 px-2.5 text-[12.5px] rounded-[8px] gap-1.5",
+  md: "h-9 px-3.5 text-[13px] rounded-[8px] gap-1.5",
+  lg: "h-10 px-4 text-[13.5px] rounded-[8px] gap-2",
   icon: "h-8 w-8 rounded-[8px] p-0 justify-center",
 }
 
@@ -61,7 +61,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005BD3]/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+          "inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           className

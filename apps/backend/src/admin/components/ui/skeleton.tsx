@@ -6,7 +6,7 @@ export const Skeleton = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("animate-pulse rounded-[6px] bg-[#EBEBEB]", className)}
+    className={cn("animate-pulse rounded-[6px] bg-[var(--bg-subtle-hover)]", className)}
     {...props}
   />
 )

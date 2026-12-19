@@ -1,4 +1,3 @@
-import { Badge, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { resolveBundledAdminAssetUrl } from "../lib/bundled-theme-assets"
 import type { ThemeSettingsShape } from "../lib/design-tokens"
@@ -13,13 +12,14 @@ export type CustomizerFocusSection =
   | "editorial"
   | "footer"
 
-export type CustomizerViewport = "desktop" | "mobile"
+export type CustomizerViewport = "desktop" | "tablet" | "mobile"
 
 type ThemePreviewCanvasProps = {
   settings: ThemeSettingsShape
   sections?: AdminThemeSection[]
   focusSection: CustomizerFocusSection
   viewport: CustomizerViewport
+  inspectorEnabled?: boolean
   onSelectSection?: (section: Exclude<CustomizerFocusSection, "all">) => void
 }
 
@@ -29,41 +29,50 @@ const FONT_FAMILY_MAP: Record<ThemeSettingsShape["tokens"]["font_pair"], string>
   "playfair-source": "'Playfair Display', Georgia, serif",
 }
 
+const SECTION_LABELS: Record<Exclude<CustomizerFocusSection, "all">, string> = {
+  announcement: "Barra de anúncio",
+  header: "Cabeçalho",
+  hero: "Hero principal",
+  catalog: "Coleções em destaque",
+  editorial: "História editorial",
+  footer: "Rodapé",
+}
+
 const SAMPLE_PRODUCTS = [
   {
     id: "preview-1",
     title: "Casaco Essencial Luanda",
-    badge: "Mais Vendido",
+    badge: "Exemplo",
     price: "28 500 Kz",
   },
   {
     id: "preview-2",
     title: "T-Shirt Algodão Premium",
-    badge: "Novo",
+    badge: "Exemplo",
     price: "12 900 Kz",
   },
   {
     id: "preview-3",
     title: "Saco Urbano Minimal",
-    badge: "Stock Angola",
+    badge: "Exemplo",
     price: "19 000 Kz",
   },
   {
     id: "preview-4",
     title: "Boné Linho Atlântico",
-    badge: "Edição Limitada",
+    badge: "Exemplo",
     price: "9 500 Kz",
   },
   {
     id: "preview-5",
     title: "Camisa Benguela Studio",
-    badge: "Coleção",
+    badge: "Exemplo",
     price: "24 000 Kz",
   },
   {
     id: "preview-6",
     title: "Cinto Pele Artesanal",
-    badge: "Destaque",
+    badge: "Exemplo",
     price: "15 500 Kz",
   },
 ]
@@ -85,6 +94,7 @@ export const ThemePreviewCanvas = ({
   sections = [],
   focusSection,
   viewport,
+  inspectorEnabled = true,
   onSelectSection,
 }: ThemePreviewCanvasProps) => {
   const { tokens, brand, announcement, header, hero, editorial, footer } =
@@ -146,9 +156,13 @@ export const ThemePreviewCanvas = ({
   }
 
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+  const [hoveredSection, setHoveredSection] = useState<
+    Exclude<CustomizerFocusSection, "all"> | null
+  >(null)
 
-  const isVisible = (section: Exclude<CustomizerFocusSection, "all">) =>
-    focusSection === "all" || focusSection === section
+  const canInspect = Boolean(onSelectSection && inspectorEnabled)
+  const isCompactViewport = viewport === "mobile"
+  const isTabletViewport = viewport === "tablet"
 
   const resolveImageSrc = (url?: string | null) => {
     const resolved = resolveBundledAdminAssetUrl(url)
@@ -164,223 +178,230 @@ export const ThemePreviewCanvas = ({
   const logoImage = resolveImageSrc(brand.logo_url)
   const editorialImage = resolveImageSrc(editorial.image_url)
 
-  const selectableFrame = (section: Exclude<CustomizerFocusSection, "all">) =>
-    onSelectSection
-      ? `cursor-pointer transition-all ${
-          focusSection === section
-            ? "ring-2 ring-ui-border-interactive ring-offset-2 ring-offset-ui-bg-subtle"
-            : "hover:ring-1 hover:ring-ui-border-strong"
-        }`
-      : ""
+  const inspectorProps = (section: Exclude<CustomizerFocusSection, "all">) => {
+    if (!canInspect) return {}
+    return {
+      role: "button" as const,
+      tabIndex: 0,
+      "aria-label": `Selecionar secção: ${SECTION_LABELS[section]}`,
+      onMouseEnter: () => setHoveredSection(section),
+      onMouseLeave: () =>
+        setHoveredSection((prev) => (prev === section ? null : prev)),
+      onClick: (e: React.MouseEvent) => {
+        e.stopPropagation()
+        onSelectSection?.(section)
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          e.stopPropagation()
+          onSelectSection?.(section)
+        }
+      },
+    }
+  }
 
-  const desktopGridClass =
-    featuredColumns === 2
+  const selectableFrame = (section: Exclude<CustomizerFocusSection, "all">) => {
+    if (!canInspect) return "relative"
+    const isSelected = focusSection === section
+    const isHovered = hoveredSection === section && !isSelected
+    return `relative cursor-pointer transition-shadow duration-150 ${
+      isSelected
+        ? "ring-2 ring-[#2563EB] ring-offset-2 ring-offset-white"
+        : isHovered
+          ? "ring-1 ring-[#2563EB]/70"
+          : ""
+    }`
+  }
+
+  const renderInspectorLabel = (
+    section: Exclude<CustomizerFocusSection, "all">
+  ) => {
+    if (!canInspect) return null
+    const isSelected = focusSection === section
+    const isHovered = hoveredSection === section
+    if (!isSelected && !isHovered) return null
+    return (
+      <span
+        className="pointer-events-none absolute top-1.5 left-1.5 z-20 rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm"
+        style={{
+          backgroundColor: isSelected ? "#2563EB" : "rgba(37, 99, 235, 0.88)",
+        }}
+      >
+        {SECTION_LABELS[section]}
+      </span>
+    )
+  }
+
+  const catalogGridClass = isCompactViewport
+    ? "grid-cols-1"
+    : isTabletViewport
       ? "grid-cols-2"
-      : featuredColumns === 4
-        ? "grid-cols-4"
-        : "grid-cols-3"
+      : featuredColumns === 2
+        ? "grid-cols-2"
+        : featuredColumns === 4
+          ? "grid-cols-4"
+          : "grid-cols-3"
+
+  const containerMaxWidth =
+    viewport === "mobile"
+      ? "max-w-[390px]"
+      : viewport === "tablet"
+        ? "max-w-[768px]"
+        : "max-w-[1040px]"
 
   return (
-    <div className="flex w-full justify-center">
+    <div className="flex w-full justify-center" data-theme-preview-canvas="true">
       <div
-        className={`flex w-full flex-col gap-3 transition-all duration-200 ${
-          viewport === "mobile" ? "max-w-[390px]" : "max-w-[920px]"
-        }`}
-        style={{ fontFamily }}
+        className={`flex w-full flex-col overflow-hidden rounded-[10px] border shadow-sm transition-all duration-150 ${containerMaxWidth}`}
+        style={{
+          fontFamily,
+          backgroundColor: tokens.bg_canvas,
+          borderColor: tokens.border_subtle,
+          color: tokens.fg_primary,
+        }}
       >
-        {(isVisible("announcement") || isVisible("header")) && (
-          <div
-            className="overflow-hidden rounded-lg shadow-elevation-card-rest"
-            style={{
-              backgroundColor: tokens.bg_surface,
-              border: `1px solid ${tokens.border_subtle}`,
-            }}
-          >
-            {isVisible("announcement") &&
-              (announcement.enabled ? (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onSelectSection?.("announcement")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      onSelectSection?.("announcement")
-                    }
-                  }}
-                  className={`flex flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs font-medium ${selectableFrame(
-                    "announcement"
-                  )}`}
-                  style={{
-                    backgroundColor: tokens.announcement_bg,
-                    color: tokens.announcement_fg,
-                  }}
+        {/* Global header zone */}
+        <div
+          className="overflow-hidden"
+          style={{ backgroundColor: tokens.bg_surface }}
+        >
+          {announcement.enabled && (
+            <div
+              {...inspectorProps("announcement")}
+              className={`flex flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs font-medium ${selectableFrame(
+                "announcement"
+              )}`}
+              style={{
+                backgroundColor: tokens.announcement_bg,
+                color: tokens.announcement_fg,
+              }}
+            >
+              {renderInspectorLabel("announcement")}
+              {announcement.badge && (
+                <span
+                  className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                  style={announcementBadgeStyle}
                 >
-                  {announcement.badge && (
-                    <span
-                      className="rounded px-2 py-0.5 text-[10px] font-semibold"
-                      style={announcementBadgeStyle}
-                    >
-                      {announcement.badge}
-                    </span>
-                  )}
-                  <span className="truncate">{announcement.text}</span>
-                </div>
-              ) : (
-                focusSection === "announcement" && (
-                  <div className="bg-ui-bg-base text-ui-fg-subtle flex items-center justify-between px-4 py-2.5 text-xs">
-                    <span>Barra de anúncio oculta na montra.</span>
-                    <Badge size="2xsmall" color="grey">
-                      Desativada
-                    </Badge>
-                  </div>
-                )
-              ))}
+                  {announcement.badge}
+                </span>
+              )}
+              <span className="truncate">{announcement.text}</span>
+            </div>
+          )}
 
-            {isVisible("header") && (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectSection?.("header")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                    onSelectSection?.("header")
-                  }
-                }}
-                className={`flex flex-col gap-2 px-5 py-3.5 ${selectableFrame(
-                  "header"
-                )}`}
-                style={{
-                  backgroundColor: tokens.bg_canvas,
-                  color: tokens.fg_primary,
-                }}
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2.5">
-                    {logoImage ? (
-                      <img
-                        src={logoImage}
-                        alt={brand.store_name}
-                        onError={() => markImageFailed(logoImage)}
-                        className="h-7 w-7 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div
-                        className="flex h-7 w-7 items-center justify-center text-xs font-semibold"
-                        style={{
-                          borderRadius: radius,
-                          backgroundColor: tokens.accent_primary,
-                          color: tokens.accent_foreground,
-                        }}
-                      >
-                        {brand.store_name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <span className="text-sm font-semibold tracking-tight">
-                      {brand.store_name}
-                    </span>
-                  </div>
-
-                  {viewport === "desktop" && (
-                    <div className="flex items-center gap-4 text-xs font-medium">
-                      {header.nav_links.slice(0, 5).map((item, idx) => (
-                        <span
-                          key={`${item.label}-${idx}`}
-                          style={{ color: tokens.fg_muted }}
-                        >
-                          {item.label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2 text-xs">
-                    {header.show_search && (
-                      <span
-                        className="rounded px-2.5 py-1 text-[11px]"
-                        style={{
-                          backgroundColor: tokens.bg_subtle,
-                          color: tokens.fg_muted,
-                        }}
-                      >
-                        Pesquisar
-                      </span>
-                    )}
-                    <span
-                      className="rounded px-2.5 py-1 text-[11px] font-medium tabular-nums"
-                      style={{
-                        backgroundColor: tokens.accent_soft,
-                        color: tokens.fg_primary,
-                      }}
-                    >
-                      Cesto (2)
-                    </span>
-                  </div>
-                </div>
-
-                {viewport === "mobile" && header.nav_links.length > 0 && (
-                  <div
-                    className="flex flex-wrap gap-2 pt-2 text-[11px]"
-                    style={{
-                      borderTop: `1px solid ${tokens.border_subtle}`,
-                      color: tokens.fg_muted,
-                    }}
-                  >
-                    {header.nav_links.slice(0, 5).map((item, idx) => (
-                      <span
-                        key={`${item.label}-mob-${idx}`}
-                        className="rounded px-2 py-0.5"
-                        style={{ backgroundColor: tokens.bg_subtle }}
-                      >
-                        {item.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {isVisible("hero") && (
           <div
-            role="button"
-            tabIndex={0}
-            onClick={() => onSelectSection?.("hero")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                onSelectSection?.("hero")
-              }
-            }}
-            className={`overflow-hidden rounded-lg p-4 shadow-elevation-card-rest ${selectableFrame(
-              "hero"
+            {...inspectorProps("header")}
+            className={`flex flex-col gap-2 px-5 py-3.5 ${selectableFrame(
+              "header"
             )}`}
             style={{
               backgroundColor: tokens.bg_canvas,
-              border: `1px solid ${tokens.border_subtle}`,
+              color: tokens.fg_primary,
+              borderBottom: `1px solid ${tokens.border_subtle}`,
             }}
           >
-            <div className="mb-2.5 flex items-center justify-between">
-              <Text size="xsmall" className="text-ui-fg-subtle font-medium">
-                Hero Principal ·{" "}
-                {hero.layout_variant === "full_bleed"
-                  ? "Full Bleed"
-                  : hero.layout_variant === "ribbon_card"
-                    ? "Ribbon Card"
-                    : "Split Showcase"}
-              </Text>
-              <Text size="xsmall" className="text-ui-fg-muted tabular-nums">
-                {heroCompact ? "Compacto" : "Espaçoso"} · Raio{" "}
-                {tokens.border_radius_px}px
-              </Text>
+            {renderInspectorLabel("header")}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {logoImage ? (
+                  <img
+                    src={logoImage}
+                    alt={brand.store_name}
+                    onError={() => markImageFailed(logoImage)}
+                    className="h-7 w-7 rounded-md object-cover shrink-0"
+                  />
+                ) : (
+                  <div
+                    className="flex h-7 w-7 shrink-0 items-center justify-center text-xs font-semibold"
+                    style={{
+                      borderRadius: radius,
+                      backgroundColor: tokens.accent_primary,
+                      color: tokens.accent_foreground,
+                    }}
+                  >
+                    {brand.store_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <span className="truncate text-sm font-semibold tracking-tight">
+                  {brand.store_name}
+                </span>
+              </div>
+
+              {!isCompactViewport && (
+                <div className="flex items-center gap-4 text-xs font-medium">
+                  {header.nav_links.slice(0, 5).map((item, idx) => (
+                    <span
+                      key={`${item.label}-${idx}`}
+                      className="whitespace-nowrap"
+                      style={{ color: tokens.fg_muted }}
+                    >
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 text-xs shrink-0">
+                {header.show_search && (
+                  <span
+                    className="rounded px-2.5 py-1 text-[11px]"
+                    style={{
+                      backgroundColor: tokens.bg_subtle,
+                      color: tokens.fg_muted,
+                    }}
+                  >
+                    Pesquisar
+                  </span>
+                )}
+                <span
+                  className="rounded px-2.5 py-1 text-[11px] font-medium tabular-nums"
+                  style={{
+                    backgroundColor: tokens.accent_soft,
+                    color: tokens.fg_primary,
+                  }}
+                >
+                  Cesto (0)
+                </span>
+              </div>
             </div>
+
+            {isCompactViewport && header.nav_links.length > 0 && (
+              <div
+                className="flex flex-wrap gap-2 pt-2 text-[11px]"
+                style={{
+                  borderTop: `1px solid ${tokens.border_subtle}`,
+                  color: tokens.fg_muted,
+                }}
+              >
+                {header.nav_links.slice(0, 5).map((item, idx) => (
+                  <span
+                    key={`${item.label}-mob-${idx}`}
+                    className="rounded px-2 py-0.5"
+                    style={{ backgroundColor: tokens.bg_subtle }}
+                  >
+                    {item.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Template: Página inicial */}
+        <div className="flex flex-col gap-5 p-4 sm:p-5">
+          {/* Hero */}
+          <div
+            {...inspectorProps("hero")}
+            className={`overflow-hidden ${selectableFrame("hero")}`}
+            style={{ borderRadius: radius }}
+          >
+            {renderInspectorLabel("hero")}
 
             {hero.layout_variant === "split_showcase" ? (
               <div
                 className={`grid gap-5 ${heroCompact ? "p-4" : "p-6"} ${
-                  viewport === "mobile"
+                  isCompactViewport
                     ? "grid-cols-1"
                     : "grid-cols-12 items-center"
                 }`}
@@ -392,7 +413,7 @@ export const ThemePreviewCanvas = ({
               >
                 <div
                   className={
-                    viewport === "mobile"
+                    isCompactViewport
                       ? "flex flex-col items-start gap-2.5"
                       : "col-span-7 flex flex-col items-start gap-2.5"
                   }
@@ -418,13 +439,13 @@ export const ThemePreviewCanvas = ({
                     )}
                   </div>
                   <h3
-                    className="text-xl leading-tight font-semibold tracking-tight"
+                    className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl"
                     style={{ color: tokens.fg_primary }}
                   >
                     {hero.headline}
                   </h3>
                   <p
-                    className="text-xs leading-relaxed"
+                    className="text-xs leading-relaxed sm:text-[13px]"
                     style={{ color: tokens.fg_muted }}
                   >
                     {hero.subheadline}
@@ -443,7 +464,7 @@ export const ThemePreviewCanvas = ({
 
                 <div
                   className={
-                    viewport === "mobile"
+                    isCompactViewport
                       ? "aspect-[16/10] overflow-hidden"
                       : "col-span-5 aspect-[4/3] overflow-hidden"
                   }
@@ -472,7 +493,7 @@ export const ThemePreviewCanvas = ({
             ) : hero.layout_variant === "ribbon_card" ? (
               <div
                 className={`relative flex flex-col items-center justify-center overflow-hidden text-center ${
-                  heroCompact ? "min-h-[165px] p-5" : "min-h-[210px] p-8"
+                  heroCompact ? "min-h-[175px] p-5" : "min-h-[225px] p-8"
                 }`}
                 style={{
                   borderRadius: radius,
@@ -536,7 +557,7 @@ export const ThemePreviewCanvas = ({
             ) : (
               <div
                 className={`relative flex items-center overflow-hidden text-white ${
-                  heroCompact ? "min-h-[175px] p-5" : "min-h-[225px] p-7"
+                  heroCompact ? "min-h-[185px] p-5" : "min-h-[240px] p-8"
                 }`}
                 style={{
                   borderRadius: radius,
@@ -586,45 +607,31 @@ export const ThemePreviewCanvas = ({
               </div>
             )}
           </div>
-        )}
 
-        {isVisible("catalog") && (
+          {/* Featured collections */}
           <div
-            role="button"
-            tabIndex={0}
-            onClick={() => onSelectSection?.("catalog")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                onSelectSection?.("catalog")
-              }
-            }}
-            className={`rounded-lg p-4 shadow-elevation-card-rest ${selectableFrame(
-              "catalog"
-            )}`}
+            {...inspectorProps("catalog")}
+            className={`rounded-lg p-3 sm:p-4 ${selectableFrame("catalog")}`}
             style={{
               backgroundColor: tokens.bg_canvas,
               border: `1px solid ${tokens.border_subtle}`,
             }}
           >
-            <div className="mb-3 flex items-center justify-between">
+            {renderInspectorLabel("catalog")}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span
                 className="text-xs font-semibold"
                 style={{ color: tokens.fg_primary }}
               >
                 Coleções em Destaque ({maxCollections} itens ·{" "}
-                {featuredColumns} colunas)
+                {featuredColumns} colunas desktop)
               </span>
               <span className="text-[11px]" style={{ color: tokens.fg_muted }}>
-                Moeda Kwanza (AOA)
+                Produtos de pré-visualização (AOA)
               </span>
             </div>
 
-            <div
-              className={`grid gap-3 ${
-                viewport === "mobile" ? "grid-cols-1" : desktopGridClass
-              }`}
-            >
+            <div className={`grid gap-3 ${catalogGridClass}`}>
               {SAMPLE_PRODUCTS.slice(0, maxCollections).map((item) => (
                 <div
                   key={item.id}
@@ -656,7 +663,7 @@ export const ThemePreviewCanvas = ({
                       className="text-[10px]"
                       style={{ color: tokens.fg_muted }}
                     >
-                      Produto de demonstração
+                      Produto de pré-visualização
                     </span>
                   </div>
                   <div>
@@ -666,7 +673,7 @@ export const ThemePreviewCanvas = ({
                     >
                       {item.title}
                     </div>
-                    <div className="mt-1 flex items-center justify-between">
+                    <div className="mt-1.5 flex items-center justify-between">
                       <span
                         className="text-xs font-semibold tabular-nums"
                         style={{ color: tokens.fg_primary }}
@@ -689,133 +696,100 @@ export const ThemePreviewCanvas = ({
               ))}
             </div>
           </div>
-        )}
 
-        {(isVisible("editorial") || isVisible("footer")) && (
-          <div
-            className="overflow-hidden rounded-lg shadow-elevation-card-rest"
-            style={{
-              backgroundColor: tokens.bg_surface,
-              border: `1px solid ${tokens.border_subtle}`,
-            }}
-          >
-            {isVisible("editorial") &&
-              (storyEnabled ? (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onSelectSection?.("editorial")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      onSelectSection?.("editorial")
-                    }
-                  }}
-                  className={`p-5 ${selectableFrame("editorial")}`}
-                >
-                  <div
-                    className={`grid gap-4 ${
-                      viewport === "mobile" || storyCentered
-                        ? "grid-cols-1 text-center"
-                        : "grid-cols-12 items-center"
-                    }`}
-                  >
-                    <div
-                      className={
-                        viewport === "mobile" || storyCentered
-                          ? "flex flex-col items-center gap-2"
-                          : "col-span-7 flex flex-col items-start gap-2"
-                      }
-                    >
-                      <span
-                        className="text-[11px] font-medium"
-                        style={{ color: tokens.accent_primary }}
-                      >
-                        História Editorial
-                      </span>
-                      <h4
-                        className="text-base font-semibold"
-                        style={{ color: tokens.fg_primary }}
-                      >
-                        {editorial.title}
-                      </h4>
-                      <p
-                        className="text-xs leading-relaxed"
-                        style={{ color: tokens.fg_muted }}
-                      >
-                        {editorial.body}
-                      </p>
-                    </div>
-
-                    <div
-                      className={
-                        viewport === "mobile" || storyCentered
-                          ? "aspect-[16/9] w-full overflow-hidden"
-                          : "col-span-5 aspect-[4/3] overflow-hidden"
-                      }
-                      style={{
-                        backgroundColor: tokens.bg_subtle,
-                        borderRadius: radius,
-                      }}
-                    >
-                      {editorialImage ? (
-                        <img
-                          src={editorialImage}
-                          alt={editorial.title}
-                          onError={() => markImageFailed(editorialImage)}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-full w-full items-center justify-center text-xs"
-                          style={{ color: tokens.fg_muted }}
-                        >
-                          Imagem Editorial
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                focusSection === "editorial" && (
-                  <div className="bg-ui-bg-base text-ui-fg-subtle flex items-center justify-between px-5 py-4 text-xs">
-                    <span>
-                      Secção &quot;História Editorial&quot; oculta na página
-                      inicial.
-                    </span>
-                    <Badge size="2xsmall" color="grey">
-                      Oculta
-                    </Badge>
-                  </div>
-                )
-              ))}
-
-            {isVisible("footer") && (
+          {/* Editorial story */}
+          {storyEnabled && (
+            <div
+              {...inspectorProps("editorial")}
+              className={`rounded-lg p-5 ${selectableFrame("editorial")}`}
+              style={{
+                backgroundColor: tokens.bg_surface,
+                border: `1px solid ${tokens.border_subtle}`,
+              }}
+            >
+              {renderInspectorLabel("editorial")}
               <div
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectSection?.("footer")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                    onSelectSection?.("footer")
-                  }
-                }}
-                className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[11px] ${selectableFrame(
-                  "footer"
-                )}`}
-                style={{
-                  borderTop: `1px solid ${tokens.border_subtle}`,
-                  color: tokens.fg_muted,
-                  backgroundColor: tokens.bg_canvas,
-                }}
+                className={`grid gap-4 ${
+                  isCompactViewport || storyCentered
+                    ? "grid-cols-1 text-center"
+                    : "grid-cols-12 items-center"
+                }`}
               >
-                <span>© {footer.copyright_owner}</span>
-                <span>Powered by Mindshop</span>
+                <div
+                  className={
+                    isCompactViewport || storyCentered
+                      ? "flex flex-col items-center gap-2"
+                      : "col-span-7 flex flex-col items-start gap-2"
+                  }
+                >
+                  <span
+                    className="text-[11px] font-medium"
+                    style={{ color: tokens.accent_primary }}
+                  >
+                    História Editorial
+                  </span>
+                  <h4
+                    className="text-base font-semibold"
+                    style={{ color: tokens.fg_primary }}
+                  >
+                    {editorial.title}
+                  </h4>
+                  <p
+                    className="text-xs leading-relaxed"
+                    style={{ color: tokens.fg_muted }}
+                  >
+                    {editorial.body}
+                  </p>
+                </div>
+
+                <div
+                  className={
+                    isCompactViewport || storyCentered
+                      ? "aspect-[16/9] w-full overflow-hidden"
+                      : "col-span-5 aspect-[4/3] overflow-hidden"
+                  }
+                  style={{
+                    backgroundColor: tokens.bg_subtle,
+                    borderRadius: radius,
+                  }}
+                >
+                  {editorialImage ? (
+                    <img
+                      src={editorialImage}
+                      alt={editorial.title}
+                      onError={() => markImageFailed(editorialImage)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center text-xs"
+                      style={{ color: tokens.fg_muted }}
+                    >
+                      Imagem Editorial
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
+
+        {/* Global footer zone */}
+        <div
+          {...inspectorProps("footer")}
+          className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[11px] ${selectableFrame(
+            "footer"
+          )}`}
+          style={{
+            borderTop: `1px solid ${tokens.border_subtle}`,
+            color: tokens.fg_muted,
+            backgroundColor: tokens.bg_surface,
+          }}
+        >
+          {renderInspectorLabel("footer")}
+          <span>© {footer.copyright_owner}</span>
+          <span>Powered by Mindshop</span>
+        </div>
       </div>
     </div>
   )

@@ -28,12 +28,12 @@ export const EmptyState = ({
         className
       )}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#E3E3E3] bg-[#F7F7F7] text-[#616161]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
         {icon}
       </div>
       <div className="max-w-sm space-y-1">
-        <h3 className="text-[14px] font-semibold text-[#303030]">{title}</h3>
-        <p className="text-[13px] text-[#616161]">{description}</p>
+        <h3 className="text-[14px] font-semibold text-[var(--fg-base)]">{title}</h3>
+        <p className="text-[13px] text-[var(--fg-subtle)]">{description}</p>
       </div>
       {(actionLabel || secondaryAction) && (
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">

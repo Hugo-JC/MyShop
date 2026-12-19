@@ -201,7 +201,7 @@ const DiscountsStudioPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Descontos Polaris"
+        title="Descontos"
         subtitle="Crie códigos promocionais e campanhas de frete grátis em Kwanza (AOA)."
         backTo={creatingType ? undefined : "/promotions"}
         primaryAction={
@@ -473,7 +473,7 @@ const DiscountsStudioPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Estúdio de Descontos",
+  label: "Descontos",
   icon: Percent,
   nested: "/promotions",
 })

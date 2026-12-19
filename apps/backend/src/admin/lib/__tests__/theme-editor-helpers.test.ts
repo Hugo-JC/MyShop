@@ -1,12 +1,18 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  canRedoHistory,
+  canUndoHistory,
   computeContrastRatioPreview,
+  createHistoryState,
   isSectionStructurallyLocked,
   isValidRelativeRouteInput,
   moveSecondarySection,
   normalizeThemeSections,
+  pushHistoryState,
+  redoHistoryState,
   toggleThemeSectionEnabled,
+  undoHistoryState,
   updateThemeSectionSettings,
 } from "../theme-editor-helpers"
 
@@ -87,4 +93,37 @@ test("isValidRelativeRouteInput accepts safe internal paths and rejects protocol
   assert.equal(isValidRelativeRouteInput("/store"), true)
   assert.equal(isValidRelativeRouteInput("//evil.com"), false)
   assert.equal(isValidRelativeRouteInput("https://example.com"), false)
+})
+
+test("session history helpers support push, undo, redo, and clear future on branch", () => {
+  const initial = createHistoryState("v0")
+  assert.equal(canUndoHistory(initial), false)
+  assert.equal(canRedoHistory(initial), false)
+
+  const afterV1 = pushHistoryState(initial, "v1")
+  const afterV2 = pushHistoryState(afterV1, "v2")
+  assert.equal(afterV2.present, "v2")
+  assert.equal(canUndoHistory(afterV2), true)
+  assert.equal(canRedoHistory(afterV2), false)
+
+  const undone = undoHistoryState(afterV2)
+  assert.equal(undone.present, "v1")
+  assert.equal(canRedoHistory(undone), true)
+
+  const redone = redoHistoryState(undone)
+  assert.equal(redone.present, "v2")
+
+  const branched = pushHistoryState(undone, "v2-alt")
+  assert.equal(branched.present, "v2-alt")
+  assert.equal(canRedoHistory(branched), false)
+  assert.deepEqual(branched.past, ["v0", "v1"])
+})
+
+test("pushHistoryState respects maxEntries cap", () => {
+  let state = createHistoryState(0)
+  for (let i = 1; i <= 5; i += 1) {
+    state = pushHistoryState(state, i, 3)
+  }
+  assert.equal(state.present, 5)
+  assert.deepEqual(state.past, [2, 3, 4])
 })

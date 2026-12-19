@@ -51,7 +51,7 @@ const SettingsPaymentsPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Pagamentos AppyPay (Angola)"
+        title="Pagamentos"
         subtitle="Configure Multicaixa Express (GPO) e Referência por Entidade em Kwanza (AOA)."
         primaryAction={
           <Button
@@ -166,7 +166,7 @@ const SettingsPaymentsPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Pagamentos AppyPay",
+  label: "Pagamentos",
 })
 
 export default SettingsPaymentsPage

@@ -16,8 +16,8 @@ export const MoneyDisplay = ({
   return (
     <span
       className={cn(
-        "font-mono tabular-nums whitespace-nowrap",
-        strikethrough && "line-through text-[#8A8A8A]",
+        "tabular-nums whitespace-nowrap",
+        strikethrough && "line-through text-[var(--fg-muted)]",
         className
       )}
     >

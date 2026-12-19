@@ -60,7 +60,7 @@ export const FilterBar = ({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2.5 border-b border-[#EBEBEB] bg-[#FFFFFF] px-4 py-3",
+        "flex flex-col gap-2.5 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-4 py-3",
         className
       )}
     >
@@ -77,15 +77,15 @@ export const FilterBar = ({
                   aria-selected={active}
                   onClick={() => onTabChange?.(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[12.5px] transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12.5px] transition-colors duration-150 cursor-pointer",
                     active
-                      ? "bg-[#EBEBEB] font-semibold text-[#303030]"
-                      : "font-medium text-[#616161] hover:bg-[#F5F5F5] hover:text-[#303030]"
+                      ? "bg-[var(--myshop-surface-selected)] font-medium text-[var(--fg-interactive)]"
+                      : "font-medium text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
                   )}
                 >
                   <span>{tab.label}</span>
                   {typeof tab.count === "number" && (
-                    <span className="text-[11px] text-[#8A8A8A] tabular-nums">
+                    <span className="text-[11.5px] text-[var(--fg-muted)] tabular-nums">
                       {tab.count}
                     </span>
                   )}
@@ -99,19 +99,19 @@ export const FilterBar = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A8A8A]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
             <Input
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-8 pl-8 pr-7 text-[12.5px]"
+              className="h-9 pl-8.5 pr-8 text-[13px]"
             />
             {searchValue && (
               <button
                 type="button"
                 aria-label="Limpar pesquisa"
                 onClick={() => onSearchChange("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8A8A8A] hover:text-[#303030] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--fg-muted)] hover:text-[var(--fg-base)] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -121,11 +121,11 @@ export const FilterBar = ({
           {filterContent && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="secondary" size="sm" className="h-8 gap-1.5">
-                  <Filter className="h-3.5 w-3.5 text-[#616161]" />
+                <Button variant="secondary" size="sm" className="h-9 gap-1.5">
+                  <Filter className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
                   <span>Filtros</span>
                   {activeFiltersCount > 0 && (
-                    <span className="rounded-full bg-[#1A1A1A] px-1.5 text-[10.5px] font-semibold text-white tabular-nums">
+                    <span className="rounded-[4px] bg-[var(--button-inverted)] px-1.5 text-[11px] font-medium text-white tabular-nums">
                       {activeFiltersCount}
                     </span>
                   )}
@@ -135,7 +135,7 @@ export const FilterBar = ({
                 <div className="flex flex-col gap-3">
                   {filterContent}
                   {onClearFilters && activeFiltersCount > 0 && (
-                    <div className="border-t border-[#EBEBEB] pt-2">
+                    <div className="border-t border-[var(--border-base)] pt-2">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -154,8 +154,8 @@ export const FilterBar = ({
           {sortOptions && sortOptions.length > 0 && onSortChange && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" className="h-8 gap-1.5">
-                  <ArrowUpDown className="h-3.5 w-3.5 text-[#616161]" />
+                <Button variant="secondary" size="sm" className="h-9 gap-1.5">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
                   <span className="hidden sm:inline">
                     {activeSortLabel || "Ordenar"}
                   </span>
@@ -167,7 +167,8 @@ export const FilterBar = ({
                     key={option.id}
                     onClick={() => onSortChange(option.id)}
                     className={cn(
-                      option.id === activeSort && "bg-[#F3F3F3] font-semibold"
+                      option.id === activeSort &&
+                        "bg-[var(--myshop-surface-selected)] font-medium text-[var(--fg-interactive)]"
                     )}
                   >
                     {option.label}

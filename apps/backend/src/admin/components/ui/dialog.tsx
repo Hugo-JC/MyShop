@@ -15,7 +15,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] transition-opacity",
+      "fixed inset-0 z-[140] bg-black/45 transition-opacity",
       className
     )}
     {...props}
@@ -34,7 +34,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[14px] border border-[#E3E3E3] bg-[#FFFFFF] text-[#303030] shadow-xl outline-none",
+        "fixed left-1/2 top-1/2 z-[150] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[12px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-flyout)] outline-none",
         className
       )}
       {...props}
@@ -43,7 +43,7 @@ export const DialogContent = React.forwardRef<
       {!hideClose && (
         <DialogPrimitive.Close
           aria-label="Fechar janela"
-          className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[#616161] hover:bg-[#EBEBEB] hover:text-[#303030] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005BD3]/40 cursor-pointer"
+          className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>
@@ -59,7 +59,7 @@ export const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col gap-1 border-b border-[#EBEBEB] bg-[#F7F7F7] px-5 py-4 rounded-t-[14px]",
+      "flex flex-col gap-1 border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-4 rounded-t-[12px]",
       className
     )}
     {...props}
@@ -72,7 +72,7 @@ export const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-wrap items-center justify-end gap-2 border-t border-[#EBEBEB] px-5 py-3.5 rounded-b-[14px]",
+      "flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-base)] px-5 py-3.5 rounded-b-[12px]",
       className
     )}
     {...props}
@@ -85,7 +85,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-[15px] font-semibold text-[#303030] pr-6", className)}
+    className={cn("text-[15px] font-semibold text-[var(--fg-base)] pr-6", className)}
     {...props}
   />
 ))
@@ -97,7 +97,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-[13px] text-[#616161]", className)}
+    className={cn("text-[13px] text-[var(--fg-subtle)]", className)}
     {...props}
   />
 ))
