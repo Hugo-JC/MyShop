@@ -125,7 +125,7 @@ export const FilterBar = ({
                   <Filter className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
                   <span>Filtros</span>
                   {activeFiltersCount > 0 && (
-                    <span className="rounded-full bg-[var(--button-inverted)] px-1.5 text-[11px] font-medium text-[var(--button-inverted-fg)] tabular-nums">
+                    <span className="rounded-[6px] bg-[var(--button-inverted)] px-1.5 text-[11px] font-medium text-[var(--button-inverted-fg)] tabular-nums">
                       {activeFiltersCount}
                     </span>
                   )}

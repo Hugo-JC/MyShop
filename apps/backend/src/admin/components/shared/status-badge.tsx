@@ -13,9 +13,9 @@ const SUBTLE_TONE_CLASSES: Record<StatusTone, string> = {
 
 const SOLID_TONE_CLASSES: Record<StatusTone, string> = {
   green: "bg-[var(--myshop-success-solid)] text-white",
-  orange: "bg-[var(--myshop-warning-solid)] text-white",
+  orange: "bg-[var(--myshop-attention-solid)] text-[#251a00]",
   red: "bg-[var(--myshop-danger-solid)] text-white",
-  blue: "bg-[var(--myshop-info-solid)] text-white",
+  blue: "bg-[var(--myshop-info-strong)] text-[var(--myshop-info)]",
   neutral: "bg-[var(--button-inverted)] text-[var(--button-inverted-fg)]",
 }
 
@@ -48,7 +48,7 @@ export const StatusBadge = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium leading-[18px] whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-[8px] px-2 py-0.5 text-[12px] font-[550] leading-[18px] whitespace-nowrap",
         toneClasses,
         className
       )}

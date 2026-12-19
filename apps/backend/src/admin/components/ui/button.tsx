@@ -17,8 +17,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] hover:bg-[var(--button-inverted-hover)] active:bg-[var(--button-inverted-pressed)] border border-transparent shadow-[var(--buttons-inverted)]",
   secondary:
     "bg-[var(--button-neutral)] text-[var(--fg-base)] border border-transparent shadow-[var(--buttons-neutral)] hover:bg-[var(--button-neutral-hover)] active:bg-[var(--button-neutral-pressed)]",
+  // Tonal grey (reference: "Adicionar", "Visitar a Theme Store", "Importar")
   outline:
-    "bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)] border border-transparent hover:bg-[var(--bg-subtle-hover)] active:bg-[var(--bg-subtle-pressed)]",
+    "bg-[var(--myshop-surface-tonal)] text-[var(--fg-base)] border border-transparent hover:bg-[var(--myshop-surface-tonal-hover)] active:bg-[var(--bg-subtle-pressed)]",
   ghost:
     "bg-transparent text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)] border border-transparent",
   destructive:
@@ -27,10 +28,10 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3.5 text-[12.5px] rounded-full gap-1.5",
-  md: "h-9 px-4 text-[13px] rounded-full gap-1.5",
-  lg: "h-10 px-5 text-[13.5px] rounded-full gap-2",
-  icon: "h-8 w-8 rounded-full p-0 justify-center",
+  sm: "h-8 px-3 text-[12.5px] rounded-[9px] gap-1.5",
+  md: "h-9 px-3.5 text-[13px] rounded-[10px] gap-1.5",
+  lg: "h-10 px-4 text-[14px] rounded-[11px] gap-2",
+  icon: "h-8 w-8 rounded-[9px] p-0 justify-center",
 }
 
 export interface ButtonProps
@@ -61,7 +62,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+          "inline-flex items-center justify-center whitespace-nowrap font-sans font-[550] tracking-[-0.005em] transition-[background-color,box-shadow,color] duration-150 duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           className

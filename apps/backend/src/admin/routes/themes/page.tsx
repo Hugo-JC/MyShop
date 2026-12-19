@@ -2,10 +2,13 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  ChevronRight,
+  CircleCheck,
   ExternalLink,
   Eye,
   History,
-  Paintbrush,
+  MoreHorizontal,
+  PenLine,
   Palette,
   RotateCcw,
   Store,
@@ -22,7 +25,15 @@ import { ResourceCard } from "../../components/shared/resource-card"
 import { StatusBadge } from "../../components/shared/status-badge"
 import { ThemeCatalogPanel } from "../../components/theme-catalog-panel"
 import { ThemeEditorShell } from "../../components/theme-editor-shell"
+import { ThemePreviewCanvas } from "../../components/theme-preview-canvas"
 import { Button } from "../../components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -43,6 +54,7 @@ import {
   STOREFRONT_BASE_URL,
   type AdminMystoreStore,
 } from "../../lib/design-tokens"
+import type { AdminThemeSection } from "../../lib/theme-editor-helpers"
 
 const COVER_BY_THEME: Record<string, string> = {
   "obsidian-noir": obsidianCover,
@@ -170,6 +182,19 @@ const ThemesManagementPage = () => {
         JSON.stringify(installation.sections_json)
     )
   }, [installation])
+  const heroSections = useMemo<AdminThemeSection[]>(() => {
+    const raw = installation?.sections_json
+    if (!raw) return []
+    const list = Array.isArray(raw) ? raw : raw.items ?? []
+    return list as unknown as AdminThemeSection[]
+  }, [installation])
+  const lastPublication = activeStore?.publications?.length
+    ? [...activeStore.publications].sort(
+        (a, b) =>
+          new Date(b.published_at).getTime() -
+          new Date(a.published_at).getTime()
+      )[0]
+    : null
 
   // Dedicated fullscreen Theme Editor mode (no main admin sidebar)
   if (isEditorMode && activeStore) {
@@ -192,7 +217,7 @@ const ThemesManagementPage = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Temas"
-        subtitle="Gira o tema ativo da sua loja e personalize o visual num editor dedicado."
+        icon={<Palette className="h-4 w-4" />}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
             {stores.length > 1 && (
@@ -201,7 +226,7 @@ const ThemesManagementPage = () => {
                   value={activeStore?.id ?? ""}
                   onValueChange={handleChangeStore}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Selecionar loja">
                     <SelectValue placeholder="Selecionar loja" />
                   </SelectTrigger>
                   <SelectContent>
@@ -216,31 +241,52 @@ const ThemesManagementPage = () => {
             )}
 
             {activeStore && (
-              <Button asChild size="md" variant="secondary">
-                <a href={activeLiveUrl} target="_blank" rel="noreferrer">
-                  Abrir montra
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+              <Button
+                size="md"
+                variant="secondary"
+                loading={previewOpening}
+                onClick={handlePreviewDraft}
+              >
+                Pré-visualizar loja
               </Button>
             )}
+
+            {activeStore && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon" variant="secondary" className="h-9 w-9" aria-label="Mais ações">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <a href={activeLiveUrl} target="_blank" rel="noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Abrir montra
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                    <History className="h-3.5 w-3.5" />
+                    Histórico de publicações
+                  </DropdownMenuItem>
+                  {installation && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => openEditor(activeStore.id)}>
+                        <PenLine className="h-3.5 w-3.5" />
+                        Personalizar tema
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
-        }
-        primaryAction={
-          activeStore && installation ? (
-            <Button
-              size="md"
-              variant="primary"
-              onClick={() => openEditor(activeStore.id)}
-            >
-              <Paintbrush className="h-4 w-4" />
-              Personalizar
-            </Button>
-          ) : undefined
         }
       />
 
       {storesLoading ? (
-        <Skeleton className="h-[340px] w-full rounded-[20px] sm:h-[400px]" />
+        <Skeleton className="h-[clamp(300px,42vw,520px)] w-full rounded-[16px]" />
       ) : !activeStore ? (
         <ResourceCard>
           <EmptyState
@@ -256,70 +302,109 @@ const ThemesManagementPage = () => {
         </ResourceCard>
       ) : (
         <>
-          {/* Active Theme Hero Showcase (matching reference New_Design_1) */}
+          {/* Active theme hero — live storefront preview framed like the reference */}
           {installation ? (
-            <div className="relative overflow-hidden rounded-[20px] bg-[var(--myshop-surface-subtle)] shadow-[var(--elevation-card-rest)]">
-              <div className="relative aspect-[16/7] min-h-[240px] max-h-[380px] w-full overflow-hidden">
-                {activeCover && (
-                  <img
-                    src={activeCover}
-                    alt={activeThemeName || "Tema atual"}
-                    className="h-full w-full object-cover"
+            <div className="relative overflow-hidden rounded-[16px] bg-[var(--myshop-surface)] shadow-[var(--elevation-card-rest)]">
+              <div
+                className="pointer-events-none relative h-[clamp(300px,42vw,520px)] w-full select-none overflow-hidden [&_[data-theme-preview-canvas]>div]:!max-w-none [&_[data-theme-preview-canvas]>div]:!rounded-none [&_[data-theme-preview-canvas]>div]:!shadow-none"
+                aria-hidden="true"
+              >
+                {installation.settings_json ? (
+                  <ThemePreviewCanvas
+                    settings={installation.settings_json}
+                    sections={heroSections}
+                    focusSection="all"
+                    viewport="desktop"
+                    inspectorEnabled={false}
                   />
+                ) : (
+                  activeCover && (
+                    <img
+                      src={activeCover}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  )
                 )}
-                <div
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/5"
-                  aria-hidden="true"
-                />
+              </div>
 
-                {/* Top status chip */}
-                <div className="absolute left-5 top-5 flex items-center gap-2">
-                  <StatusBadge tone={hasDraftDelta ? "orange" : "green"}>
-                    {hasDraftDelta ? "Rascunho por publicar" : "Publicado"}
-                  </StatusBadge>
+              {/* Bottom fade + info bar */}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[rgba(38,38,38,0.94)] via-[rgba(38,38,38,0.55)] to-transparent"
+                aria-hidden="true"
+              />
+              <div className="absolute inset-x-0 bottom-0 grid grid-cols-1 items-end gap-3 p-5 sm:p-6 lg:grid-cols-[1fr_auto_1fr]">
+                <div className="min-w-0 text-white">
+                  <p className="font-display truncate text-[20px] font-medium leading-7 tracking-[-0.01em] sm:text-[22px]">
+                    myshop.ao/{activeStore.slug}
+                  </p>
+                  <p className="mt-0.5 truncate text-[13px] text-white/80 tabular-nums">
+                    {activeThemeName} · Revisão #{installation.published_revision}
+                    {lastPublication
+                      ? ` · Publicado: ${new Date(
+                          lastPublication.published_at
+                        ).toLocaleString("pt-AO", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}`
+                      : ""}
+                  </p>
                 </div>
 
-                {/* Bottom overlay bar matching reference */}
-                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
-                  <div className="min-w-0 text-white">
-                    <p className="font-display truncate text-[20px] font-semibold tracking-[-0.02em] sm:text-[22px]">
-                      myshop.ao/{activeStore.slug}
-                    </p>
-                    <p className="mt-1 text-[13px] text-white/80 tabular-nums">
-                      {activeThemeName} · Revisão #{installation.published_revision}
-                      {installation.validation_report
-                        ? ` · Contraste WCAG ${installation.validation_report.score}%`
-                        : ""}
-                    </p>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasDraftDelta ? openEditor(activeStore.id) : setHistoryOpen(true)
+                  }
+                  className="inline-flex h-10 items-center gap-2 justify-self-start rounded-[14px] bg-white/[0.14] px-4 text-[13.5px] font-medium text-white ring-1 ring-inset ring-white/15 backdrop-blur-md transition-colors hover:bg-white/[0.22] lg:justify-self-center cursor-pointer"
+                >
+                  {hasDraftDelta ? (
+                    <PenLine className="h-4 w-4 opacity-90" />
+                  ) : (
+                    <CircleCheck className="h-4 w-4 opacity-90" />
+                  )}
+                  {hasDraftDelta
+                    ? "Rascunho por publicar — rever alterações"
+                    : "Tema publicado e visível na loja"}
+                  <ChevronRight className="h-4 w-4 opacity-80" />
+                </button>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setHistoryOpen(true)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 cursor-pointer"
-                    >
-                      <History className="h-3.5 w-3.5" />
-                      Histórico
-                    </button>
-                    <button
-                      type="button"
-                      disabled={previewOpening}
-                      onClick={handlePreviewDraft}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 disabled:opacity-60 cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      Pré-visualizar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditor(activeStore.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-[#16181d] shadow-sm transition-colors hover:bg-white/92 cursor-pointer"
-                    >
-                      <Paintbrush className="h-3.5 w-3.5" />
-                      Editar tema
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2 lg:justify-self-end">
+                  <button
+                    type="button"
+                    onClick={() => openEditor(activeStore.id)}
+                    className="inline-flex h-9 items-center rounded-[10px] bg-white px-4 text-[13.5px] font-[550] text-[#1a1a1a] shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-colors hover:bg-[#f1f1f1] cursor-pointer"
+                  >
+                    Editar tema
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Mais ações do tema"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-white/15 cursor-pointer"
+                      >
+                        <MoreHorizontal className="h-5 w-5" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={handlePreviewDraft}>
+                        <Eye className="h-3.5 w-3.5" />
+                        Pré-visualizar rascunho
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                        <History className="h-3.5 w-3.5" />
+                        Histórico de publicações
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <a href={activeLiveUrl} target="_blank" rel="noreferrer">
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Abrir montra
+                        </a>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             </div>
@@ -335,15 +420,28 @@ const ThemesManagementPage = () => {
 
           {/* Themes Catalog */}
           <section className="flex flex-col gap-4 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--myshop-text-strong)]">
                   Descobrir temas
                 </h2>
                 <p className="mt-0.5 text-[13px] text-[var(--fg-subtle)]">
                   Explore, pré-visualize ou aplique um novo tema à loja{" "}
                   {activeStore.name}.
                 </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button asChild size="md" variant="outline">
+                  <a href={activeLiveUrl} target="_blank" rel="noreferrer">
+                    Abrir montra
+                  </a>
+                </Button>
+                {installation && (
+                  <Button size="md" variant="outline" onClick={() => openEditor(activeStore.id)}>
+                    <PenLine className="h-3.5 w-3.5" />
+                    Personalizar
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -374,7 +472,7 @@ const ThemesManagementPage = () => {
                   className="flex items-start justify-between gap-3 px-5 py-4"
                 >
                   <div>
-                    <p className="text-[13.5px] font-semibold text-[var(--fg-base)] tabular-nums">
+                    <p className="font-display text-[13.5px] font-medium text-[var(--myshop-text-strong)] tabular-nums">
                       Revisão #{pub.publication_number}
                     </p>
                     <p className="text-[12.5px] text-[var(--fg-subtle)]">

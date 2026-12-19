@@ -23,7 +23,7 @@ export const ResourceCard = ({
   return (
     <section
       className={cn(
-        "rounded-[18px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]",
+        "rounded-[14px] bg-[var(--bg-base)] text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]",
         className
       )}
     >
@@ -31,7 +31,7 @@ export const ResourceCard = ({
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-base)] px-5 py-4">
           <div className="min-w-0">
             {title && (
-              <h2 className="font-display text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--fg-base)]">
+              <h2 className="font-display text-[14px] font-medium tracking-[-0.01em] text-[var(--myshop-text-strong)]">
                 {title}
               </h2>
             )}
@@ -48,7 +48,7 @@ export const ResourceCard = ({
       <div className={cn(noPadding ? "" : "p-5")}>{children}</div>
 
       {footer && (
-        <footer className="border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-3 rounded-b-[18px]">
+        <footer className="border-t border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-5 py-3 rounded-b-[14px]">
           {footer}
         </footer>
       )}
@@ -72,7 +72,7 @@ export const FormSection = ({
   return (
     <div className={cn("flex flex-col gap-3 py-4 first:pt-0 last:pb-0", className)}>
       <div>
-        <h3 className="text-[14px] font-semibold text-[var(--fg-base)]">{title}</h3>
+        <h3 className="font-display text-[14px] font-medium text-[var(--myshop-text-strong)]">{title}</h3>
         {description && (
           <p className="mt-0.5 text-[12px] text-[var(--fg-subtle)]">{description}</p>
         )}

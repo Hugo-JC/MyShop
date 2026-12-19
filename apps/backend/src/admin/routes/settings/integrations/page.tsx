@@ -112,7 +112,7 @@ const SettingsIntegrationsPage = () => {
         accessorKey: "category",
         header: "Categoria",
         cell: ({ row }) => (
-          <span className="rounded-full border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--fg-base)]">
+          <span className="rounded-[8px] border-0 bg-[var(--myshop-surface-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--fg-base)]">
             {CATEGORY_LABELS[row.original.category]}
           </span>
         ),
