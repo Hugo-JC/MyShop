@@ -735,34 +735,396 @@
 }
 
 /* ============================================================================
-   Login
+   Login — dark calm canvas, one soft white sheet, pill actions
    ============================================================================ */
 
 #medusa div.min-h-dvh.w-dvw {
-  background-color: var(--myshop-shell-bg);
-  background-image: var(--myshop-shell-glow);
+  --login-canvas: #0d1614;
+  --login-card: #ffffff;
+  --login-ink: #1a1a1a;
+  --login-ink-soft: #303030;
+  --login-muted: #8a8a8a;
+  --login-line: #e3e3e3;
+
+  padding: 92px 20px 112px;
+  background-color: var(--login-canvas);
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(13, 22, 20, 0) 55%),
+    radial-gradient(100% 75% at 50% 100%, rgba(0, 0, 0, 0.42) 0%, rgba(13, 22, 20, 0) 72%);
   background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: 100% 45%;
-  color: var(--myshop-text-primary);
+  color: #f6f6f7;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
 }
 
-#medusa div.min-h-dvh.w-dvw :is(h1, h2) {
-  font-family: var(--font-display);
-  color: var(--myshop-text-strong);
+/* Medusa's mascot steps aside for the MyShop wordmark in the login chrome */
+#medusa div.min-h-dvh.w-dvw > div > div:first-child {
+  display: none;
 }
 
+/* Inner column: headline sits on the canvas, the form sits in the sheet below */
 #medusa div.min-h-dvh.w-dvw > div {
-  background-color: var(--myshop-surface);
-  border-radius: 16px;
-  box-shadow: var(--elevation-modal);
-  padding: 32px 28px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-#medusa div.min-h-dvh.w-dvw form,
-#medusa div.min-h-dvh.w-dvw .bg-ui-bg-base {
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(2) {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(2) :is(h1, h2) {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.5vw, 35px);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  text-align: center;
+  text-wrap: balance;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(2) p {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #b9c4c1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* White sheet: fields block + forgot-password row stitch into one card */
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) {
+  gap: 12px;
+  padding: 22px 22px 10px;
+  background-color: var(--login-card);
+  border-radius: 20px;
+  box-shadow: 0 30px 70px -22px rgba(0, 0, 0, 0.6);
+  color: var(--login-ink-soft);
+}
+
+/* When a forgot-password row follows, the two parts read as one sheet */
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3):has(+ span) {
+  border-radius: 20px 20px 0 0;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3):not(:has(+ span)) {
+  padding-bottom: 22px;
+}
+
+#medusa div.min-h-dvh.w-dvw form {
+  gap: 12px;
   background-color: transparent;
   box-shadow: none;
+}
+
+#medusa div.min-h-dvh.w-dvw form > div:first-child {
+  gap: 10px;
+}
+
+#medusa div.min-h-dvh.w-dvw form .relative {
+  width: 100%;
+}
+
+#medusa div.min-h-dvh.w-dvw form input {
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 1px #c9c9c9, inset 0 1px 2px rgba(0, 0, 0, 0.04);
+  color: var(--login-ink);
+  font-size: 15px;
+  line-height: 1.4;
+  caret-color: var(--login-ink);
+  transition: box-shadow 150ms ease, background-color 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw form input.pr-8 {
+  padding-right: 46px;
+}
+
+#medusa div.min-h-dvh.w-dvw form input::placeholder {
+  color: #7c7c7c;
+  opacity: 1;
+}
+
+#medusa div.min-h-dvh.w-dvw form input:hover {
+  background-color: #ffffff;
+}
+
+#medusa div.min-h-dvh.w-dvw form input:focus,
+#medusa div.min-h-dvh.w-dvw form input:focus-visible {
+  outline: none;
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--login-ink);
+}
+
+#medusa div.min-h-dvh.w-dvw form div.absolute.bottom-0.right-0 {
+  top: 0;
+  width: 46px;
+  height: auto;
+  border-left: 0;
+}
+
+#medusa div.min-h-dvh.w-dvw form div.absolute.bottom-0.right-0 button {
+  padding: 6px;
+  border-radius: 8px;
+  color: #6b6b6b;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw form div.absolute.bottom-0.right-0 button:hover,
+#medusa div.min-h-dvh.w-dvw form div.absolute.bottom-0.right-0 button:focus-visible {
+  background-color: #f1f1f1;
+  color: var(--login-ink);
+}
+
+/* Primary action: soft black pill */
+#medusa div.min-h-dvh.w-dvw form button[type="submit"] {
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 999px !important;
+  background-color: var(--login-ink);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw form button[type="submit"]::after {
+  display: none;
+}
+
+#medusa div.min-h-dvh.w-dvw form button[type="submit"]:hover {
+  background-color: #000000;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 55%);
+}
+
+#medusa div.min-h-dvh.w-dvw form button[type="submit"]:active {
+  transform: translateY(1px);
+}
+
+#medusa div.min-h-dvh.w-dvw form button[type="submit"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px var(--login-ink);
+}
+
+/* "OU" divider — centered label, no rules */
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > div.flex.items-center.gap-x-3 {
+  justify-content: center;
+  gap: 0;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > div.flex.items-center.gap-x-3 > hr {
+  display: none;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > div.flex.items-center.gap-x-3 > :not(hr) {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--login-muted);
+}
+
+/* Google provider button — soft rounded square with the brand mark */
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > button {
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  gap: 0;
+  border-radius: 14px !important;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23FFC107' d='M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z'/%3E%3Cpath fill='%23FF3D00' d='M6.3 14.7l6.6 4.8C14.7 16 18.9 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'/%3E%3Cpath fill='%234CAF50' d='M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z'/%3E%3Cpath fill='%231976D2' d='M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22px 22px;
+  box-shadow: inset 0 0 0 1px #dcdcdc, 0 1px 2px rgba(0, 0, 0, 0.06);
+  font-size: 0;
+  color: transparent;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > button::after {
+  display: none;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > button:hover {
+  background-color: #f5f5f5;
+  box-shadow: inset 0 0 0 1px #bdbdbd, 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > button:active {
+  transform: scale(0.97);
+}
+
+#medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) > div > button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--login-ink), 0 0 0 3px rgba(111, 163, 212, 0.5);
+}
+
+/* Bottom row of the sheet */
+#medusa div.min-h-dvh.w-dvw > div > span {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 4px 22px 24px;
+  background-color: var(--login-card);
+  border-radius: 0 0 20px 20px;
+  box-shadow: 0 30px 70px -22px rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b6b6b;
+  text-align: center;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > span a {
+  color: var(--login-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw > div > span a:hover {
+  color: #000000;
+}
+
+/* Login chrome: wordmark top-left, help footer centered at the bottom */
+#myshop-login-chrome {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 26px 24px;
+  pointer-events: none;
+  color: #f6f6f7;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+
+.myshop-login-brand {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.myshop-login-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  border-radius: 9px;
+  background-color: #2fa36b;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.myshop-login-brand-word {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.myshop-login-brand:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+.myshop-login-help {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.myshop-login-help-link {
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.myshop-login-help-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.myshop-login-help-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+.myshop-login-help p {
+  max-width: 720px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #9fb0ab;
+  text-wrap: pretty;
+}
+
+.myshop-login-help p a {
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 4px;
+}
+
+.myshop-login-help p a:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+@media (max-width: 480px) {
+  #medusa div.min-h-dvh.w-dvw {
+    padding: 84px 16px 132px;
+  }
+
+  #myshop-login-chrome {
+    padding: 18px 18px 20px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw > div > div:nth-child(3) {
+    padding: 18px 18px 8px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw > div > span {
+    padding: 4px 18px 20px;
+  }
 }
 
 /* ============================================================================

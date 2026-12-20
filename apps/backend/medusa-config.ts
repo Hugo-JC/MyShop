@@ -99,6 +99,35 @@ if (
   })
 }
 
+// Admin sign-in with Google. The admin login page reads its redirect providers
+// from the auth module, so the Google button appears once this is configured.
+if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+  const backendUrl = (env.MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/+$/, "")
+  dynamicModules.push({
+    resolve: "@medusajs/medusa/auth",
+    options: {
+      providers: [
+        // Adding `providers` replaces the default set, so emailpass is re-declared.
+        {
+          resolve: "@medusajs/medusa/auth-emailpass",
+          id: "emailpass",
+        },
+        {
+          resolve: "@medusajs/medusa/auth-google",
+          id: "google",
+          options: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            // The admin sends its own login URL as callback_url; this is the fallback.
+            callbackUrl:
+              env.GOOGLE_CALLBACK_URL || `${backendUrl}/app/login?auth_provider=google`,
+          },
+        },
+      ],
+    },
+  })
+}
+
 // Redis/Lua is required by BullMQ and Medusa's workflow, event bus, and locking modules.
 // Garnet and other Redis-compatible servers that disable scripting must not enable these modules.
 const redisSupportsLua = env.REDIS_SUPPORTS_LUA === "true"
