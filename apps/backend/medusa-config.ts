@@ -9,8 +9,8 @@ loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
 // The monorepo keeps shared local config (see root .env.example) at the repo
 // root, which Medusa's loader never reads from the backend folder. Load those
-// files too in dev, without overriding anything already in the environment.
-if (process.env.NODE_ENV !== "production" && typeof process.loadEnvFile === "function") {
+// files too (any mode) without overriding anything already in the environment.
+if (typeof process.loadEnvFile === "function") {
   const rootDir = path.resolve(process.cwd(), "../..")
   for (const file of [".env.development.local", ".env.local", ".env"]) {
     const envFile = path.join(rootDir, file)
@@ -22,6 +22,15 @@ if (process.env.NODE_ENV !== "production" && typeof process.loadEnvFile === "fun
 
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(env)
+
+// Brand assets for the Admin SPA live in `apps/backend/public`, so Vite serves
+// them under the admin base path (`/app/myshop-icon-dark.svg`) and copies them
+// into the admin build output.
+const adminPublicDir =
+  [
+    path.resolve(process.cwd(), "public"),
+    path.resolve(process.cwd(), "apps/backend/public"),
+  ].find((dir) => existsSync(dir)) ?? path.resolve(process.cwd(), "public")
 
 const dynamicModules: InputConfigModules = [
   {
@@ -194,25 +203,34 @@ const dynamicPlugins: NonNullable<ConfigModule["plugins"]> = []
 module.exports = defineConfig({
   admin: {
     vite: () => ({
+      publicDir: adminPublicDir,
       plugins: [
         {
           name: "myshop-admin-design-system",
-          transformIndexHtml(html: string) {
-            const headInjection = [
-              '<link rel="preconnect" href="https://fonts.googleapis.com" />',
-              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
-              '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />',
-              '<script>(function(){try{if(!localStorage.getItem("lng"))localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);}catch(e){}})();</script>',
-            ].join("\n")
+          transformIndexHtml: {
+            // Runs before Vite's own HTML asset rewrite so the public logo URL
+            // gets the admin base path (`/app/...`) in both dev and build.
+            order: "pre" as const,
+            handler(html: string) {
+              const headInjection = [
+                '<link rel="preconnect" href="https://fonts.googleapis.com" />',
+                '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+                '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />',
+                '<link rel="icon" type="image/svg+xml" href="/myshop-icon-dark.svg" />',
+                '<link rel="apple-touch-icon" href="/myshop-icon-dark.svg" />',
+                '<script>(function(){try{["/","/app"].forEach(function(p){document.cookie="lng=; Max-Age=0; path="+p;});if(localStorage.getItem("lng")!=="ptPT")localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);}catch(e){}})();</script>',
+              ].join("\n")
 
-            let updated = html
-              .replace(/<html([^>]*)>/i, '<html$1 lang="pt-PT">')
-              .replace(/<title>.*?<\/title>/i, "<title>MyShop Admin</title>")
+              let updated = html
+                .replace(/<html(?![^>]*\blang=)([^>]*)>/i, '<html$1 lang="pt-PT">')
+                .replace(/<title>.*?<\/title>/i, "<title>MyShop Admin</title>")
+                .replace(/<link[^>]*data-placeholder-favicon[^>]*>\s*/i, "")
 
-            if (!updated.includes("medusa_admin_theme")) {
-              updated = updated.replace("</head>", `${headInjection}\n</head>`)
-            }
-            return updated
+              if (!updated.includes("myshop-icon-dark.svg")) {
+                updated = updated.replace("</head>", `${headInjection}\n</head>`)
+              }
+              return updated
+            },
           },
           transform(code: string, id: string) {
             if (
