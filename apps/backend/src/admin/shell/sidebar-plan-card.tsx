@@ -1,9 +1,49 @@
 import { useEffect, useRef, useState } from "react"
-import { Bell, Code, Crown, HelpCircle, LogOut, PlusCircle } from "../components/icons"
+import {
+  Bell,
+  BookOpen,
+  Changelog,
+  Code,
+  LogOut,
+  Monitor,
+  Moon,
+  PlusCircle,
+  Sun,
+} from "../components/icons"
 
 const PRO_PRICE_LABEL = "2.500 Kz"
 const PLAN_HREF = "/app/settings/payments"
-const HELP_HREF = "https://docs.medusajs.com/user-guide"
+const DOCS_HREF = "https://docs.medusajs.com/user-guide"
+const CHANGELOG_HREF = "https://medusajs.com/changelog/"
+const PROMO_LABEL = "Promoção termina em 1 dia"
+
+/* Same storage key and <html> classes as Medusa's ThemeProvider */
+const THEME_KEY = "medusa_admin_theme"
+type ThemeOption = "light" | "dark" | "system"
+const THEMES: Array<{ value: ThemeOption; label: string; Icon: typeof Sun }> = [
+  { value: "light", label: "Claro", Icon: Sun },
+  { value: "dark", label: "Escuro", Icon: Moon },
+  { value: "system", label: "Sistema", Icon: Monitor },
+]
+
+function readTheme(): ThemeOption {
+  const saved = window.localStorage.getItem(THEME_KEY)
+  return saved === "light" || saved === "dark" ? saved : "system"
+}
+
+function applyTheme(theme: ThemeOption) {
+  window.localStorage.setItem(THEME_KEY, theme)
+  const value =
+    theme === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : theme
+  const html = document.documentElement
+  html.classList.remove(value === "light" ? "dark" : "light")
+  html.classList.add(value)
+  html.style.colorScheme = value
+}
 
 /** Navigate inside the admin SPA without a full reload. */
 function navigate(href: string) {
@@ -69,11 +109,12 @@ function openNotifications() {
 
 /**
  * Bottom of the main rail, Shopify-style: store chip (opens the account menu)
- * with a notifications bell, then the plan line and the Pro CTA.
+ * with a notifications bell, a divider, then the promo line and the Pro CTA.
  */
 export const SidebarPlanCard = () => {
   const account = useAccount()
   const [open, setOpen] = useState(false)
+  const [theme, setTheme] = useState<ThemeOption>(() => readTheme())
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -137,17 +178,59 @@ export const SidebarPlanCard = () => {
               <span className="myshop-account-menu__user-email">{account.email}</span>
             </span>
           </button>
+
+          <div className="myshop-account-menu__divider" role="separator" />
+
           <a
             role="menuitem"
             className="myshop-account-menu__item"
-            href={HELP_HREF}
+            href={DOCS_HREF}
             target="_blank"
             rel="noreferrer"
             onClick={() => setOpen(false)}
           >
-            <HelpCircle aria-hidden="true" />
-            Central de ajuda
+            <BookOpen aria-hidden="true" />
+            Documentação
           </a>
+          <a
+            role="menuitem"
+            className="myshop-account-menu__item"
+            href={CHANGELOG_HREF}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            <Changelog aria-hidden="true" />
+            Registo de alterações
+          </a>
+
+          <div className="myshop-account-menu__divider" role="separator" />
+
+          <div className="myshop-account-menu__theme" role="group" aria-label="Tema">
+            <span className="myshop-account-menu__theme-label">Tema</span>
+            <div className="myshop-theme-switch">
+              {THEMES.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={theme === value}
+                  aria-label={label}
+                  title={label}
+                  className="myshop-theme-switch__option"
+                  onClick={() => {
+                    applyTheme(value)
+                    setTheme(value)
+                  }}
+                >
+                  <Icon width={16} height={16} />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="myshop-account-menu__divider" role="separator" />
+
           <button type="button" role="menuitem" className="myshop-account-menu__item" onClick={signOut}>
             <LogOut aria-hidden="true" />
             Sair
@@ -184,10 +267,7 @@ export const SidebarPlanCard = () => {
       </div>
 
       <div className="myshop-plan-card" role="complementary" aria-label="Plano MyShop">
-        <p className="myshop-plan-card__title">
-          <Crown className="myshop-plan-card__icon" />
-          <span>Está no plano Básico</span>
-        </p>
+        <p className="myshop-plan-card__title">{PROMO_LABEL}</p>
         <button type="button" className="myshop-plan-card__cta" onClick={() => navigate(PLAN_HREF)}>
           Assinar o Pro por {PRO_PRICE_LABEL}
         </button>
