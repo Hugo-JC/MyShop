@@ -1910,3 +1910,369 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
 #medusa div.min-h-dvh.w-dvw > div > div.size-14.rounded-xl:first-child {
   display: none !important;
 }
+
+/* ============================================================================
+   Rail footer (shell/sidebar-plan-card.tsx): store chip + bell, plan, CTA,
+   account menu. Replaces Medusa's store switcher (top) and user menu (bottom).
+   ============================================================================ */
+
+/* Medusa's store switcher at the top of the main rail and its user menu */
+#medusa aside > div > div.sticky.top-0:has(button[aria-haspopup="menu"]) {
+  display: none;
+}
+
+#medusa aside > div > div.sticky.top-0:has(button[aria-haspopup="menu"]) + div nav {
+  padding-top: 14px;
+}
+
+#medusa aside div.sticky.bottom-0:has(> #myshop-sidebar-plan) > div:not(#myshop-sidebar-plan) {
+  display: none;
+}
+
+/* Notifications bell lives in the rail now */
+#medusa button[aria-label="Notificações"]:not(aside *) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.myshop-rail-footer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+  font-family: var(--font-sans);
+}
+
+.myshop-rail-footer .myshop-plan-card {
+  margin: 0;
+  padding: 0;
+}
+
+.myshop-rail-footer__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.myshop-store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: calc(100% - 40px);
+  height: 34px;
+  padding: 0 10px 0 5px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--myshop-shell-active-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.myshop-store-chip:hover,
+.myshop-store-chip[aria-expanded="true"] {
+  background: var(--myshop-shell-active);
+}
+
+.myshop-store-chip__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.myshop-rail-footer__bell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--myshop-shell-text-muted);
+  cursor: pointer;
+}
+
+.myshop-rail-footer__bell:hover {
+  background: var(--myshop-shell-active);
+  color: var(--myshop-shell-active-text);
+}
+
+.myshop-rail-footer :focus-visible {
+  outline: 2px solid #6fa3d4;
+  outline-offset: 2px;
+}
+
+.myshop-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.myshop-avatar--store {
+  background: #d63ca8;
+}
+
+.myshop-avatar--user {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #43a83e;
+  font-size: 11px;
+}
+
+/* Account menu: white card above the chip */
+.myshop-account-menu {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 8px;
+  right: 8px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #303030;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 18px 44px rgba(0, 0, 0, 0.32);
+  animation: myshop-account-menu-in 140ms ease-out;
+}
+
+.dark .myshop-account-menu {
+  background: #212124;
+  color: #ededed;
+}
+
+.myshop-account-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.myshop-account-menu :is(button, a):hover,
+.myshop-account-menu :is(button, a):focus-visible {
+  background: #f1f1f1;
+  outline: none;
+}
+
+.dark .myshop-account-menu :is(button, a):hover,
+.dark .myshop-account-menu :is(button, a):focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.myshop-account-menu__store {
+  height: 40px;
+  padding: 0 10px 0 8px;
+  background: #f1f1f1 !important;
+  font-weight: 650;
+}
+
+.dark .myshop-account-menu__store {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.myshop-account-menu__store-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.myshop-account-menu__trail {
+  width: 17px;
+  height: 17px;
+  color: #616161;
+}
+
+.myshop-account-menu__item {
+  height: 38px;
+  padding: 0 10px;
+}
+
+.myshop-account-menu__item svg {
+  width: 18px;
+  height: 18px;
+  color: #4a4a4a;
+}
+
+.dark .myshop-account-menu__item svg {
+  color: #b5b5b5;
+}
+
+.myshop-account-menu__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: #ebebeb;
+}
+
+.dark .myshop-account-menu__divider {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.myshop-account-menu__user {
+  padding: 8px;
+}
+
+.myshop-account-menu__user-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.myshop-account-menu__user-name {
+  font-weight: 650;
+}
+
+.myshop-account-menu__user-email {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: #616161;
+}
+
+.dark .myshop-account-menu__user-email {
+  color: #a1a1a1;
+}
+
+@keyframes myshop-account-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Collapsed rail: store avatar only, menu opens to the right */
+@media (min-width: 1024px) {
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) #myshop-sidebar-plan {
+    display: block !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) :is(.myshop-plan-card, .myshop-rail-footer__bell, .myshop-store-chip__name) {
+    display: none !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-rail-footer {
+    align-items: center;
+    padding-inline: 0;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-store-chip {
+    width: 40px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu {
+    position: fixed;
+    left: 70px;
+    right: auto;
+    bottom: 14px;
+    width: 280px;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu :is(button, a) {
+    width: 100% !important;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__store,
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__item {
+    padding-inline: 10px !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__user {
+    padding: 8px !important;
+  }
+}
+
+/* Account menu text must not inherit the dark rail colours */
+#medusa aside .myshop-account-menu :is(button, a, span) {
+  color: #303030;
+}
+
+#medusa aside .myshop-account-menu .myshop-account-menu__user-email {
+  color: #616161;
+}
+
+#medusa aside .myshop-account-menu .myshop-avatar {
+  color: #ffffff;
+}
+
+.dark #medusa aside .myshop-account-menu :is(button, a, span) {
+  color: #ededed;
+}
+
+.dark #medusa aside .myshop-account-menu .myshop-account-menu__user-email {
+  color: #a1a1a1;
+}
+
+/* Rail footer plan block: no divider, CTA on one line */
+#medusa aside .myshop-rail-footer .myshop-plan-card {
+  gap: 10px;
+  padding-top: 2px;
+  border-top: 0;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__cta {
+  height: 36px;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+#medusa aside .myshop-account-menu :is(button, a):is(:hover, :focus-visible) {
+  background-color: #f1f1f1;
+  color: #303030;
+}
+
+#medusa aside .myshop-account-menu svg,
+#medusa aside .myshop-account-menu :is(button, a):hover svg {
+  color: #4a4a4a;
+}
+
+.dark #medusa aside .myshop-account-menu :is(button, a):is(:hover, :focus-visible) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ededed;
+}
+
+.dark #medusa aside .myshop-account-menu svg {
+  color: #b5b5b5;
+}

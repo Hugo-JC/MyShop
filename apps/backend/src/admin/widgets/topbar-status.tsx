@@ -1,8 +1,7 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
-import { RotateCcw, Store } from "../components/icons"
+import { RotateCcw } from "../components/icons"
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
 import {
   isSandboxFallbackActive,
   resetSandboxData,
@@ -25,17 +24,12 @@ const TopbarStatusWidget = () => {
     window.location.reload()
   }
 
+  if (!sandboxActive) return null
+
   return (
     <div className="flex items-center gap-2">
-      <Link
-        to="/myshop-hub"
-        className="hidden sm:inline-flex items-center gap-1.5 rounded-[9px] bg-[var(--myshop-surface-subtle)] px-2.5 py-1 text-[12.5px] font-[550] text-[var(--fg-base)] hover:bg-[var(--bg-subtle-hover)] transition-colors duration-150"
-      >
-        <Store className="h-3.5 w-3.5 text-[var(--fg-subtle)]" />
-        <span>MyShop · AOA</span>
-      </Link>
 
-      {sandboxActive && (
+      {(
         <div className="inline-flex items-center gap-1.5 rounded-[9px] bg-[var(--tag-orange-bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--tag-orange-text)]">
           <span>Modo Sandbox Offline</span>
           <button
