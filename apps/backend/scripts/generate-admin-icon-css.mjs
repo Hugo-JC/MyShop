@@ -5,7 +5,8 @@
  *
  *   node scripts/generate-admin-icon-css.mjs
  */
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as icons from "@hugeicons/core-free-icons"
@@ -61,5 +62,130 @@ for (const [sel, name, mode] of MAP) {
   css += `${svgSel} { display: none; }\n`
   css += `${host} {\n  content: "";\n  display: block;\n  width: 16px;\n  height: 16px;\n  flex-shrink: 0;\n  margin: auto;\n  background-color: currentColor;\n  -webkit-mask: ${uri(toSvg(data))} center / contain no-repeat;\n  mask: ${uri(toSvg(data))} center / contain no-repeat;\n}\n\n`
 }
+// ---------------------------------------------------------------------------
+// Medusa core pages (tables, "…" menus, filters, modals): swap @medusajs/icons
+// glyphs wherever they render, fingerprinted by their first <path d="…">.
+// ---------------------------------------------------------------------------
+const require = createRequire(import.meta.url)
+const medusaIconsDir = resolve(
+  dirname(require.resolve("@medusajs/icons/package.json")),
+  "dist/esm/components"
+)
+
+// @medusajs/icons file → Hugeicons name
+const CORE = {
+  "ellipsis-horizontal": "MoreHorizontalIcon",
+  "ellipsis-vertical": "MoreVerticalIcon",
+  "magnifying-glass": "Search01Icon",
+  plus: "Add01Icon",
+  "plus-mini": "Add01Icon",
+  minus: "MinusSignIcon",
+  "minus-mini": "MinusSignIcon",
+  "x-mark": "Cancel01Icon",
+  "x-mark-mini": "Cancel01Icon",
+  trash: "Delete02Icon",
+  "pencil-square": "PencilEdit02Icon",
+  "chevron-up-down": "UnfoldMoreIcon",
+  "chevron-down": "ArrowDown01Icon",
+  "chevron-down-mini": "ArrowDown01Icon",
+  "chevron-right": "ArrowRight01Icon",
+  "chevron-right-mini": "ArrowRight01Icon",
+  "chevron-left": "ArrowLeft01Icon",
+  "chevron-left-mini": "ArrowLeft01Icon",
+  "chevron-up": "ArrowUp01Icon",
+  "arrow-left": "ArrowLeft02Icon",
+  "arrow-right": "ArrowRight02Icon",
+  "arrow-long-right": "ArrowRight02Icon",
+  adjustments: "SlidersHorizontalIcon",
+  funnel: "FilterHorizontalIcon",
+  "descending-sorting": "Sorting05Icon",
+  "ascending-sorting": "Sorting01Icon",
+  "arrow-up-right-on-box": "LinkSquare02Icon",
+  "square-two-stack": "Copy01Icon",
+  "information-circle": "InformationCircleIcon",
+  "exclamation-circle": "AlertCircleIcon",
+  "question-mark-circle": "HelpCircleIcon",
+  calendar: "Calendar03Icon",
+  photo: "Image01Icon",
+  "arrow-path": "RefreshIcon",
+  "cog-six-tooth": "Settings02Icon",
+  user: "UserIcon",
+  users: "UserMultiple02Icon",
+  "building-storefront": "Store01Icon",
+  buildings: "Building03Icon",
+  tag: "Tag01Icon",
+  "receipt-percent": "DiscountIcon",
+  "currency-dollar": "Money03Icon",
+  cash: "Money03Icon",
+  "credit-card": "CreditCardIcon",
+  "globe-europe": "Globe02Icon",
+  "map-pin": "Location01Icon",
+  envelope: "Mail01Icon",
+  phone: "SmartPhone01Icon",
+  eye: "ViewIcon",
+  "eye-slash": "ViewOffIcon",
+  link: "Link01Icon",
+  check: "Tick02Icon",
+  "check-mini": "Tick02Icon",
+  "arrow-down-tray": "Download04Icon",
+  "arrow-up-tray": "Upload04Icon",
+  "cloud-arrow-up": "CloudUploadIcon",
+  clock: "Clock01Icon",
+  sparkles: "SparklesIcon",
+  "shopping-cart": "ShoppingCart01Icon",
+  "shopping-bag": "ShoppingBag01Icon",
+  folder: "Folder01Icon",
+  "document-text": "File01Icon",
+  key: "Key01Icon",
+  "arrow-uturn-left": "Undo02Icon",
+  swatch: "PaintBoardIcon",
+  channels: "WorkflowSquare03Icon",
+  "squares-plus": "DashboardSquareAddIcon",
+  "truck-fast": "DeliveryTruck01Icon",
+  "flying-box": "PackageDeliveredIcon",
+  "archive-box": "ArchiveIcon",
+  share: "Share08Icon",
+  "shield-check": "SecurityCheckIcon",
+  "server-stack": "DatabaseIcon",
+  "circle-stack": "DatabaseIcon",
+  "computer-desktop": "ComputerIcon",
+  language: "LanguageSkillIcon",
+  "arrow-right-on-rectangle": "Logout01Icon",
+  "book-open": "BookOpen01Icon",
+  "command-line": "CommandLineIcon",
+  "bell-alert": "Notification03Icon",
+  sun: "Sun03Icon",
+  moon: "Moon02Icon",
+  bolt: "FlashIcon",
+  gift: "GiftIcon",
+  "arrows-pointing-out": "ArrowExpand01Icon",
+  component: "PuzzleIcon",
+  "academic-cap": "MortarboardIcon",
+}
+
+const scope = `:is(#medusa, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper])`
+css += `/* ---- Medusa core page icons (fingerprinted by path) ---- */\n\n`
+const seen = new Set()
+for (const [file, name] of Object.entries(CORE)) {
+  let src
+  try {
+    src = readFileSync(resolve(medusaIconsDir, `${file}.js`), "utf8")
+  } catch {
+    console.warn("skip (no medusa icon):", file)
+    continue
+  }
+  const data = icons[name]
+  if (!data) {
+    console.warn("skip (no hugeicon):", name)
+    continue
+  }
+  const d = src.match(/\bd: "([^"]+)"/)?.[1]
+  if (!d || seen.has(d)) continue
+  seen.add(d)
+  const svgSel = `${scope} svg:has(path[d="${d}"]):not([data-theme-preview-canvas] svg)`
+  css += `${svgSel} {\n  --myshop-hi: ${uri(toSvg(data))};\n  background-color: currentColor;\n  -webkit-mask: var(--myshop-hi) center / 100% 100% no-repeat;\n  mask: var(--myshop-hi) center / 100% 100% no-repeat;\n}\n`
+  css += `${svgSel} > * { visibility: hidden; }\n\n`
+}
+
 writeFileSync(out, css)
 console.log("wrote", out)

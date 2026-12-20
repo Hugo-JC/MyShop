@@ -1,33 +1,99 @@
 /**
- * MyShop shell extras for Medusa's built-in sidebar, which has no widget zone.
- * Mounted once from the admin entry (see medusa-config.ts). Each extra renders
- * into its own container, so React-owned Medusa DOM is never changed.
+ * MyShop shell extras for Medusa's built-in layout, which has no widget zone
+ * for the rail, the auth screens or a floating toolbar. Mounted once from the
+ * admin entry (see medusa-config.ts). Each extra renders into its own
+ * container, so React-owned Medusa DOM is never changed (the only touch is a
+ * `title` attribute on collapsed-rail links, for the native tooltip).
  */
+import type { ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
+import { AuthBrand, AuthFooter } from "./auth-chrome"
+import { QuickBar } from "./quick-bar"
 import { SidebarPlanCard } from "./sidebar-plan-card"
 
-const CONTAINER_ID = "myshop-sidebar-plan"
-let root: Root | null = null
+const roots = new Map<string, Root>()
 
-function mount() {
-  const footer = document.querySelector<HTMLElement>(
-    "#medusa aside > div > div.sticky.bottom-0"
-  )
-  if (!footer || document.getElementById(CONTAINER_ID)) return
-
+/** Render `node` into a container with `id`, created under `parent` if missing. */
+function ensure(
+  id: string,
+  parent: Element | null,
+  node: ReactNode,
+  where: "prepend" | "append" = "append"
+) {
+  const existing = document.getElementById(id)
+  if (existing && parent?.contains(existing)) return
+  if (existing) {
+    roots.get(id)?.unmount()
+    roots.delete(id)
+    existing.remove()
+  }
+  if (!parent) return
   const host = document.createElement("div")
-  host.id = CONTAINER_ID
-  footer.prepend(host)
-  root?.unmount()
-  root = createRoot(host)
-  root.render(<SidebarPlanCard />)
+  host.id = id
+  if (where === "prepend") parent.prepend(host)
+  else parent.append(host)
+  const root = createRoot(host)
+  roots.set(id, root)
+  root.render(node)
+}
+
+function unmount(id: string) {
+  const el = document.getElementById(id)
+  if (!el) return
+  roots.get(id)?.unmount()
+  roots.delete(id)
+  el.remove()
+}
+
+function sync() {
+  const inSettings = window.location.pathname.startsWith("/app/settings")
+
+  // 1. Pro plan card in the main rail footer (not in the Settings rail)
+  const footer = inSettings
+    ? null
+    : document.querySelector<HTMLElement>("#medusa aside > div > div.sticky.bottom-0")
+  if (footer) ensure("myshop-sidebar-plan", footer, <SidebarPlanCard />, "prepend")
+  else unmount("myshop-sidebar-plan")
+
+  // 2. Auth screens: brand mark + help/legal footer
+  const authStage = document.querySelector("#medusa div.min-h-dvh.w-dvw")
+  if (authStage) {
+    ensure("myshop-auth-brand", authStage, <AuthBrand />, "prepend")
+    ensure("myshop-auth-footer", authStage, <AuthFooter />)
+  } else {
+    unmount("myshop-auth-brand")
+    unmount("myshop-auth-footer")
+  }
+
+  // 3. Floating quick bar inside the app shell
+  const shell = document.querySelector("#medusa aside")
+  if (shell && !authStage) ensure("myshop-quick-bar", document.body, <QuickBar />)
+  else unmount("myshop-quick-bar")
+
+  // 4. Collapsed rail: native tooltips with each link's label
+  document
+    .querySelectorAll<HTMLAnchorElement>("#medusa aside nav a[href]:not([title])")
+    .forEach((a) => {
+      const label = a.textContent?.trim()
+      if (label) a.title = label
+    })
 }
 
 if (typeof window !== "undefined") {
-  const observer = new MutationObserver(() => mount())
+  let scheduled = false
+  const schedule = () => {
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      sync()
+    })
+  }
+  const observer = new MutationObserver(schedule)
   const start = () => {
-    mount()
+    sync()
     observer.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener("popstate", schedule)
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start, { once: true })

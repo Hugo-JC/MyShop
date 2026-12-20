@@ -16,7 +16,8 @@
     "confirm": "Confirmar",
     "close": "Fechar",
     "continue": "Continuar",
-    "clearFilters": "Limpar filtros"
+    "clearFilters": "Limpar filtros",
+    "continueWithEmail": "Continuar com e-mail"
   },
   "nav": {
     "home": "Início",
@@ -63,5 +64,27 @@
     "taxRegions": {
       "domain": "Tributos"
     }
+  },
+  "login": {
+    "title": "Iniciar sessão",
+    "hint": "para continuar para o MyShop Admin",
+    "forgotPassword": "Esqueceu-se da palavra-passe? <0>Repor</0>"
+  },
+  "invite": {
+    "title": "Criar a sua conta",
+    "hint": "Aceite o convite para gerir a loja no MyShop",
+    "alreadyHaveAccount": "Já tem conta? <0>Iniciar sessão</0>",
+    "successTitle": "A sua conta está pronta",
+    "successHint": "Já pode começar a usar o MyShop Admin.",
+    "successAction": "Abrir o MyShop Admin",
+    "backToLogin": "Voltar ao início de sessão",
+    "invalidTokenTitle": "Este convite já não é válido",
+    "invalidTokenHint": "Peça um novo convite ao administrador da loja.",
+    "invalidInvite": "O convite é inválido ou expirou."
+  },
+  "resetPassword": {
+    "title": "Repor palavra-passe",
+    "hint": "Indique o seu e-mail e enviamos as instruções para criar uma nova palavra-passe.",
+    "backToLogin": "<0>Voltar ao início de sessão</0>"
   }
 }

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeft } from "../icons"
+import { AlertCircle, ArrowLeft } from "../icons"
 import { Link } from "react-router-dom"
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"
@@ -38,32 +38,29 @@ export const PageHeader = ({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {dirty && onSave && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--myshop-surface-selected)] px-4 py-2.5 text-[var(--fg-base)] shadow-[var(--elevation-card-rest)]">
-          <span className="text-[13px] font-medium">
+        <div className="myshop-savebar" role="region" aria-label="Alterações por guardar">
+          <span className="myshop-savebar__label">
+            <AlertCircle width={16} height={16} aria-hidden="true" />
             Alterações por guardar
           </span>
-          <div className="flex items-center gap-2">
-            {onDiscard && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={onDiscard}
-                disabled={saving}
-              >
-                Descartar
-              </Button>
-            )}
-            <Button
+          {onDiscard && (
+            <button
               type="button"
-              variant="primary"
-              size="sm"
-              onClick={onSave}
-              loading={saving}
+              className="myshop-savebar__btn myshop-savebar__btn--ghost"
+              onClick={onDiscard}
+              disabled={saving}
             >
-              {saving ? "A guardar..." : "Guardar"}
-            </Button>
-          </div>
+              Descartar
+            </button>
+          )}
+          <button
+            type="button"
+            className="myshop-savebar__btn myshop-savebar__btn--primary"
+            onClick={onSave}
+            disabled={saving}
+          >
+            {saving ? "A guardar..." : "Guardar"}
+          </button>
         </div>
       )}
 
