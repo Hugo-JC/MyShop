@@ -571,6 +571,47 @@
   color: var(--myshop-shell-text-muted);
 }
 
+/* MyShop brand above the search field (shell/sidebar-brand.tsx) */
+#myshop-sidebar-brand,
+#myshop-sidebar-brand-drawer {
+  padding: 14px 12px 12px;
+}
+
+#medusa aside a.myshop-sidebar-brand,
+[role="dialog"] aside a.myshop-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 2px;
+  border-radius: 10px;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+#medusa aside a.myshop-sidebar-brand:hover,
+[role="dialog"] aside a.myshop-sidebar-brand:hover {
+  background-color: transparent;
+  color: #ffffff;
+}
+
+.myshop-sidebar-brand__mark {
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+
+#medusa aside .myshop-sidebar-brand__word,
+[role="dialog"] aside .myshop-sidebar-brand__word {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
 /* Hide the dotted dividers on the dark rail */
 #medusa aside div.h-px.w-full {
   background-image: none;
@@ -739,7 +780,7 @@
    ============================================================================ */
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) {
-  --login-canvas: #0d1614;
+  --login-canvas: #07111c;
   --login-card: #ffffff;
   --login-ink: #1a1a1a;
   --login-ink-soft: #303030;
@@ -749,8 +790,8 @@
   padding: 92px 20px 112px;
   background-color: var(--login-canvas);
   background-image:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(13, 22, 20, 0) 55%),
-    radial-gradient(100% 75% at 50% 100%, rgba(0, 0, 0, 0.42) 0%, rgba(13, 22, 20, 0) 72%);
+    radial-gradient(92% 64% at 50% 108%, rgba(30, 118, 176, 0.62) 0%, rgba(22, 92, 140, 0.34) 34%, rgba(7, 17, 28, 0) 70%),
+    radial-gradient(120% 80% at 50% 0%, rgba(111, 163, 212, 0.12) 0%, rgba(7, 17, 28, 0) 56%);
   background-repeat: no-repeat;
   color: #f6f6f7;
   font-family: var(--font-sans);
@@ -762,8 +803,9 @@
   display: none;
 }
 
-/* Inner column: headline sits on the canvas, the form sits in the sheet below */
-#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div {
+/* Inner column: headline sits on the canvas, the form sits in the sheet below.
+   The login chrome is also a direct child div, so it must stay out of this rule. */
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div:not(#myshop-login-chrome) {
   width: 100%;
   max-width: 380px;
   margin: 0;
@@ -794,7 +836,7 @@
   margin-top: 10px;
   font-size: 15px;
   line-height: 1.5;
-  color: #b9c4c1;
+  color: #b4c6da;
   text-align: center;
   text-wrap: balance;
 }
@@ -807,6 +849,9 @@
   border-radius: 20px;
   box-shadow: 0 30px 70px -22px rgba(0, 0, 0, 0.6);
   color: var(--login-ink-soft);
+  /* The white sheet opts out of the admin's dark scheme so Chrome autofill and
+     native controls stay light instead of painting olive fields. */
+  color-scheme: light;
 }
 
 /* When a forgot-password row follows, the two parts read as one sheet */
@@ -822,6 +867,7 @@
   gap: 12px;
   background-color: transparent;
   box-shadow: none;
+  color-scheme: light;
 }
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form > div:first-child {
@@ -866,6 +912,18 @@
   box-shadow: inset 0 0 0 1.5px var(--login-ink);
 }
 
+/* Saved credentials must look identical to typed values (no autofill tint) */
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form input:-webkit-autofill,
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form input:-webkit-autofill:hover,
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form input:-webkit-autofill:focus,
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--login-ink);
+  caret-color: var(--login-ink);
+  -webkit-box-shadow: inset 0 0 0 1000px #ffffff, inset 0 0 0 1px #c9c9c9;
+  box-shadow: inset 0 0 0 1000px #ffffff, inset 0 0 0 1px #c9c9c9;
+  transition: background-color 600000s 0s ease 0s;
+}
+
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) form div.absolute.bottom-0.right-0 {
   top: 0;
   width: 46px;
@@ -895,7 +953,8 @@
   background-color: var(--login-ink);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  /* Beats `.bg-ui-button-inverted`'s dark-theme foreground (#1a1a1a) on this dark pill */
+  color: #ffffff !important;
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
@@ -1029,29 +1088,18 @@
 }
 
 .myshop-login-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  border-radius: 9px;
-  background-color: #2fa36b;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.35);
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1;
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 38px;
 }
 
 .myshop-login-brand-word {
   color: #ffffff;
   font-family: var(--font-display);
   font-size: 23px;
-  font-style: italic;
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
@@ -1092,7 +1140,7 @@
   margin: 0;
   font-size: 12.5px;
   line-height: 1.55;
-  color: #9fb0ab;
+  color: #9db3c9;
   text-wrap: pretty;
 }
 
@@ -1901,15 +1949,10 @@ html {
 }
 
 .myshop-auth-brand__mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--myshop-brand);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(34, 101, 158, 0.45);
-  font-size: 16px;
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 34px;
 }
 
 .myshop-auth-footer {

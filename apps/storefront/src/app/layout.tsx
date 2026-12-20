@@ -8,6 +8,14 @@ const GOOGLE_FONTS_HREF =
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
+  icons: {
+    icon: [
+      { url: "/images/brand/myshop-icon-dark.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/favicon.ico",
+  },
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {

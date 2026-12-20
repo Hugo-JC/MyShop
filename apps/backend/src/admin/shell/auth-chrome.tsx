@@ -1,11 +1,17 @@
-/** Brand mark (top-left) and help/legal footer for the login, invite and
+import { ADMIN_LOGO_URL } from "./sidebar-brand"
+
+/** Brand mark (top-left) and help/legal footer for the invite and
  *  reset-password screens, rendered into their own containers. */
 export const AuthBrand = () => (
   <a className="myshop-auth-brand" href="/app/login" aria-label="MyShop">
-    <span className="myshop-auth-brand__mark" aria-hidden="true">
-      M
-    </span>
-    <span>myshop</span>
+    <img
+      className="myshop-auth-brand__mark"
+      src={ADMIN_LOGO_URL}
+      alt=""
+      width={34}
+      height={34}
+    />
+    <span>MyShop</span>
   </a>
 )
 

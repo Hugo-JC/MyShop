@@ -10,6 +10,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { AuthBrand, AuthFooter } from "./auth-chrome"
 import { LoginChrome } from "./login-chrome"
 import { QuickBar } from "./quick-bar"
+import { SidebarBrand } from "./sidebar-brand"
 import { SidebarPlanCard } from "./sidebar-plan-card"
 
 const roots = new Map<string, Root>()
@@ -56,6 +57,17 @@ function sync() {
     : document.querySelector<HTMLElement>("#medusa aside > div > div.sticky.bottom-0")
   if (footer) ensure("myshop-sidebar-plan", footer, <SidebarPlanCard />, "prepend")
   else unmount("myshop-sidebar-plan")
+
+  // 1b. MyShop logo above Medusa's search field in the rail and mobile drawer
+  const sidebarNav = document.querySelector<HTMLElement>("#medusa aside nav > div")
+  if (sidebarNav) ensure("myshop-sidebar-brand", sidebarNav, <SidebarBrand />, "prepend")
+  else unmount("myshop-sidebar-brand")
+  const drawerNav = document.querySelector<HTMLElement>('[role="dialog"] aside nav > div')
+  if (drawerNav) {
+    ensure("myshop-sidebar-brand-drawer", drawerNav, <SidebarBrand />, "prepend")
+  } else {
+    unmount("myshop-sidebar-brand-drawer")
+  }
 
   // 2. Auth screens: the login page gets the MyShop login chrome (wordmark +
   //    help/legal footer); invite and reset-password keep the admin chrome.
