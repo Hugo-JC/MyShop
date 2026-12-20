@@ -27,7 +27,7 @@
     --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --myshop-shell-active-text: #ffffff;
     /* Soft solid-blue glow rising from the bottom of the rail (reference gradient) */
-    --myshop-shell-glow: radial-gradient(70% 55% at 8% 100%, rgba(30, 118, 176, 0.95) 0%, rgba(20, 84, 128, 0.6) 35%, rgba(10, 10, 10, 0) 72%), radial-gradient(60% 40% at 60% 100%, rgba(22, 92, 140, 0.45) 0%, rgba(10, 10, 10, 0) 70%);
+    --myshop-shell-glow: linear-gradient(to top, rgba(30, 118, 176, 0.9) 0%, rgba(22, 92, 140, 0.55) 16%, rgba(14, 52, 82, 0.22) 34%, rgba(10, 10, 10, 0) 52%), radial-gradient(80% 38% at 12% 100%, rgba(44, 140, 204, 0.45) 0%, rgba(10, 10, 10, 0) 70%);
 
     /* Pure white workspace canvas */
     --myshop-admin-bg: #ffffff;
@@ -203,7 +203,7 @@
     --myshop-shell-active: #222222;
     --myshop-shell-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --myshop-shell-active-text: #ffffff;
-    --myshop-shell-glow: radial-gradient(70% 55% at 8% 100%, rgba(26, 104, 158, 0.85) 0%, rgba(18, 74, 114, 0.5) 35%, rgba(7, 7, 7, 0) 72%), radial-gradient(60% 40% at 60% 100%, rgba(20, 84, 128, 0.38) 0%, rgba(7, 7, 7, 0) 70%);
+    --myshop-shell-glow: linear-gradient(to top, rgba(26, 104, 158, 0.82) 0%, rgba(18, 78, 120, 0.5) 16%, rgba(12, 44, 70, 0.2) 34%, rgba(7, 7, 7, 0) 52%), radial-gradient(80% 38% at 12% 100%, rgba(38, 124, 184, 0.4) 0%, rgba(7, 7, 7, 0) 70%);
 
     --myshop-admin-bg: #141517;
     --myshop-surface: #1b1c1f;
@@ -1194,9 +1194,16 @@ html {
   background: var(--myshop-shell-active);
 }
 
-/* Sticky rail footer must never let the scrolling nav show through it */
+/* Sticky rail footer: opaque so the nav never shows through, but painted with
+   the same viewport-fixed layer-1 gradient, so the blue reaches the bottom
+   edge without a dark band on top of it. */
 #medusa aside > div > div.sticky.bottom-0 {
-  background: linear-gradient(to bottom, rgba(10, 10, 10, 0) 0, rgba(10, 10, 10, 0.92) 18px);
+  background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: 0 0;
+  background-size: 100vw 100vh;
 }
 
 /* ---- Collapsed rail (sidebar toggle on desktop): icon-only, like Shopify ---- */
@@ -2275,4 +2282,113 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
 
 .dark #medusa aside .myshop-account-menu svg {
   color: #b5b5b5;
+}
+
+/* ============================================================================
+   Frame + rail footer pass (Shopify layout)
+   ============================================================================ */
+
+/* Floating sheet: the same 8px gap on top, right and bottom */
+@media (min-width: 1024px) {
+  #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) {
+    align-items: flex-start;
+  }
+
+  #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) > div:last-child {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    min-height: 0;
+    margin: 8px 8px 8px 0;
+    align-self: flex-start;
+  }
+}
+
+/* Footer: store row + bell, divider, promo line, full-width white pill */
+#medusa aside .myshop-rail-footer {
+  gap: 12px;
+  padding: 8px 12px 16px;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card {
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #ffffff;
+  letter-spacing: -0.005em;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__cta,
+#medusa aside #myshop-sidebar-plan .myshop-plan-card__cta {
+  width: 100%;
+  height: 36px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__cta:hover {
+  background: #f1f1f1;
+  color: #1a1a1a;
+}
+
+/* Account menu: theme switch row */
+.myshop-account-menu__theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 40px;
+  padding: 0 4px 0 10px;
+  font-size: 13.5px;
+}
+
+.myshop-theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: #f1f1f1;
+}
+
+.dark .myshop-theme-switch {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#medusa aside .myshop-account-menu .myshop-theme-switch__option {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 9999px;
+}
+
+#medusa aside .myshop-account-menu .myshop-theme-switch__option svg {
+  width: 16px;
+  height: 16px;
+  color: #616161;
+}
+
+#medusa aside .myshop-account-menu .myshop-theme-switch__option[aria-checked="true"] {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+#medusa aside .myshop-account-menu .myshop-theme-switch__option[aria-checked="true"] svg {
+  color: #1a1a1a;
+}
+
+.dark #medusa aside .myshop-account-menu .myshop-theme-switch__option[aria-checked="true"] {
+  background: #3a3a3d;
+}
+
+.dark #medusa aside .myshop-account-menu .myshop-theme-switch__option[aria-checked="true"] svg {
+  color: #ffffff;
 }

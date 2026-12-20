@@ -113,6 +113,9 @@ import {
   AddCircleIcon,
   HelpCircleIcon,
   SourceCodeIcon,
+  BookOpen01Icon,
+  KeyboardIcon,
+  NewReleasesIcon,
 } from "@hugeicons/core-free-icons"
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {
@@ -247,3 +250,6 @@ export const Clock = make(Clock01Icon, "Clock")
 export const PlusCircle = make(AddCircleIcon, "PlusCircle")
 export const HelpCircle = make(HelpCircleIcon, "HelpCircle")
 export const Code = make(SourceCodeIcon, "Code")
+export const BookOpen = make(BookOpen01Icon, "BookOpen")
+export const Keyboard = make(KeyboardIcon, "Keyboard")
+export const Changelog = make(NewReleasesIcon, "Changelog")
