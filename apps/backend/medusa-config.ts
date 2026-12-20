@@ -1,9 +1,24 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
 import { getBackendEnv } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
+
+// The monorepo keeps shared local config (see root .env.example) at the repo
+// root, which Medusa's loader never reads from the backend folder. Load those
+// files too in dev, without overriding anything already in the environment.
+if (process.env.NODE_ENV !== "production" && typeof process.loadEnvFile === "function") {
+  const rootDir = path.resolve(process.cwd(), "../..")
+  for (const file of [".env.development.local", ".env.local", ".env"]) {
+    const envFile = path.join(rootDir, file)
+    if (existsSync(envFile)) {
+      process.loadEnvFile(envFile)
+    }
+  }
+}
 
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(env)

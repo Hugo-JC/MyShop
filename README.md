@@ -47,6 +47,20 @@ Para receber pagamentos online automáticos na loja (**Multicaixa Express** e **
 
 ---
 
+## Início de Sessão do Admin com Google
+
+O painel (`/app`) usa o provedor Google do Medusa. Para ativar o botão **Continuar com Google**:
+
+1. No Google Cloud Console, criar um **ID de cliente OAuth 2.0 (Aplicação Web)**;
+2. Em **URIs de redirecionamento autorizado**, adicionar o URL da página de login do Admin, por exemplo `https://<domínio-do-admin>/app/login?auth_provider=google` (em desenvolvimento: `http://localhost:9000/app/login?auth_provider=google`);
+3. Definir as variáveis de ambiente (`.env` na raiz ou `apps/backend/.env`):
+   - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` — credenciais do cliente OAuth;
+   - `ADMIN_GOOGLE_ALLOWED_EMAILS` e/ou `ADMIN_GOOGLE_ALLOWED_DOMAINS` — contas autorizadas, separadas por vírgulas.
+
+> O fluxo envia o URL da página de login do Admin como `callback_url`; `GOOGLE_CALLBACK_URL` é apenas o valor de recurso do servidor. Sem uma allowlist preenchida, qualquer tentativa de criar ou associar um utilizador admin através do Google é recusada.
+
+---
+
 ## Estrutura do Monorepo
 
 ```text
