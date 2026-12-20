@@ -66,9 +66,16 @@
     }
   },
   "login": {
-    "title": "Iniciar sessão",
-    "hint": "para continuar para o MyShop Admin",
-    "forgotPassword": "Esqueceu-se da palavra-passe? <0>Repor</0>"
+    "title": "Iniciar sessão na MyShop",
+    "hint": "Gere produtos, encomendas e clientes da tua loja.",
+    "forgotPassword": "Esqueceste-te da palavra-passe? <0>Repor</0>"
+  },
+  "auth": {
+    "login": {
+      "or": "ou",
+      "continueWithProvider": "Continuar com {{provider}}",
+      "noProviders": "Ativa o início de sessão com Google para entrares no painel da MyShop."
+    }
   },
   "invite": {
     "title": "Criar a sua conta",

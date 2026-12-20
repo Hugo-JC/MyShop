@@ -1,9 +1,24 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
 import { getBackendEnv } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
+
+// The monorepo keeps shared local config (see root .env.example) at the repo
+// root, which Medusa's loader never reads from the backend folder. Load those
+// files too in dev, without overriding anything already in the environment.
+if (process.env.NODE_ENV !== "production" && typeof process.loadEnvFile === "function") {
+  const rootDir = path.resolve(process.cwd(), "../..")
+  for (const file of [".env.development.local", ".env.local", ".env"]) {
+    const envFile = path.join(rootDir, file)
+    if (existsSync(envFile)) {
+      process.loadEnvFile(envFile)
+    }
+  }
+}
 
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(env)
@@ -92,6 +107,35 @@ if (
             additional_client_config: storageConfig.forcePathStyle
               ? { forcePathStyle: true }
               : undefined,
+          },
+        },
+      ],
+    },
+  })
+}
+
+// Admin sign-in with Google. The admin login page reads its redirect providers
+// from the auth module, so the Google button appears once this is configured.
+if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+  const backendUrl = (env.MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/+$/, "")
+  dynamicModules.push({
+    resolve: "@medusajs/medusa/auth",
+    options: {
+      providers: [
+        // Adding `providers` replaces the default set, so emailpass is re-declared.
+        {
+          resolve: "@medusajs/medusa/auth-emailpass",
+          id: "emailpass",
+        },
+        {
+          resolve: "@medusajs/medusa/auth-google",
+          id: "google",
+          options: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            // The admin sends its own login URL as callback_url; this is the fallback.
+            callbackUrl:
+              env.GOOGLE_CALLBACK_URL || `${backendUrl}/app/login?auth_provider=google`,
           },
         },
       ],

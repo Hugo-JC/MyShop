@@ -8,6 +8,7 @@
 import type { ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { AuthBrand, AuthFooter } from "./auth-chrome"
+import { LoginChrome } from "./login-chrome"
 import { QuickBar } from "./quick-bar"
 import { SidebarPlanCard } from "./sidebar-plan-card"
 
@@ -46,7 +47,8 @@ function unmount(id: string) {
 }
 
 function sync() {
-  const inSettings = window.location.pathname.startsWith("/app/settings")
+  const { pathname } = window.location
+  const inSettings = pathname.startsWith("/app/settings")
 
   // 1. Pro plan card in the main rail footer (not in the Settings rail)
   const footer = inSettings
@@ -55,9 +57,16 @@ function sync() {
   if (footer) ensure("myshop-sidebar-plan", footer, <SidebarPlanCard />, "prepend")
   else unmount("myshop-sidebar-plan")
 
-  // 2. Auth screens: brand mark + help/legal footer
+  // 2. Auth screens: the login page gets the MyShop login chrome (wordmark +
+  //    help/legal footer); invite and reset-password keep the admin chrome.
   const authStage = document.querySelector("#medusa div.min-h-dvh.w-dvw")
-  if (authStage) {
+  const onLogin = pathname.startsWith("/app/login")
+  if (authStage && onLogin) {
+    ensure("myshop-login-chrome", authStage, <LoginChrome />)
+  } else {
+    unmount("myshop-login-chrome")
+  }
+  if (authStage && !onLogin) {
     ensure("myshop-auth-brand", authStage, <AuthBrand />, "prepend")
     ensure("myshop-auth-footer", authStage, <AuthFooter />)
   } else {

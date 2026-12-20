@@ -1,4 +1,5 @@
-import { configureStoreSearch, defineMiddlewares } from "@medusajs/framework/http"
+import { authenticate, configureStoreSearch, defineMiddlewares } from "@medusajs/framework/http"
+import { enforceAdminGoogleAllowlist } from "../lib/admin-google-auth"
 import {
   createRateLimiterMiddleware,
   originGuardMiddleware,
@@ -72,6 +73,14 @@ export default defineMiddlewares({
     {
       matcher: "/auth/*",
       middlewares: [securityHeadersMiddleware, authRateLimiter],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/google/user",
+      middlewares: [
+        authenticate("user", "bearer", { allowUnregistered: true, requireMfa: false }),
+        enforceAdminGoogleAllowlist,
+      ],
     },
     {
       matcher: "/store/products*",

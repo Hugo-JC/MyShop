@@ -121,6 +121,14 @@ const EnvSchema = z.object({
   MEILISEARCH_HOST: z.string().trim().optional(),
   MEILISEARCH_API_KEY: z.string().trim().optional(),
   MEILISEARCH_PRODUCT_INDEX: z.string().trim().default("product"),
+
+  // Admin — início de sessão com Google (apenas contas permitidas)
+  MEDUSA_BACKEND_URL: z.string().trim().optional(),
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  GOOGLE_CALLBACK_URL: z.string().trim().optional(),
+  ADMIN_GOOGLE_ALLOWED_EMAILS: z.string().trim().optional(),
+  ADMIN_GOOGLE_ALLOWED_DOMAINS: z.string().trim().optional(),
 })
 
 export type BackendEnv = z.infer<typeof EnvSchema>
