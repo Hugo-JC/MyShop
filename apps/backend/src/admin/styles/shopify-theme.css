@@ -1165,3 +1165,1114 @@ html {
 #medusa aside #myshop-sidebar-plan .myshop-plan-card__icon {
   color: #f5c451;
 }
+
+/* ============================================================================
+   Shopify details pass (Dec 20 references)
+   Preferências / Páginas / Contacto / login screens
+   ============================================================================ */
+
+/* ---- Sidebar sub-items: muted grey, single line, soft active pill ---- */
+#medusa aside a.pl-\[34px\],
+[role="dialog"] aside a.pl-\[34px\] {
+  color: var(--myshop-shell-text-muted);
+  min-height: 30px;
+}
+
+#medusa aside a.pl-\[34px\] p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#medusa aside a.pl-\[34px\]:hover {
+  color: var(--myshop-shell-active-text);
+}
+
+#medusa aside a.pl-\[34px\][aria-current="page"],
+#medusa aside a.pl-\[34px\].shadow-elevation-card-rest {
+  color: var(--myshop-shell-active-text);
+  background: var(--myshop-shell-active);
+}
+
+/* Sticky rail footer must never let the scrolling nav show through it */
+#medusa aside > div > div.sticky.bottom-0 {
+  background: linear-gradient(to bottom, rgba(10, 10, 10, 0) 0, rgba(10, 10, 10, 0.92) 18px);
+}
+
+/* ---- Collapsed rail (sidebar toggle on desktop): icon-only, like Shopify ---- */
+@media (min-width: 1024px) {
+  #medusa div.hidden.h-screen.border-e:has(> aside):not(.lg\:flex) {
+    display: flex;
+    width: 64px;
+    border: 0;
+    background: transparent;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside {
+    overflow-x: hidden;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside :is(p, kbd, ul, [role="separator"]),
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside :is(button, a) > div:has(> p),
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) #myshop-sidebar-plan {
+    display: none !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside :is(a, button) {
+    justify-content: center;
+    width: 40px;
+    min-height: 36px;
+    margin-inline: auto;
+    padding: 0 !important;
+    grid-template-columns: 24px !important;
+    border-radius: 12px;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside :is(a, button) > svg:last-child:not(:first-child) {
+    display: none;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside .px-3,
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside .p-3 {
+    padding-inline: 12px;
+  }
+}
+
+/* ---- Buttons: Shopify pills (Duplicar, Visualizar, + Página, Salvar) ---- */
+#medusa :is(main, header) button.transition-fg.rounded-md:not([role="tab"]):not([role="menuitem"]):not([role="radio"]):not([role="checkbox"]):not([role="combobox"]),
+#medusa :is(main, header) a.transition-fg.rounded-md.shadow-buttons-neutral,
+#medusa > div > div.relative.flex.h-screen > div:last-child > div:first-child button.transition-fg.rounded-md,
+[role="dialog"] button.transition-fg.rounded-md:not([role="tab"]):not([role="radio"]):not([role="checkbox"]):not([role="combobox"]),
+[role="alertdialog"] button.transition-fg.rounded-md,
+[role="alertdialog"] button {
+  border-radius: var(--radius-pill) !important;
+}
+
+#medusa main button.transition-fg.rounded-md.txt-compact-small-plus:not([role]),
+[role="dialog"] button.transition-fg.rounded-md.txt-compact-small-plus:not([role]) {
+  padding-inline: 14px;
+}
+
+/* Icon buttons ("…", ↑ ↓, close): circles */
+#medusa button.transition-fg.h-7.w-7,
+#medusa button.transition-fg.size-7,
+#medusa button.transition-fg.h-8.w-8,
+[role="dialog"] button.transition-fg.h-7.w-7,
+[role="dialog"] button.transition-fg.size-7 {
+  border-radius: var(--radius-pill) !important;
+}
+
+/* ---- Inputs: 12px corners, crisp 2px charcoal focus ring (Shopify) ---- */
+#medusa :is(input, textarea).rounded-md,
+[role="dialog"] :is(input, textarea).rounded-md,
+#medusa button[role="combobox"],
+[role="dialog"] button[role="combobox"],
+#medusa .shadow-borders-base.rounded-md:has(> input),
+[role="dialog"] .shadow-borders-base.rounded-md:has(> input) {
+  border-radius: 12px;
+}
+
+#medusa :is(input, textarea):focus-visible,
+[role="dialog"] :is(input, textarea):focus-visible {
+  box-shadow: 0 0 0 1px var(--myshop-text-strong), 0 0 0 3px rgba(48, 48, 48, 0.08) !important;
+}
+
+/* ---- Switches: black track, white thumb (Shopify toggles) ---- */
+#medusa button[role="switch"],
+[role="dialog"] button[role="switch"] {
+  border-radius: var(--radius-pill);
+}
+
+#medusa button[role="switch"][data-state="checked"],
+[role="dialog"] button[role="switch"][data-state="checked"] {
+  background-color: var(--myshop-text-strong);
+}
+
+.dark #medusa button[role="switch"][data-state="checked"],
+.dark [role="dialog"] button[role="switch"][data-state="checked"] {
+  background-color: #f1f1f1;
+}
+
+/* ---- Radios: thick charcoal ring when selected (Visível / Oculto) ---- */
+#medusa button[role="radio"]:not(.rounded-lg) [data-state="checked"],
+[role="dialog"] button[role="radio"] > span[data-state="checked"],
+[role="dialog"] button[role="radio"] .shadow-borders-interactive-with-shadow,
+#medusa button[role="radio"] .shadow-borders-interactive-with-shadow {
+  background: var(--bg-base) !important;
+  box-shadow: inset 0 0 0 4.5px var(--myshop-text-strong) !important;
+  border-radius: 9999px;
+}
+
+#medusa button[role="radio"] .shadow-borders-interactive-with-shadow > *,
+[role="dialog"] button[role="radio"] .shadow-borders-interactive-with-shadow > * {
+  display: none;
+}
+
+/* ---- Tables: soft grey header row with rounded ends ---- */
+#medusa main table:not([data-theme-preview-canvas] table) thead th:first-child {
+  border-start-start-radius: 10px;
+  border-end-start-radius: 10px;
+}
+
+#medusa main table:not([data-theme-preview-canvas] table) thead th:last-child {
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+}
+
+#medusa main table:not([data-theme-preview-canvas] table) thead tr {
+  border-bottom: 0;
+}
+
+/* ---- Popovers & menus: rounder (Shopify account popover = 20px) ---- */
+[role="listbox"],
+[data-radix-popper-content-wrapper] > [role="menu"],
+[data-radix-popper-content-wrapper] > .shadow-elevation-flyout {
+  border-radius: 16px !important;
+  padding: 6px;
+}
+
+[role="menuitem"],
+[role="listbox"] [role="option"] {
+  border-radius: 10px !important;
+}
+
+/* ============================================================================
+   Auth screens (login, invite, reset password) — dark stage, white card
+   ============================================================================ */
+
+#medusa div.min-h-dvh.w-dvw {
+  position: relative;
+  padding: 96px 16px 120px;
+  background-color: #070b0b;
+  background-image:
+    radial-gradient(60% 55% at 50% 42%, rgba(26, 58, 64, 0.55) 0%, rgba(7, 11, 11, 0) 70%),
+    radial-gradient(70% 45% at 50% 115%, rgba(30, 118, 176, 0.38) 0%, rgba(7, 11, 11, 0) 70%);
+  background-size: 100% 100%;
+  background-position: center;
+}
+
+/* The card */
+#medusa div.min-h-dvh.w-dvw > div {
+  width: 100%;
+  max-width: 420px !important;
+  margin: 0;
+  padding: 36px 36px 32px;
+  align-items: stretch !important;
+  border-radius: 28px;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+/* Medusa's logo tile → hidden (our brand mark lives top-left) */
+#medusa div.min-h-dvh.w-dvw > div > span.rounded-xl:first-child,
+#medusa div.min-h-dvh.w-dvw > div > div:first-child:has(> span.rounded-xl),
+#medusa div.min-h-dvh.w-dvw > div > .relative.h-\[50px\] {
+  display: none !important;
+}
+
+/* Title block: left-aligned, Shopify "Escolha uma conta" */
+#medusa div.min-h-dvh.w-dvw > div > div:has(> h1),
+#medusa div.min-h-dvh.w-dvw div.mb-4:has(> h1),
+#medusa div.min-h-dvh.w-dvw div.gap-y-1:has(> h1) {
+  align-items: flex-start !important;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+#medusa div.min-h-dvh.w-dvw h1 {
+  font-family: var(--font-sans);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  text-align: left !important;
+  color: #1a1a1a;
+}
+
+#medusa div.min-h-dvh.w-dvw h1 + p,
+#medusa div.min-h-dvh.w-dvw div:has(> h1) > p {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left !important;
+  color: #616161;
+}
+
+#medusa div.min-h-dvh.w-dvw :is(form, .bg-ui-bg-base) {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+#medusa div.min-h-dvh.w-dvw form {
+  gap: 12px !important;
+}
+
+#medusa div.min-h-dvh.w-dvw form > div.flex-col.gap-y-1,
+#medusa div.min-h-dvh.w-dvw form > div.flex-col.gap-y-2 {
+  gap: 10px;
+}
+
+#medusa div.min-h-dvh.w-dvw form label:empty {
+  display: none;
+}
+
+/* Tall, soft fields */
+#medusa div.min-h-dvh.w-dvw input {
+  height: 52px;
+  padding-inline: 16px;
+  border-radius: 14px !important;
+  font-size: 15px;
+  background-color: #ffffff !important;
+  box-shadow: inset 0 0 0 1px #c9c9c9 !important;
+  transition: box-shadow 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw input::placeholder {
+  color: #6b6b6b;
+}
+
+#medusa div.min-h-dvh.w-dvw input:hover {
+  box-shadow: inset 0 0 0 1px #8a8a8a !important;
+}
+
+#medusa div.min-h-dvh.w-dvw input:focus,
+#medusa div.min-h-dvh.w-dvw input:focus-visible {
+  box-shadow: inset 0 0 0 2px #1a1a1a !important;
+}
+
+/* Password field wrapper (eye toggle) */
+#medusa div.min-h-dvh.w-dvw div.relative:has(> input[type="password"], > input[autocomplete="current-password"]) button,
+#medusa div.min-h-dvh.w-dvw div.relative:has(> input) > div.absolute button {
+  border-radius: 9999px !important;
+}
+
+#medusa div.min-h-dvh.w-dvw div.relative:has(> input) > div.absolute {
+  inset-inline-end: 8px;
+  border: 0 !important;
+}
+
+/* Primary: black pill with a soft top sheen (Continuar com e-mail) */
+#medusa div.min-h-dvh.w-dvw button[type="submit"],
+#medusa div.min-h-dvh.w-dvw form + button,
+#medusa div.min-h-dvh.w-dvw button.bg-ui-button-inverted {
+  height: 48px;
+  margin-top: 4px;
+  border-radius: 9999px !important;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff !important;
+  background: radial-gradient(60% 120% at 50% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 60%), #0f0f0f !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  transition: transform 120ms ease, background-color 150ms ease;
+}
+
+#medusa div.min-h-dvh.w-dvw button[type="submit"]::after {
+  display: none;
+}
+
+#medusa div.min-h-dvh.w-dvw button[type="submit"]:hover {
+  background: radial-gradient(60% 120% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 60%), #1f1f1f !important;
+}
+
+#medusa div.min-h-dvh.w-dvw button[type="submit"]:active {
+  transform: translateY(1px);
+}
+
+/* Secondary pill (e.g. "Voltar ao login") */
+#medusa div.min-h-dvh.w-dvw a.shadow-buttons-neutral,
+#medusa div.min-h-dvh.w-dvw button.shadow-buttons-neutral {
+  height: 44px;
+  border-radius: 9999px !important;
+}
+
+/* "Esqueceu-se da palavra-passe? Repor" + other footer links */
+#medusa div.min-h-dvh.w-dvw > div > span.txt-small,
+#medusa div.min-h-dvh.w-dvw > div > div > span.txt-small {
+  display: block;
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: #616161;
+}
+
+#medusa div.min-h-dvh.w-dvw a.text-ui-fg-interactive,
+#medusa div.min-h-dvh.w-dvw span.txt-small a {
+  color: #1a1a1a;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Dotted dividers inside the card */
+#medusa div.min-h-dvh.w-dvw .border-dotted {
+  border-style: solid;
+  border-color: #ebebeb;
+}
+
+/* Errors */
+#medusa div.min-h-dvh.w-dvw [role="alert"],
+#medusa div.min-h-dvh.w-dvw .bg-ui-bg-base.items-center.p-2 {
+  border-radius: 14px;
+}
+
+/* Brand mark (top-left) + legal footer, mounted by shell/auth-chrome.tsx */
+.myshop-auth-brand {
+  position: absolute;
+  top: 36px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.myshop-auth-brand__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--myshop-brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(34, 101, 158, 0.45);
+  font-size: 16px;
+}
+
+.myshop-auth-footer {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.myshop-auth-footer a {
+  color: #ffffff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.myshop-auth-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.myshop-auth-footer__help {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .myshop-auth-brand {
+    top: 20px;
+    left: 20px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw {
+    padding-top: 80px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw > div {
+    padding: 28px 22px 24px;
+    border-radius: 24px;
+  }
+}
+
+/* ============================================================================
+   Contextual save bar (shared/page-header.tsx) — floating dark pill, top centre
+   ============================================================================ */
+.myshop-savebar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 9999px;
+  background: #1a1a1a;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+  animation: myshop-savebar-in 180ms ease-out;
+  font-family: var(--font-sans);
+}
+
+@media (min-width: 1024px) {
+  .myshop-savebar {
+    left: calc(50% + 120px);
+  }
+}
+
+.myshop-savebar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.myshop-savebar__btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.myshop-savebar__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.myshop-savebar__btn--ghost {
+  background: #333333;
+  color: #ffffff;
+}
+
+.myshop-savebar__btn--ghost:hover {
+  background: #404040;
+}
+
+.myshop-savebar__btn--primary {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+.myshop-savebar__btn--primary:hover {
+  background: #ebebeb;
+}
+
+.myshop-savebar__btn:focus-visible {
+  outline: 2px solid #6fa3d4;
+  outline-offset: 2px;
+}
+
+@keyframes myshop-savebar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .myshop-savebar {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Quick bar (shell/quick-bar.tsx) — floating pill at the bottom of the sheet
+   ============================================================================ */
+#myshop-quick-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 1024px) {
+  #myshop-quick-bar {
+    left: calc(50% + 120px);
+  }
+
+  body:has(#medusa div.hidden.h-screen.border-e:not(.lg\:flex)) #myshop-quick-bar,
+  body:has(#medusa div.hidden.h-screen.border-e:not(.lg\:flex)) .myshop-savebar {
+    left: calc(50% + 32px);
+  }
+}
+
+@media (max-width: 1023px) {
+  #myshop-quick-bar {
+    display: none;
+  }
+}
+
+/* Hide while a modal/drawer is open or on auth screens */
+body:has([role="dialog"][data-state="open"]:not(:has(aside))) #myshop-quick-bar,
+body:has([role="alertdialog"]) #myshop-quick-bar,
+body:has(#medusa div.min-h-dvh.w-dvw) #myshop-quick-bar,
+body:has([data-theme-editor-shell]) #myshop-quick-bar {
+  display: none;
+}
+
+#medusa main > div {
+  padding-bottom: 96px;
+}
+
+.myshop-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 6px 0 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 10px 30px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--font-sans);
+}
+
+.dark .myshop-quick-bar {
+  background: rgba(33, 33, 36, 0.92);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.myshop-quick-bar__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  height: 36px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--myshop-text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.myshop-quick-bar__search:hover {
+  color: var(--myshop-text-strong);
+}
+
+.myshop-quick-bar__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: var(--myshop-brand);
+  color: #ffffff;
+}
+
+.myshop-quick-bar__kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--myshop-surface-subtle);
+  color: var(--myshop-text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.myshop-quick-bar__divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--myshop-border-strong);
+}
+
+.myshop-quick-bar__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--myshop-text-secondary);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.myshop-quick-bar__icon:hover,
+.myshop-quick-bar__icon[aria-expanded="true"] {
+  background: var(--myshop-surface-hover);
+  color: var(--myshop-text-strong);
+}
+
+.myshop-quick-bar :focus-visible {
+  outline: 2px solid var(--myshop-brand);
+  outline-offset: 2px;
+}
+
+.myshop-quick-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  min-width: 240px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--bg-base);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 16px 40px rgba(0, 0, 0, 0.16);
+  transform: translateX(-50%);
+  animation: myshop-quick-menu-in 140ms ease-out;
+}
+
+.myshop-quick-menu__title {
+  margin: 4px 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--myshop-text-muted);
+}
+
+.myshop-quick-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--myshop-text-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.myshop-quick-menu__item:hover,
+.myshop-quick-menu__item:focus-visible {
+  background: var(--myshop-surface-subtle);
+  outline: none;
+}
+
+.myshop-quick-menu__item svg {
+  width: 17px;
+  height: 17px;
+  color: var(--myshop-text-secondary);
+}
+
+@keyframes myshop-quick-menu-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Auth chrome hosts are layout-neutral wrappers */
+#myshop-auth-brand,
+#myshop-auth-footer {
+  display: contents !important;
+}
+
+/* Password "eye" toggle sits inside the tall field */
+#medusa div.min-h-dvh.w-dvw div.relative:has(> input) > div.absolute {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  display: flex;
+  align-items: center;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+#medusa div.min-h-dvh.w-dvw div.relative:has(> input) > div.absolute button {
+  width: 36px;
+  height: 36px;
+  color: #616161;
+}
+
+/* Collapsed rail: no "…" chevrons under the avatars */
+@media (min-width: 1024px) {
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside button[aria-haspopup="menu"]::after,
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) aside button[aria-haspopup="menu"] > svg {
+    display: none !important;
+  }
+}
+
+/* Medusa logo tile on reset/invite screens */
+#medusa div.min-h-dvh.w-dvw > div > div.size-14.rounded-xl:first-child {
+  display: none !important;
+}
+
+/* ============================================================================
+   Rail footer (shell/sidebar-plan-card.tsx): store chip + bell, plan, CTA,
+   account menu. Replaces Medusa's store switcher (top) and user menu (bottom).
+   ============================================================================ */
+
+/* Medusa's store switcher at the top of the main rail and its user menu */
+#medusa aside > div > div.sticky.top-0:has(button[aria-haspopup="menu"]) {
+  display: none;
+}
+
+#medusa aside > div > div.sticky.top-0:has(button[aria-haspopup="menu"]) + div nav {
+  padding-top: 14px;
+}
+
+#medusa aside div.sticky.bottom-0:has(> #myshop-sidebar-plan) > div:not(#myshop-sidebar-plan) {
+  display: none;
+}
+
+/* Notifications bell lives in the rail now */
+#medusa button[aria-label="Notificações"]:not(aside *) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.myshop-rail-footer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+  font-family: var(--font-sans);
+}
+
+.myshop-rail-footer .myshop-plan-card {
+  margin: 0;
+  padding: 0;
+}
+
+.myshop-rail-footer__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.myshop-store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: calc(100% - 40px);
+  height: 34px;
+  padding: 0 10px 0 5px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--myshop-shell-active-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.myshop-store-chip:hover,
+.myshop-store-chip[aria-expanded="true"] {
+  background: var(--myshop-shell-active);
+}
+
+.myshop-store-chip__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.myshop-rail-footer__bell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--myshop-shell-text-muted);
+  cursor: pointer;
+}
+
+.myshop-rail-footer__bell:hover {
+  background: var(--myshop-shell-active);
+  color: var(--myshop-shell-active-text);
+}
+
+.myshop-rail-footer :focus-visible {
+  outline: 2px solid #6fa3d4;
+  outline-offset: 2px;
+}
+
+.myshop-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.myshop-avatar--store {
+  background: #d63ca8;
+}
+
+.myshop-avatar--user {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #43a83e;
+  font-size: 11px;
+}
+
+/* Account menu: white card above the chip */
+.myshop-account-menu {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 8px;
+  right: 8px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #303030;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 18px 44px rgba(0, 0, 0, 0.32);
+  animation: myshop-account-menu-in 140ms ease-out;
+}
+
+.dark .myshop-account-menu {
+  background: #212124;
+  color: #ededed;
+}
+
+.myshop-account-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.myshop-account-menu :is(button, a):hover,
+.myshop-account-menu :is(button, a):focus-visible {
+  background: #f1f1f1;
+  outline: none;
+}
+
+.dark .myshop-account-menu :is(button, a):hover,
+.dark .myshop-account-menu :is(button, a):focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.myshop-account-menu__store {
+  height: 40px;
+  padding: 0 10px 0 8px;
+  background: #f1f1f1 !important;
+  font-weight: 650;
+}
+
+.dark .myshop-account-menu__store {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.myshop-account-menu__store-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.myshop-account-menu__trail {
+  width: 17px;
+  height: 17px;
+  color: #616161;
+}
+
+.myshop-account-menu__item {
+  height: 38px;
+  padding: 0 10px;
+}
+
+.myshop-account-menu__item svg {
+  width: 18px;
+  height: 18px;
+  color: #4a4a4a;
+}
+
+.dark .myshop-account-menu__item svg {
+  color: #b5b5b5;
+}
+
+.myshop-account-menu__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: #ebebeb;
+}
+
+.dark .myshop-account-menu__divider {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.myshop-account-menu__user {
+  padding: 8px;
+}
+
+.myshop-account-menu__user-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.myshop-account-menu__user-name {
+  font-weight: 650;
+}
+
+.myshop-account-menu__user-email {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: #616161;
+}
+
+.dark .myshop-account-menu__user-email {
+  color: #a1a1a1;
+}
+
+@keyframes myshop-account-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Collapsed rail: store avatar only, menu opens to the right */
+@media (min-width: 1024px) {
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) #myshop-sidebar-plan {
+    display: block !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) :is(.myshop-plan-card, .myshop-rail-footer__bell, .myshop-store-chip__name) {
+    display: none !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-rail-footer {
+    align-items: center;
+    padding-inline: 0;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-store-chip {
+    width: 40px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu {
+    position: fixed;
+    left: 70px;
+    right: auto;
+    bottom: 14px;
+    width: 280px;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu :is(button, a) {
+    width: 100% !important;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__store,
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__item {
+    padding-inline: 10px !important;
+  }
+
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) .myshop-account-menu__user {
+    padding: 8px !important;
+  }
+}
+
+/* Account menu text must not inherit the dark rail colours */
+#medusa aside .myshop-account-menu :is(button, a, span) {
+  color: #303030;
+}
+
+#medusa aside .myshop-account-menu .myshop-account-menu__user-email {
+  color: #616161;
+}
+
+#medusa aside .myshop-account-menu .myshop-avatar {
+  color: #ffffff;
+}
+
+.dark #medusa aside .myshop-account-menu :is(button, a, span) {
+  color: #ededed;
+}
+
+.dark #medusa aside .myshop-account-menu .myshop-account-menu__user-email {
+  color: #a1a1a1;
+}
+
+/* Rail footer plan block: no divider, CTA on one line */
+#medusa aside .myshop-rail-footer .myshop-plan-card {
+  gap: 10px;
+  padding-top: 2px;
+  border-top: 0;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__cta {
+  height: 36px;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+#medusa aside .myshop-account-menu :is(button, a):is(:hover, :focus-visible) {
+  background-color: #f1f1f1;
+  color: #303030;
+}
+
+#medusa aside .myshop-account-menu svg,
+#medusa aside .myshop-account-menu :is(button, a):hover svg {
+  color: #4a4a4a;
+}
+
+.dark #medusa aside .myshop-account-menu :is(button, a):is(:hover, :focus-visible) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ededed;
+}
+
+.dark #medusa aside .myshop-account-menu svg {
+  color: #b5b5b5;
+}
