@@ -51,7 +51,11 @@ const SettingsStoresPage = () => {
 
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("create") === "1"
+  )
   const [editingStore, setEditingStore] = useState<AdminMystoreStore | null>(
     null
   )
