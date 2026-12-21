@@ -125,7 +125,13 @@ if (
 
 // Admin sign-in with Google. The admin login page reads its redirect providers
 // from the auth module, so the Google button appears once this is configured.
+// Medusa's defineConfig restricts the `user` actor to ["emailpass"] unless
+// projectConfig.http.authMethodsPerActor.user is declared, which blocks the
+// Google provider even when it is registered.
+const adminAuthMethods = ["emailpass"]
+
 if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+  adminAuthMethods.push("google")
   const backendUrl = (env.MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/+$/, "")
   dynamicModules.push({
     resolve: "@medusajs/medusa/auth",
@@ -260,6 +266,9 @@ module.exports = defineConfig({
       authCors: env.AUTH_CORS,
       jwtSecret: env.JWT_SECRET,
       cookieSecret: env.COOKIE_SECRET,
+      authMethodsPerActor: {
+        user: adminAuthMethods,
+      },
     },
   },
   modules: dynamicModules,
