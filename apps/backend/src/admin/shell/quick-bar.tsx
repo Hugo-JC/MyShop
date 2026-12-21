@@ -39,8 +39,32 @@ const CREATE_ITEMS = [
 const isMac =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
+/** True while a modal (command palette, focus modal, prompt) is open. */
+const useModalOpen = () => {
+  const [modal, setModal] = useState(false)
+  useEffect(() => {
+    const check = () =>
+      setModal(
+        !!document.querySelector(
+          '[cmdk-input], [role="alertdialog"], [role="dialog"][data-state="open"]:not(:has(aside))'
+        )
+      )
+    check()
+    const mo = new MutationObserver(check)
+    mo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state", "role"],
+    })
+    return () => mo.disconnect()
+  }, [])
+  return modal
+}
+
 export const QuickBar = () => {
   const [open, setOpen] = useState(false)
+  const modalOpen = useModalOpen()
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -56,6 +80,8 @@ export const QuickBar = () => {
       document.removeEventListener("keydown", onKey)
     }
   }, [open])
+
+  if (modalOpen) return null
 
   return (
     <div ref={ref} className="myshop-quick-bar" role="toolbar" aria-label="Ações rápidas">

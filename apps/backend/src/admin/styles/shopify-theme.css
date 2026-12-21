@@ -2091,8 +2091,9 @@
    Sidebar plan card (shell/sidebar-plan-card.tsx)
    ============================================================================ */
 
-#myshop-sidebar-plan {
-  padding: 4px 12px 10px;
+#myshop-sidebar-plan,
+#myshop-sidebar-account {
+  padding: 4px 12px 0;
 }
 
 .myshop-plan-card {
@@ -3232,7 +3233,8 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
   padding-top: 14px;
 }
 
-#medusa aside div.sticky.bottom-0:has(> #myshop-sidebar-plan) > div:not(#myshop-sidebar-plan) {
+#medusa aside div.sticky.bottom-0:has(> #myshop-sidebar-plan) > div:not(#myshop-sidebar-plan),
+#medusa aside div.sticky.bottom-0:has(> #myshop-sidebar-account) > div:not(#myshop-sidebar-account) {
   display: none;
 }
 
@@ -4438,3 +4440,309 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
   white-space: nowrap;
 }
 .te-inspect-tag[data-selected] { background: #2c6ecb; }
+
+/* ============================================================================
+   Shell bug pass (Dec 21)
+   ============================================================================ */
+
+/* ---- Layer 1 gradient: one continuous glow, no seams ----
+   Opaque rail pieces (sticky header/footer) repaint the exact same image,
+   anchored to the viewport corner they touch, so their edges disappear. */
+#medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) {
+  background-position: left bottom;
+  background-size: 100vw 100vh;
+}
+
+#medusa aside > div > div.sticky.bottom-0 {
+  background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+  background-position: left bottom;
+  background-size: 100vw 100vh;
+  padding-bottom: 0;
+  /* Keep the account menu above the scrolling rail links */
+  z-index: 3;
+}
+
+/* Settings rail header ("Definições"): opaque so the list never shows through */
+#medusa aside > div.sticky.top-0,
+#medusa aside > div > div.sticky.top-0 {
+  z-index: 2;
+  background-color: var(--myshop-shell-bg);
+  background-image: var(--myshop-shell-glow);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+  background-position: left top;
+  background-size: 100vw 100vh;
+}
+
+#medusa aside > div.sticky.top-0 > div,
+#medusa aside > div.sticky.top-0 > div > a {
+  background: transparent;
+}
+
+/* ---- Floating sheet: tighter right / bottom gutters ---- */
+@media (min-width: 1024px) {
+  #medusa > div > div.relative.flex.h-screen.overflow-hidden:has(aside) > div:last-child {
+    margin: 8px 6px 4px 0;
+    /* No drop shadow: it darkened the glow around the sheet and ended in a
+       hard line where the opaque rail footer starts. */
+    box-shadow: none;
+  }
+}
+
+/* ---- Main rail: "Início" is the first destination ---- */
+#medusa aside nav div.flex.flex-col.gap-y-1 > div,
+[role="dialog"] aside nav div.flex.flex-col.gap-y-1 > div {
+  order: 2;
+}
+
+#medusa aside nav div.flex.flex-col.gap-y-1 > div:first-child,
+[role="dialog"] aside nav div.flex.flex-col.gap-y-1 > div:first-child {
+  order: 0;
+}
+
+#medusa aside nav div.flex.flex-col.gap-y-1 > div:has(> div > a[href$="/myshop-hub"]),
+[role="dialog"] aside nav div.flex.flex-col.gap-y-1 > div:has(> div > a[href$="/myshop-hub"]) {
+  order: 1;
+}
+
+/* ---- Avatars: smaller initials in the profile / store squares ---- */
+.myshop-avatar {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.myshop-avatar--user {
+  font-size: 10px;
+}
+
+#medusa aside span.aspect-square,
+[data-radix-popper-content-wrapper] span.aspect-square {
+  font-size: 10px !important;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ---- Rail footer: promo in medium weight, roomier CTA sitting lower ---- */
+.myshop-rail-footer {
+  gap: 10px;
+  padding: 8px 12px 10px;
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card {
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--myshop-shell-border);
+}
+
+#medusa aside .myshop-rail-footer .myshop-plan-card__title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: normal;
+  overflow: visible;
+  color: #ffffff;
+}
+
+.myshop-plan-card__detail {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--myshop-shell-text-muted);
+}
+
+#medusa aside #myshop-sidebar-plan .myshop-plan-card__cta {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+/* ---- Account menu: same look as Medusa's own dropdown ---- */
+.myshop-account-menu {
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 2px);
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--bg-component);
+  color: var(--fg-base);
+  box-shadow: var(--elevation-flyout);
+}
+
+.dark .myshop-account-menu {
+  background: var(--bg-component);
+  color: var(--fg-base);
+}
+
+.myshop-account-menu :is(button, a) {
+  gap: 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.myshop-account-menu :is(button, a):hover,
+.myshop-account-menu :is(button, a):focus-visible,
+.dark .myshop-account-menu :is(button, a):hover,
+.dark .myshop-account-menu :is(button, a):focus-visible {
+  background: var(--bg-component-hover);
+}
+
+.myshop-account-menu__store {
+  height: 36px;
+  padding: 0 8px 0 6px;
+  font-weight: 500;
+  background: transparent !important;
+}
+
+.dark .myshop-account-menu__store {
+  background: transparent !important;
+}
+
+.myshop-account-menu__store:hover {
+  background: var(--bg-component-hover) !important;
+}
+
+.myshop-account-menu__trail {
+  width: 15px;
+  height: 15px;
+  color: var(--fg-muted);
+}
+
+.myshop-account-menu__item {
+  height: 32px;
+  padding: 0 8px;
+}
+
+.myshop-account-menu__item svg,
+.dark .myshop-account-menu__item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+
+.myshop-account-menu__divider,
+.dark .myshop-account-menu__divider {
+  height: 1px;
+  margin: 4px -6px;
+  background: var(--border-base);
+}
+
+.myshop-account-menu__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.myshop-account-menu__user-name {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.myshop-account-menu__user-email {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.myshop-avatar--user {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+#medusa aside .myshop-account-menu :is(button, a, span),
+.dark #medusa aside .myshop-account-menu :is(button, a, span) {
+  color: var(--fg-base);
+}
+
+#medusa aside .myshop-account-menu .myshop-account-menu__user-email,
+.dark #medusa aside .myshop-account-menu .myshop-account-menu__user-email {
+  color: var(--fg-subtle);
+}
+
+#medusa aside .myshop-account-menu .myshop-avatar {
+  color: #ffffff;
+}
+
+/* Theme submenu flyout (Medusa: Tema ›) */
+.myshop-account-menu__sub {
+  position: relative;
+}
+
+.myshop-account-menu__chevron {
+  margin-left: auto;
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.myshop-account-menu__check {
+  margin-left: auto;
+  color: var(--fg-base) !important;
+}
+
+.myshop-account-menu__chevron {
+  transition: transform 160ms ease;
+}
+
+.myshop-account-menu__sub[data-open] .myshop-account-menu__chevron {
+  transform: rotate(90deg);
+}
+
+.myshop-account-menu__subitems {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 2px 14px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-base);
+  animation: myshop-account-menu-in 140ms ease-out;
+}
+
+.myshop-account-menu__subitems .myshop-account-menu__item {
+  height: 30px;
+}
+
+/* ---- Command palette (⌘K): clean field, no ring cutting the placeholder ---- */
+[role="dialog"] input[cmdk-input],
+[role="dialog"] input[cmdk-input]:focus,
+[role="dialog"] input[cmdk-input]:focus-visible {
+  height: 28px !important;
+  padding: 0 2px;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: 14px;
+}
+
+[role="dialog"] div:has(> input[cmdk-input]) {
+  padding: 10px 18px 12px;
+}
+
+/* Floating quick bar never sits above an open modal */
+body:has([role="dialog"][data-state="open"]:not(:has(aside))) .myshop-quick-bar,
+body:has([role="dialog"][data-state="open"]:not(:has(aside))) #myshop-quick-bar {
+  display: none !important;
+}
+
+body:has([cmdk-root]) #myshop-quick-bar,
+body:has([cmdk-input]) #myshop-quick-bar {
+  display: none !important;
+}
