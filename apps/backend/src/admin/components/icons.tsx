@@ -123,6 +123,7 @@ import {
   Logout03Icon,
   TextFontIcon,
   Layout01Icon,
+  UserCircleIcon,
 } from "@hugeicons/core-free-icons"
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {
@@ -269,3 +270,4 @@ export const ExitEditor = make(Logout03Icon, "ExitEditor")
 export const DragHandle = make(DragDropVerticalIcon, "DragHandle")
 export const TextFont = make(TextFontIcon, "TextFont")
 export const LayoutSection = make(Layout01Icon, "LayoutSection")
+export const UserCircle = make(UserCircleIcon, "UserCircle")

@@ -3,20 +3,25 @@ import {
   Bell,
   BookOpen,
   Changelog,
+  Check,
+  ChevronRight,
   Code,
   LogOut,
+  Palette,
   Monitor,
   Moon,
   PlusCircle,
   Store,
   Sun,
+  UserCircle,
 } from "../components/icons"
 
 const PRO_PRICE_LABEL = "2.500 Kz"
 const PLAN_HREF = "/app/planos"
 const DOCS_HREF = "https://docs.medusajs.com/user-guide"
 const CHANGELOG_HREF = "https://medusajs.com/changelog/"
-const PROMO_LABEL = "Hobby com 50% de desconto · 14 dias grátis"
+const PROMO_LABEL = "Hobby com 50% de desconto"
+const PROMO_DETAIL = "14 dias grátis"
 
 /* Same storage key and <html> classes as Medusa's ThemeProvider */
 const THEME_KEY = "medusa_admin_theme"
@@ -112,13 +117,15 @@ function openNotifications() {
  * Bottom of the main rail, Shopify-style: store chip (opens the account menu)
  * with a notifications bell, a divider, then the promo line and the Pro CTA.
  */
-export const SidebarPlanCard = () => {
+export const SidebarPlanCard = ({ showPlan = true }: { showPlan?: boolean }) => {
   const account = useAccount()
   const [open, setOpen] = useState(false)
+  const [themeOpen, setThemeOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeOption>(() => readTheme())
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (!open) setThemeOpen(false)
     if (!open) return
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
@@ -174,19 +181,25 @@ export const SidebarPlanCard = () => {
 
           <div className="myshop-account-menu__divider" role="separator" />
 
-          <button
-            type="button"
-            role="menuitem"
-            className="myshop-account-menu__user"
-            onClick={() => go("/app/settings/profile")}
-          >
+          <div className="myshop-account-menu__user">
             <span className="myshop-avatar myshop-avatar--user" aria-hidden="true">
               {initials(account.userName || account.email || "?")}
             </span>
             <span className="myshop-account-menu__user-text">
-              <span className="myshop-account-menu__user-name">{account.userName}</span>
+              {account.userName && (
+                <span className="myshop-account-menu__user-name">{account.userName}</span>
+              )}
               <span className="myshop-account-menu__user-email">{account.email}</span>
             </span>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            className="myshop-account-menu__item"
+            onClick={() => go("/app/settings/profile")}
+          >
+            <UserCircle aria-hidden="true" />
+            Definições do perfil
           </button>
 
           <div className="myshop-account-menu__divider" role="separator" />
@@ -216,34 +229,48 @@ export const SidebarPlanCard = () => {
 
           <div className="myshop-account-menu__divider" role="separator" />
 
-          <div className="myshop-account-menu__theme" role="group" aria-label="Tema">
-            <span className="myshop-account-menu__theme-label">Tema</span>
-            <div className="myshop-theme-switch">
-              {THEMES.map(({ value, label, Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={theme === value}
-                  aria-label={label}
-                  title={label}
-                  className="myshop-theme-switch__option"
-                  onClick={() => {
-                    applyTheme(value)
-                    setTheme(value)
-                  }}
-                >
-                  <Icon width={16} height={16} />
-                </button>
-              ))}
-            </div>
+          <div className="myshop-account-menu__sub" data-open={themeOpen || undefined}>
+            <button
+              type="button"
+              role="menuitem"
+              aria-expanded={themeOpen}
+              className="myshop-account-menu__item"
+              onClick={() => setThemeOpen((v) => !v)}
+            >
+              <Palette aria-hidden="true" />
+              Tema
+              <ChevronRight className="myshop-account-menu__chevron" aria-hidden="true" />
+            </button>
+            {themeOpen && (
+              <div className="myshop-account-menu__subitems" role="group" aria-label="Tema">
+                {THEMES.map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={theme === value}
+                    className="myshop-account-menu__item"
+                    onClick={() => {
+                      applyTheme(value)
+                      setTheme(value)
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                    {theme === value && (
+                      <Check className="myshop-account-menu__check" aria-hidden="true" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="myshop-account-menu__divider" role="separator" />
 
           <button type="button" role="menuitem" className="myshop-account-menu__item" onClick={signOut}>
             <LogOut aria-hidden="true" />
-            Sair
+            Terminar sessão
           </button>
         </div>
       )}
@@ -276,12 +303,17 @@ export const SidebarPlanCard = () => {
         </button>
       </div>
 
-      <div className="myshop-plan-card" role="complementary" aria-label="Plano MyShop">
-        <p className="myshop-plan-card__title">{PROMO_LABEL}</p>
-        <button type="button" className="myshop-plan-card__cta" onClick={() => navigate(PLAN_HREF)}>
-          Assinar o Hobby por {PRO_PRICE_LABEL}
-        </button>
-      </div>
+      {showPlan && (
+        <div className="myshop-plan-card" role="complementary" aria-label="Plano MyShop">
+          <p className="myshop-plan-card__title">
+            {PROMO_LABEL}
+            <span className="myshop-plan-card__detail">{PROMO_DETAIL}</span>
+          </p>
+          <button type="button" className="myshop-plan-card__cta" onClick={() => navigate(PLAN_HREF)}>
+            Assinar o Hobby por {PRO_PRICE_LABEL}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -74,12 +74,17 @@ function sync() {
   if (routePostLogin(pathname)) return
   const inSettings = pathname.startsWith("/app/settings")
 
-  // 1. Pro plan card in the main rail footer (not in the Settings rail)
-  const footer = inSettings
-    ? null
-    : document.querySelector<HTMLElement>("#medusa aside > div > div.sticky.bottom-0")
-  if (footer) ensure("myshop-sidebar-plan", footer, <SidebarPlanCard />, "prepend")
-  else unmount("myshop-sidebar-plan")
+  // 1. Rail footer: store chip + account menu in both rails (replaces Medusa's
+  //    user dropdown); the plan block only in the main rail. Each rail gets its
+  //    own container id so switching rails remounts with the right variant.
+  const footer = document.querySelector<HTMLElement>("#medusa aside > div > div.sticky.bottom-0")
+  const footerId = inSettings ? "myshop-sidebar-account" : "myshop-sidebar-plan"
+  unmount(inSettings ? "myshop-sidebar-plan" : "myshop-sidebar-account")
+  if (footer) {
+    ensure(footerId, footer, <SidebarPlanCard showPlan={!inSettings} />, "prepend")
+  } else {
+    unmount(footerId)
+  }
 
   // 1b. MyShop logo above Medusa's search field in the rail and mobile drawer
   const sidebarNav = document.querySelector<HTMLElement>("#medusa aside nav > div")
