@@ -148,25 +148,6 @@ export const COLOR_TOKEN_META: Array<{
   { key: "announcement_bg", label: "Barra de anúncio", hint: "Fundo da faixa superior" },
 ]
 
-export const HERO_IMAGES = [
-  {
-    src: "/images/hero_myshop_abstract_cartoon.jpg",
-    label: "Editorial urbano",
-  },
-  {
-    src: "/images/hero_sky_blue_wave.jpg",
-    label: "Onda luminosa",
-  },
-  {
-    src: "/images/hero_sky_blue_campaign_1796807809786.jpg",
-    label: "Campanha azul",
-  },
-  {
-    src: "/images/hero_slate_minimal_campaign_1796807809547.jpg",
-    label: "Noir ilustrado",
-  },
-]
-
 export const EDITORIAL_IMAGES = [
   {
     src: "/images/story_mindshop_craft_1796807809700.jpg",
@@ -224,38 +205,77 @@ export const FONT_OPTIONS: Array<{
   }
 })
 
+export const HERO_IMAGES = [
+  {
+    src: "/images/storefront/hero-urban.webp",
+    label: "Editorial urbano",
+  },
+  {
+    src: "/images/hero_myshop_abstract_cartoon.jpg",
+    label: "Ilustração noir",
+  },
+  {
+    src: "/images/hero_sky_blue_wave.jpg",
+    label: "Onda luminosa",
+  },
+  {
+    src: "/images/hero_sky_blue_campaign_1796807809786.jpg",
+    label: "Campanha azul",
+  },
+  {
+    src: "/images/hero_slate_minimal_campaign_1796807809547.jpg",
+    label: "Noir minimal",
+  },
+]
+
 export const PRODUCT_SAMPLES = [
   {
     id: "prod_tee",
     title: "T-Shirt Essencial",
+    subtitle: "Algodão orgânico · 240 g",
     price: "12 900 Kz",
+    compare_at_price: "16 500 Kz",
     badge: "Novo",
-    image:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+    rating: 4.9,
+    reviews: 38,
+    colors: ["#1B1C1E", "#E7E1D6", "#7A7E68"],
+    image: "/images/storefront/product-tee.webp",
   },
   {
     id: "prod_sweat",
     title: "Sweatshirt Vintage",
+    subtitle: "Interior escovado · Corte relaxado",
     price: "24 500 Kz",
+    compare_at_price: "29 900 Kz",
     badge: "Mais vendido",
-    image:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+    rating: 4.8,
+    reviews: 64,
+    colors: ["#4B4E52", "#D8D2C6", "#2A2B2E"],
+    image: "/images/storefront/product-sweatshirt.webp",
   },
   {
     id: "prod_pants",
     title: "Calças Urbanas",
+    subtitle: "Prega simples · Cair fluido",
     price: "19 000 Kz",
+    compare_at_price: null,
     badge: "",
-    image:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatpants-gray-front.png",
+    rating: 4.7,
+    reviews: 21,
+    colors: ["#4B4B51", "#9B9083", "#1F2023"],
+    image: "/images/storefront/product-trousers.webp",
   },
   {
     id: "prod_mug",
     title: "Caneca MyShop",
+    subtitle: "Cerâmica artesanal · 350 ml",
     price: "6 500 Kz",
-    badge: "Entrega 24h",
-    image:
-      "https://medusa-public-images.s3.eu-west-1.amazonaws.com/coffee-mug.png",
+    compare_at_price: "8 000 Kz",
+    badge: "Edição limitada",
+    rating: 5,
+    reviews: 17,
+    colors: ["#EDE8DE", "#2A2B2E"],
+    image: "/images/storefront/product-mug.webp",
   },
 ]
 
