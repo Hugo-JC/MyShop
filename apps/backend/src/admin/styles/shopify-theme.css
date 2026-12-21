@@ -780,7 +780,7 @@
    ============================================================================ */
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) {
-  --login-canvas: #07111c;
+  --login-canvas: #040b13;
   --login-card: #ffffff;
   --login-ink: #1a1a1a;
   --login-ink-soft: #303030;
@@ -790,8 +790,8 @@
   padding: 92px 20px 112px;
   background-color: var(--login-canvas);
   background-image:
-    radial-gradient(92% 64% at 50% 108%, rgba(30, 118, 176, 0.62) 0%, rgba(22, 92, 140, 0.34) 34%, rgba(7, 17, 28, 0) 70%),
-    radial-gradient(120% 80% at 50% 0%, rgba(111, 163, 212, 0.12) 0%, rgba(7, 17, 28, 0) 56%);
+    radial-gradient(88% 58% at 50% 112%, rgba(24, 94, 146, 0.44) 0%, rgba(14, 58, 94, 0.2) 36%, rgba(4, 11, 19, 0) 72%),
+    radial-gradient(120% 80% at 50% 0%, rgba(92, 136, 180, 0.07) 0%, rgba(4, 11, 19, 0) 56%);
   background-repeat: no-repeat;
   color: #f6f6f7;
   font-family: var(--font-sans);
@@ -998,27 +998,50 @@
   color: var(--login-muted);
 }
 
-/* Google provider button — soft rounded square with the brand mark */
+/* Google provider button — full-width outlined pill with the brand mark.
+   Medusa's label is replaced by the shorter "Continuar com Google" copy so the
+   provider stays unmistakable next to the email action. */
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button {
-  align-self: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 0;
-  border-radius: 14px !important;
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 999px !important;
   background-color: #ffffff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23FFC107' d='M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z'/%3E%3Cpath fill='%23FF3D00' d='M6.3 14.7l6.6 4.8C14.7 16 18.9 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'/%3E%3Cpath fill='%234CAF50' d='M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z'/%3E%3Cpath fill='%231976D2' d='M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 22px 22px;
-  box-shadow: inset 0 0 0 1px #dcdcdc, 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 0 0 1px #c9c9c9, 0 1px 2px rgba(0, 0, 0, 0.05);
   font-size: 0;
   color: transparent;
   transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
 }
 
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23FFC107' d='M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z'/%3E%3Cpath fill='%23FF3D00' d='M6.3 14.7l6.6 4.8C14.7 16 18.9 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'/%3E%3Cpath fill='%234CAF50' d='M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z'/%3E%3Cpath fill='%231976D2' d='M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button::after {
-  display: none;
+  content: "Continuar com Google";
+  position: static;
+  inset: auto;
+  order: 1;
+  margin-left: 10px;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--login-ink);
 }
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button:hover {
@@ -1027,7 +1050,7 @@
 }
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button:active {
-  transform: scale(0.97);
+  transform: translateY(1px);
 }
 
 #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) > div > button:focus-visible {
@@ -1172,6 +1195,878 @@
 
   #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > span {
     padding: 4px 18px 20px;
+  }
+}
+
+/* ============================================================================
+   Onboarding — post-login store chooser + Hobby plan checkout
+   (routes/selecionar-loja and routes/planos). Both paint over the admin shell
+   as a full-viewport dark stage, matching the login canvas family.
+   ============================================================================ */
+
+.myshop-onboarding,
+.myshop-plan-page {
+  --onboarding-canvas: #080d10;
+  --onboarding-card: #ffffff;
+  --onboarding-ink: #1a1a1a;
+  --onboarding-muted: #6b6b6b;
+  --onboarding-line: #d6d6d6;
+
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 22px 26px 28px;
+  background-color: var(--onboarding-canvas);
+  background-image:
+    radial-gradient(90% 62% at 50% 108%, rgba(20, 68, 76, 0.5) 0%, rgba(12, 36, 42, 0.24) 38%, rgba(8, 13, 16, 0) 72%),
+    radial-gradient(120% 80% at 50% 0%, rgba(96, 136, 140, 0.07) 0%, rgba(8, 13, 16, 0) 58%);
+  background-repeat: no-repeat;
+  color: #f6f6f7;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+
+.myshop-onboarding__top,
+.myshop-plan-page__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+}
+
+.myshop-onboarding__brand,
+.myshop-plan-page__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  text-decoration: none;
+  border-radius: 10px;
+  color: #ffffff;
+}
+
+.myshop-onboarding__brand img,
+.myshop-plan-page__brand img {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.myshop-onboarding__brand span,
+.myshop-plan-page__brand span {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.myshop-onboarding__brand:focus-visible,
+.myshop-plan-page__brand:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+/* Store chooser */
+
+.myshop-onboarding__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 0 40px;
+}
+
+.myshop-onboarding__title {
+  margin: 0;
+  max-width: 680px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.6vw, 34px);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+  color: #ffffff;
+}
+
+.myshop-onboarding__subtitle {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  color: #c3c6c8;
+}
+
+.myshop-store-picker {
+  width: min(100%, 500px);
+  margin-top: 28px;
+  padding: 8px;
+  border-radius: 16px;
+  background-color: var(--onboarding-card);
+  box-shadow: 0 34px 80px -24px rgba(0, 0, 0, 0.72);
+  color: var(--onboarding-ink);
+  box-sizing: border-box;
+}
+
+.myshop-store-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.myshop-store-picker__row:hover {
+  background-color: #f5f5f5;
+}
+
+.myshop-store-picker__row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--onboarding-ink);
+}
+
+.myshop-store-picker__row--loading {
+  cursor: default;
+}
+
+.myshop-store-picker__row--loading:hover {
+  background: transparent;
+}
+
+.myshop-store-picker__plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #1a1a1a;
+  color: #ffffff;
+}
+
+.myshop-store-picker__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2aa5d0 0%, #1b8ab5 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.myshop-store-picker__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.myshop-store-picker__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--onboarding-ink);
+}
+
+.myshop-store-picker__meta {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--onboarding-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.myshop-store-picker__badge {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background-color: #ebebeb;
+  color: #6b6b6b;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.myshop-store-picker__badge.is-active {
+  background-color: #cdfed4;
+  color: #014b40;
+}
+
+.myshop-store-picker__chevron {
+  flex: none;
+  color: #4a4a4a;
+}
+
+.myshop-store-picker__divider {
+  height: 1px;
+  margin: 2px 14px;
+  background-color: #ececec;
+}
+
+.myshop-store-picker__empty {
+  margin: 0;
+  padding: 18px 14px 20px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--onboarding-muted);
+}
+
+.myshop-skeleton {
+  display: block;
+  border-radius: 8px;
+  background-color: #ececec;
+  animation: myshop-skeleton-pulse 1.3s ease-in-out infinite;
+}
+
+.myshop-skeleton--line {
+  width: 150px;
+  height: 12px;
+}
+
+.myshop-skeleton--short {
+  width: 96px;
+}
+
+@keyframes myshop-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Plan checkout */
+
+.myshop-plan-account {
+  position: relative;
+}
+
+.myshop-plan-account__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2aa5d0 0%, #1b8ab5 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.myshop-plan-account__trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.65);
+}
+
+.myshop-plan-account__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 310px;
+  padding: 8px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  box-shadow: 0 24px 60px -14px rgba(0, 0, 0, 0.55);
+  color: var(--onboarding-ink);
+}
+
+.myshop-plan-account__store,
+.myshop-plan-account__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--onboarding-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.myshop-plan-account__store:hover,
+.myshop-plan-account__item:hover,
+.myshop-plan-account__store:focus-visible,
+.myshop-plan-account__item:focus-visible {
+  outline: none;
+  background-color: #f3f3f3;
+}
+
+.myshop-plan-account__store {
+  background-color: #f3f3f3;
+  font-weight: 600;
+}
+
+.myshop-plan-account__store svg {
+  margin-left: auto;
+  color: #6b6b6b;
+}
+
+.myshop-plan-account__store-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.myshop-plan-account__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #2aa5d0 0%, #1b8ab5 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.myshop-plan-account__avatar--green {
+  background: #5a9e2f;
+}
+
+.myshop-plan-account__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background-color: #ececec;
+}
+
+.myshop-plan-account__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.myshop-plan-account__user-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.myshop-plan-account__user-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--onboarding-ink);
+}
+
+.myshop-plan-account__user-email {
+  font-size: 12.5px;
+  color: var(--onboarding-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.myshop-plan-page__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 42px 0 24px;
+}
+
+.myshop-hobby-card {
+  display: flex;
+  width: min(100%, 820px);
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: #ffffff;
+  box-shadow: 0 44px 96px -30px rgba(0, 0, 0, 0.78);
+}
+
+.myshop-hobby-card__promo {
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 30px;
+  text-align: center;
+  color: #ffffff;
+  background-color: #10211f;
+  background-image: radial-gradient(120% 92% at 50% 0%, #263a38 0%, #142725 46%, #0a1918 100%);
+}
+
+.myshop-hobby-card__coin {
+  display: block;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 18px;
+  box-shadow: 0 20px 40px -18px rgba(0, 0, 0, 0.8);
+}
+
+.myshop-hobby-card__title {
+  margin: 0;
+  max-width: 330px;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.8vw, 30px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: #ffffff;
+}
+
+.myshop-hobby-card__lede {
+  margin: 12px 0 0;
+  max-width: 330px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: #cfdad8;
+  text-wrap: balance;
+}
+
+.myshop-hobby-card__lede s {
+  color: #9aacaa;
+}
+
+.myshop-hobby-card__lede strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.myshop-hobby-card__pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.myshop-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #e9f1ef;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.myshop-hobby-card__all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  margin-top: 26px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 140ms ease;
+}
+
+.myshop-hobby-card__all:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.myshop-hobby-card__all:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+.myshop-plan-checkout {
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 24px;
+  background-color: #ffffff;
+  color: var(--onboarding-ink);
+  box-sizing: border-box;
+}
+
+.myshop-plan-express {
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1476dc 0%, #0b63ce 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 120ms ease;
+}
+
+.myshop-plan-express:hover {
+  filter: brightness(1.06);
+}
+
+.myshop-plan-express:active {
+  transform: translateY(1px);
+}
+
+.myshop-plan-express:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #0b63ce;
+}
+
+.myshop-plan-express:disabled,
+.myshop-plan-submit:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.myshop-plan-or {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  font-size: 12.5px;
+  color: var(--onboarding-muted);
+}
+
+.myshop-pay-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--onboarding-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.myshop-pay-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  background-color: #ffffff;
+}
+
+.myshop-pay-cell:focus-within,
+.myshop-pay-split:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--onboarding-ink);
+}
+
+.myshop-pay-cell input,
+.myshop-pay-split input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--onboarding-ink);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.myshop-pay-cell input::placeholder,
+.myshop-pay-split input::placeholder {
+  color: #6f6f6f;
+  opacity: 1;
+}
+
+.myshop-pay-cell input[aria-invalid="true"],
+.myshop-pay-split input[aria-invalid="true"] {
+  outline: none;
+}
+
+.myshop-pay-cell--boxed,
+.myshop-pay-split--boxed {
+  border: 1px solid var(--onboarding-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.myshop-pay-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.myshop-pay-group > .myshop-pay-split {
+  border-top: 1px solid var(--onboarding-line);
+}
+
+.myshop-pay-split input {
+  height: 46px;
+  padding: 0 14px;
+}
+
+.myshop-pay-split input:first-child {
+  border-right: 1px solid var(--onboarding-line);
+}
+
+.myshop-pay-brands {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+.myshop-pay-brands i {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid #d2d2d2;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #4c4c4c;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.myshop-pay-select {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "label icon"
+    "value icon";
+  align-content: center;
+  align-items: center;
+  row-gap: 1px;
+  min-height: 52px;
+  column-gap: 8px;
+}
+
+.myshop-pay-select:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--onboarding-ink);
+}
+
+.myshop-pay-select label {
+  grid-area: label;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--onboarding-muted);
+}
+
+.myshop-pay-select select {
+  grid-area: value;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  appearance: none;
+  background: transparent;
+  color: var(--onboarding-ink);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.myshop-pay-select svg {
+  grid-area: icon;
+  color: #4a4a4a;
+  pointer-events: none;
+}
+
+.myshop-pay-error {
+  margin: -2px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #b3261e;
+}
+
+.myshop-plan-submit {
+  height: 48px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 999px;
+  background-color: #1a1a1a;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.myshop-plan-submit:hover {
+  background-color: #000000;
+}
+
+.myshop-plan-submit:active {
+  transform: translateY(1px);
+}
+
+.myshop-plan-submit:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #1a1a1a;
+}
+
+.myshop-plan-terms {
+  margin: 2px 8px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b6b6b;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.myshop-plan-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 8px;
+  text-align: center;
+}
+
+.myshop-plan-success__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: #cdfed4;
+  color: #014b40;
+}
+
+.myshop-plan-success h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--onboarding-ink);
+}
+
+.myshop-plan-success p {
+  margin: 0;
+  max-width: 330px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #5c5c5c;
+}
+
+.myshop-plan-success .myshop-plan-submit {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.myshop-plan-link {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #303030;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.myshop-plan-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.5);
+}
+
+.myshop-plan-page__foot {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+  color: #93a6a4;
+}
+
+.myshop-plan-page__foot a {
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .myshop-onboarding,
+  .myshop-plan-page {
+    padding: 18px 16px 24px;
+  }
+
+  .myshop-plan-page__main {
+    justify-content: flex-start;
+    padding: 28px 0 16px;
+  }
+
+  .myshop-hobby-card {
+    flex-direction: column;
+  }
+
+  .myshop-hobby-card__promo {
+    padding: 28px 22px;
+  }
+
+  .myshop-hobby-card__coin {
+    width: 120px;
+    height: 120px;
+    margin-bottom: 14px;
+  }
+
+  .myshop-plan-checkout {
+    padding: 20px 18px;
+  }
+
+  .myshop-pay-brands {
+    display: none;
   }
 }
 

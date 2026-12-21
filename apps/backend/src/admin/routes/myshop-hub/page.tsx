@@ -37,13 +37,16 @@ import {
   SelectValue,
 } from "../../components/ui/select"
 import { adminApi } from "../../lib/admin-api"
+import { readActiveStoreId, setActiveStoreId } from "../../lib/active-store"
 import { resolveBundledAdminAssetUrl } from "../../lib/bundled-theme-assets"
 import { STOREFRONT_BASE_URL } from "../../lib/design-tokens"
 import type { OverviewOrderRow } from "../../lib/types"
 import { formatDateTimePt } from "../../lib/utils"
 
 const MyShopHubPage = () => {
-  const [selectedStoreId, setSelectedStoreId] = useState<string>("")
+  const [selectedStoreId, setSelectedStoreId] = useState<string>(() =>
+    readActiveStoreId()
+  )
 
   const { data, isLoading } = useQuery({
     queryKey: ["mystore-admin-overview"],
@@ -194,7 +197,10 @@ const MyShopHubPage = () => {
           <div className="w-52">
             <Select
               value={activeStore?.id ?? ""}
-              onValueChange={(value) => setSelectedStoreId(value)}
+              onValueChange={(value) => {
+                setSelectedStoreId(value)
+                setActiveStoreId(value)
+              }}
             >
               <SelectTrigger aria-label="Selecionar loja">
                 <SelectValue placeholder="Selecionar loja" />

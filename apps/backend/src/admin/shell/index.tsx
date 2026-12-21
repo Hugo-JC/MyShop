@@ -47,8 +47,31 @@ function unmount(id: string) {
   el.remove()
 }
 
+const POST_LOGIN_KEY = "myshop:post-login"
+
+/** After a successful login the SPA lands on /app; open the store chooser first. */
+function routePostLogin(pathname: string): boolean {
+  try {
+    if (pathname.startsWith("/app/login")) {
+      window.sessionStorage.setItem(POST_LOGIN_KEY, "1")
+      return false
+    }
+    const atDashboardRoot = pathname === "/app" || pathname === "/app/"
+    if (atDashboardRoot && window.sessionStorage.getItem(POST_LOGIN_KEY) === "1") {
+      window.sessionStorage.removeItem(POST_LOGIN_KEY)
+      window.history.replaceState({}, "", "/app/selecionar-loja")
+      window.dispatchEvent(new PopStateEvent("popstate"))
+      return true
+    }
+  } catch {
+    // Session storage unavailable: skip the post-login shortcut.
+  }
+  return false
+}
+
 function sync() {
   const { pathname } = window.location
+  if (routePostLogin(pathname)) return
   const inSettings = pathname.startsWith("/app/settings")
 
   // 1. Pro plan card in the main rail footer (not in the Settings rail)

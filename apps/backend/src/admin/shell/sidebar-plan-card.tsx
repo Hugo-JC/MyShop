@@ -8,14 +8,15 @@ import {
   Monitor,
   Moon,
   PlusCircle,
+  Store,
   Sun,
 } from "../components/icons"
 
 const PRO_PRICE_LABEL = "2.500 Kz"
-const PLAN_HREF = "/app/settings/payments"
+const PLAN_HREF = "/app/planos"
 const DOCS_HREF = "https://docs.medusajs.com/user-guide"
 const CHANGELOG_HREF = "https://medusajs.com/changelog/"
-const PROMO_LABEL = "Promoção termina em 1 dia"
+const PROMO_LABEL = "Hobby com 50% de desconto · 14 dias grátis"
 
 /* Same storage key and <html> classes as Medusa's ThemeProvider */
 const THEME_KEY = "medusa_admin_theme"
@@ -161,6 +162,15 @@ export const SidebarPlanCard = () => {
             <PlusCircle aria-hidden="true" />
             Criar loja
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="myshop-account-menu__item"
+            onClick={() => go("/app/selecionar-loja")}
+          >
+            <Store aria-hidden="true" />
+            Trocar de loja
+          </button>
 
           <div className="myshop-account-menu__divider" role="separator" />
 
@@ -269,7 +279,7 @@ export const SidebarPlanCard = () => {
       <div className="myshop-plan-card" role="complementary" aria-label="Plano MyShop">
         <p className="myshop-plan-card__title">{PROMO_LABEL}</p>
         <button type="button" className="myshop-plan-card__cta" onClick={() => navigate(PLAN_HREF)}>
-          Assinar o Pro por {PRO_PRICE_LABEL}
+          Assinar o Hobby por {PRO_PRICE_LABEL}
         </button>
       </div>
     </div>
