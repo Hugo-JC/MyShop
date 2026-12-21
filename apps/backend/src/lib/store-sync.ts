@@ -110,7 +110,8 @@ export async function ensureDedicatedSalesChannelForStore(
 
 export async function invalidateStoreCaches(
   storeId?: string,
-  storeSlug?: string
+  storeSlug?: string,
+  reason = "store.synced"
 ): Promise<void> {
   const tasks: Promise<unknown>[] = [
     bumpCacheNamespaceVersion("admin-stores"),
@@ -120,7 +121,7 @@ export async function invalidateStoreCaches(
     notifyStorefrontRevalidate({
       storeId,
       storeSlug,
-      reason: "store.synced",
+      reason,
       purgeRegions: !storeId,
     }),
   ]
