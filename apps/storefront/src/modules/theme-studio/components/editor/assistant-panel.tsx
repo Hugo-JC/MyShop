@@ -349,17 +349,17 @@ export default function AssistantPanel({
   const passedCount = report.checks.filter((check) => check.passed).length
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[#ECECEF] px-4">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--ed-panel)]">
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--ed-line)] px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#E8E4FF] via-[#F3E8FF] to-[#FFE8F2] text-[#6D4AFF]">
-            <Sparkles className="h-4 w-4" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ed-select-soft)] text-[var(--ed-select)]">
+            <Sparkles className="h-4 w-4" strokeWidth={1.9} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-[#18181B]">
+            <p className="truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--ed-ink)]">
               Assistente MyShop
             </p>
-            <p className="truncate text-[10.5px] text-[#8A8A94]">
+            <p className="truncate text-[11px] text-[var(--ed-muted)]">
               {contextLabel}
             </p>
           </div>
@@ -368,21 +368,21 @@ export default function AssistantPanel({
           type="button"
           onClick={onClose}
           aria-label="Fechar assistente"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#52525B] transition-colors hover:bg-[#F3F3F5] hover:text-[#18181B]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--ed-muted)] transition-colors hover:bg-[var(--ed-panel-soft)] hover:text-[var(--ed-ink)]"
         >
           <X className="h-[17px] w-[17px]" />
         </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <div className="rounded-2xl rounded-tl-md bg-[#F5F5F7] px-3.5 py-3 text-[11.5px] leading-[1.65] text-[#3F3F46]">
+        <div className="rounded-2xl rounded-tl-md border border-[var(--ed-line)] bg-[var(--ed-panel-soft)] px-3.5 py-3 text-[11.5px] leading-[1.65] text-[var(--ed-ink-soft)]">
           Olá! Estou a acompanhar a tua loja em tempo real. Posso ajustar a
           identidade visual ou o conteúdo da secção que tens em foco — sem
           quebrar o contraste nem a estrutura do tema.
         </div>
 
-        <div className="mt-4">
-          <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#8A8A94]">
+        <div className="mt-5">
+          <p className="mb-2.5 text-[9.5px] font-semibold uppercase tracking-[0.13em] text-[var(--ed-subtle)]">
             Sugestões para ti
           </p>
           <div className="flex flex-col gap-2">
@@ -393,16 +393,16 @@ export default function AssistantPanel({
                   key={suggestion.id}
                   type="button"
                   onClick={suggestion.apply}
-                  className="group flex items-start gap-2.5 rounded-2xl border border-[#E7E7EA] bg-white p-3 text-left transition-all hover:border-[#C9D7FF] hover:bg-[#F8FAFF] hover:shadow-[0_6px_18px_-12px_rgba(47,107,255,0.45)]"
+                  className="group flex items-start gap-2.5 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel)] p-3 text-left transition-all hover:border-[#cfdcff] hover:bg-[var(--ed-select-soft)]"
                 >
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-[#F3F3F5] text-[#52525B] transition-colors group-hover:bg-[#E8F0FF] group-hover:text-[#1D4ED8]">
-                    <Icon className="h-3.5 w-3.5" />
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ed-panel-soft)] text-[var(--ed-ink-soft)] transition-colors group-hover:bg-[var(--ed-panel)] group-hover:text-[var(--ed-select)]">
+                    <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11.5px] font-semibold text-[#18181B]">
+                    <span className="block text-[11.5px] font-semibold text-[var(--ed-ink)]">
                       {suggestion.label}
                     </span>
-                    <span className="mt-0.5 block text-[10.5px] leading-relaxed text-[#8A8A94]">
+                    <span className="mt-0.5 block text-[10.5px] leading-relaxed text-[var(--ed-muted)]">
                       {suggestion.description}
                     </span>
                   </span>
@@ -413,23 +413,23 @@ export default function AssistantPanel({
         </div>
 
         {lastNote && (
-          <div className="mt-3 rounded-2xl rounded-tl-md border border-[#D9F0E1] bg-[#F0FAF4] px-3.5 py-3">
-            <p className="text-[10.5px] font-semibold text-[#166534]">
+          <div className="mt-3 rounded-2xl rounded-tl-md border border-[#cfe6d9] bg-[var(--ed-brand-soft)] px-3.5 py-3">
+            <p className="text-[10.5px] font-semibold text-[var(--ed-brand-strong)]">
               {lastNote.label}
             </p>
-            <p className="mt-0.5 text-[10.5px] leading-relaxed text-[#3F6150]">
+            <p className="mt-0.5 text-[10.5px] leading-relaxed text-[var(--ed-ink-soft)]">
               {lastNote.result} Podes desfazer com Ctrl+Z.
             </p>
           </div>
         )}
 
-        <div className="mt-5 rounded-2xl border border-[#E7E7EA] bg-[#FAFAFB] p-3.5">
+        <div className="mt-5 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel-soft)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11.5px] font-semibold text-[#18181B]">
+              <p className="text-[11.5px] font-semibold text-[var(--ed-ink)]">
                 Saúde visual
               </p>
-              <p className="mt-0.5 text-[10px] text-[#8A8A94]">
+              <p className="mt-0.5 text-[10px] text-[var(--ed-muted)]">
                 {passedCount} de {report.checks.length} regras cumpridas
               </p>
             </div>
