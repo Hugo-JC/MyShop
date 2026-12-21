@@ -22,6 +22,7 @@ export interface DataTableProps<TData> {
   onRowClick?: (row: TData) => void
   bulkActions?: (selectedRows: TData[], clearSelection: () => void) => React.ReactNode
   emptyState?: React.ReactNode
+  getRowClassName?: (row: TData) => string | undefined
   className?: string
 }
 
@@ -34,6 +35,7 @@ export function DataTable<TData>({
   onRowClick,
   bulkActions,
   emptyState,
+  getRowClassName,
   className,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -186,6 +188,7 @@ export function DataTable<TData>({
                   row.getIsSelected()
                     ? "bg-[var(--myshop-surface-selected)]"
                     : "hover:bg-[var(--bg-subtle-hover)]",
+                  getRowClassName?.(row.original),
                   onRowClick && "cursor-pointer"
                 )}
               >

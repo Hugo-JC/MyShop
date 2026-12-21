@@ -3,13 +3,17 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
-import { Boxes, Check, PackagePlus } from "../../components/icons"
+import { AlertCircle, AlertTriangle, Boxes, Check, PackagePlus } from "../../components/icons"
 import { useMemo, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { DataTable } from "../../components/shared/data-table"
 import { EmptyState } from "../../components/shared/empty-state"
 import { FilterBar } from "../../components/shared/filter-bar"
+import {
+  LowStockAlertBanner,
+  StockAlertBadge,
+} from "../../components/shared/low-stock-alert"
 import { MediaDropzone } from "../../components/shared/media-dropzone"
 import { MoneyDisplay } from "../../components/shared/money-display"
 import { PageHeader } from "../../components/shared/page-header"
@@ -29,7 +33,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs"
 import { Textarea } from "../../components/ui/textarea"
 import { adminApi } from "../../lib/admin-api"
+import {
+  LOW_STOCK_THRESHOLD,
+  getStockLevel,
+  summarizeInventoryStock,
+} from "../../lib/inventory-alerts"
 import type { InventoryRow } from "../../lib/types"
+import { cn } from "../../lib/utils"
 
 const productSchema = z.object({
   title: z.string().min(2, "Indique o título do produto."),
@@ -57,6 +67,7 @@ const CatalogStudioPage = () => {
   const [images, setImages] = useState<string[]>([])
   const [channels, setChannels] = useState<string[]>(["Loja Virtual"])
   const [invSearch, setInvSearch] = useState("")
+  const [invStockFilter, setInvStockFilter] = useState<"all" | "low" | "ok">("all")
   const [draftOnHand, setDraftOnHand] = useState<Record<string, number>>({})
 
   const {
@@ -133,41 +144,81 @@ const CatalogStudioPage = () => {
   })
 
   const updateInventoryMutation = useMutation({
-    mutationFn: ({ id, onHand }: { id: string; onHand: number }) =>
-      adminApi.updateInventoryOnHand(id, onHand),
-    onSuccess: () => {
-      toast.success("Estoque atualizado.")
+    mutationFn: ({
+      id,
+      onHand,
+    }: {
+      id: string
+      onHand: number
+      committed: number
+      productTitle: string
+    }) => adminApi.updateInventoryOnHand(id, onHand),
+    onSuccess: (_data, vars) => {
+      setDraftOnHand((prev) => {
+        const next = { ...prev }
+        delete next[vars.id]
+        return next
+      })
+      const nextAvailable = Math.max(0, vars.onHand - vars.committed)
+      if (nextAvailable <= 0) {
+        toast.warning(
+          `Estoque atualizado. Alerta: "${vars.productTitle}" está esgotado (0 un.).`
+        )
+      } else if (nextAvailable < LOW_STOCK_THRESHOLD) {
+        toast.warning(
+          `Estoque atualizado. Alerta de estoque baixo: "${vars.productTitle}" tem apenas ${nextAvailable} unidade(s).`
+        )
+      } else {
+        toast.success("Estoque atualizado.")
+      }
       queryClient.invalidateQueries({ queryKey: ["polaris-inventory"] })
     },
   })
 
+  const stockSummary = useMemo(
+    () => summarizeInventoryStock(inventory, LOW_STOCK_THRESHOLD),
+    [inventory]
+  )
+
   const filteredInventory = useMemo(() => {
     const q = invSearch.trim().toLowerCase()
-    if (!q) return inventory
-    return inventory.filter(
-      (item) =>
+    return inventory.filter((item) => {
+      const level = getStockLevel(item.available, LOW_STOCK_THRESHOLD)
+      if (invStockFilter === "low" && level === "in_stock") return false
+      if (invStockFilter === "ok" && level !== "in_stock") return false
+      if (!q) return true
+      return (
         item.product_title.toLowerCase().includes(q) ||
         item.sku.toLowerCase().includes(q) ||
         item.location_name.toLowerCase().includes(q)
-    )
-  }, [inventory, invSearch])
+      )
+    })
+  }, [inventory, invSearch, invStockFilter])
 
   const inventoryColumns = useMemo<ColumnDef<InventoryRow, unknown>[]>(
     () => [
       {
         accessorKey: "product_title",
         header: "Produto / Variante",
-        cell: ({ row }) => (
-          <div>
-            <p className="font-medium text-[var(--fg-base)]">
-              {row.original.product_title}
-            </p>
-            <p className="text-[12px] text-[var(--fg-subtle)]">
-              {row.original.variant_title} · SKU{" "}
-              <span className="font-mono">{row.original.sku}</span>
-            </p>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const level = getStockLevel(row.original.available, LOW_STOCK_THRESHOLD)
+          return (
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium text-[var(--fg-base)]">
+                  {row.original.product_title}
+                </p>
+                {level !== "in_stock" && (
+                  <StockAlertBadge quantity={row.original.available} />
+                )}
+              </div>
+              <p className="text-[12px] text-[var(--fg-subtle)]">
+                {row.original.variant_title} · SKU{" "}
+                <span className="font-mono">{row.original.sku}</span>
+              </p>
+            </div>
+          )
+        },
       },
       {
         accessorKey: "location_name",
@@ -187,11 +238,38 @@ const CatalogStudioPage = () => {
         accessorKey: "available",
         header: "Disponível",
         meta: { align: "right" },
-        cell: ({ row }) => (
-          <span className="font-mono font-semibold tabular-nums text-[var(--fg-base)]">
-            {row.original.available}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const qty = row.original.available
+          const level = getStockLevel(qty, LOW_STOCK_THRESHOLD)
+          return (
+            <span
+              className={cn(
+                "inline-flex items-center justify-end gap-1 font-mono font-semibold tabular-nums",
+                level === "out_of_stock" && "text-[var(--myshop-danger)]",
+                level === "low_stock" && "text-[var(--myshop-attention)]",
+                level === "in_stock" && "text-[var(--fg-base)]"
+              )}
+              title={
+                level === "out_of_stock"
+                  ? "Produto esgotado"
+                  : level === "low_stock"
+                    ? `Estoque baixo (inferior a ${LOW_STOCK_THRESHOLD} unidades)`
+                    : undefined
+              }
+            >
+              {level === "out_of_stock" && (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-label="Esgotado" />
+              )}
+              {level === "low_stock" && (
+                <AlertTriangle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-label="Estoque baixo"
+                />
+              )}
+              <span>{qty}</span>
+            </span>
+          )
+        },
       },
       {
         accessorKey: "incoming",
@@ -210,19 +288,28 @@ const CatalogStudioPage = () => {
         cell: ({ row }) => {
           const val = draftOnHand[row.original.id] ?? row.original.on_hand
           const changed = val !== row.original.on_hand
+          const previewAvailable = Math.max(0, val - row.original.committed)
+          const previewLevel = getStockLevel(previewAvailable, LOW_STOCK_THRESHOLD)
           return (
             <div className="inline-flex items-center justify-end gap-1.5">
               <Input
                 type="number"
                 min={0}
                 value={val}
+                aria-label={`Estoque de ${row.original.product_title}`}
                 onChange={(e) =>
                   setDraftOnHand((prev) => ({
                     ...prev,
                     [row.original.id]: Number(e.target.value),
                   }))
                 }
-                className="h-7 w-20 text-right font-mono tabular-nums"
+                className={cn(
+                  "h-7 w-20 text-right font-mono tabular-nums",
+                  previewLevel === "out_of_stock" &&
+                    "border-[var(--myshop-danger-solid)]/60 text-[var(--myshop-danger)] focus-visible:ring-[var(--myshop-danger-solid)]/40",
+                  previewLevel === "low_stock" &&
+                    "border-[var(--myshop-attention-solid)]/70 text-[var(--myshop-attention)] focus-visible:ring-[var(--myshop-attention-solid)]/40"
+                )}
               />
               {changed && (
                 <button
@@ -232,6 +319,8 @@ const CatalogStudioPage = () => {
                     updateInventoryMutation.mutate({
                       id: row.original.id,
                       onHand: val,
+                      committed: row.original.committed,
+                      productTitle: row.original.product_title,
                     })
                   }
                   className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 cursor-pointer"
@@ -283,8 +372,22 @@ const CatalogStudioPage = () => {
       >
         <TabsList>
           <TabsTrigger value="product">Adicionar produto</TabsTrigger>
-          <TabsTrigger value="inventory">
-            Estoque ({inventory.length})
+          <TabsTrigger value="inventory" className="gap-1.5">
+            <span>Estoque ({inventory.length})</span>
+            {stockSummary.totalAlerts > 0 && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                  stockSummary.outOfStockItems.length > 0
+                    ? "bg-[var(--myshop-danger-solid)] text-white"
+                    : "bg-[var(--myshop-attention-solid)] text-[#251a00]"
+                )}
+                title={`${stockSummary.totalAlerts} item(ns) com menos de ${LOW_STOCK_THRESHOLD} unidades`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                <span>{stockSummary.totalAlerts}</span>
+              </span>
+            )}
           </TabsTrigger>
         </TabsList>
 
@@ -388,9 +491,23 @@ const CatalogStudioPage = () => {
                     <Input
                       id="prod-qty"
                       type="number"
-                      className="font-mono tabular-nums"
+                      className={cn(
+                        "font-mono tabular-nums",
+                        Number(watched.inventory_quantity ?? 0) < LOW_STOCK_THRESHOLD &&
+                          "border-[var(--myshop-attention-solid)]/70 focus-visible:ring-[var(--myshop-attention-solid)]/40"
+                      )}
                       {...register("inventory_quantity")}
                     />
+                    {Number(watched.inventory_quantity ?? 0) < LOW_STOCK_THRESHOLD && (
+                      <p className="inline-flex items-center gap-1 text-[12px] text-[var(--myshop-attention)]">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {Number(watched.inventory_quantity ?? 0) <= 0
+                            ? "Produto iniciará como esgotado."
+                            : `Quantidade inferior a ${LOW_STOCK_THRESHOLD} unidades (estoque baixo).`}
+                        </span>
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="prod-weight">Peso do produto (g)</Label>
@@ -514,27 +631,76 @@ const CatalogStudioPage = () => {
         </TabsContent>
 
         <TabsContent value="inventory">
-          <ResourceCard noPadding>
-            <FilterBar
-              searchValue={invSearch}
-              onSearchChange={setInvSearch}
-              searchPlaceholder="Pesquisar SKU, produto ou armazém..."
-            />
-            <DataTable
-              data={filteredInventory}
-              columns={inventoryColumns}
-              loading={invLoading}
-              emptyState={
-                <EmptyState
-                  icon={<Boxes className="h-5 w-5" />}
-                  title="Nenhum estoque encontrado"
-                  description="Tente alterar os filtros ou o termo de pesquisa."
-                  actionLabel="Limpar pesquisa"
-                  onAction={() => setInvSearch("")}
-                />
+          <div className="flex flex-col gap-4">
+            <LowStockAlertBanner
+              summary={stockSummary}
+              isFiltered={invStockFilter === "low"}
+              onToggleFilter={() =>
+                setInvStockFilter((prev) => (prev === "low" ? "all" : "low"))
               }
             />
-          </ResourceCard>
+            <ResourceCard noPadding>
+              <FilterBar
+                tabs={[
+                  { id: "all", label: "Todos", count: inventory.length },
+                  {
+                    id: "low",
+                    label: "Estoque baixo",
+                    count: stockSummary.totalAlerts,
+                  },
+                  {
+                    id: "ok",
+                    label: "Em estoque",
+                    count: stockSummary.inStockItems.length,
+                  },
+                ]}
+                activeTab={invStockFilter}
+                onTabChange={(tab) => setInvStockFilter(tab as "all" | "low" | "ok")}
+                searchValue={invSearch}
+                onSearchChange={setInvSearch}
+                searchPlaceholder="Pesquisar SKU, produto ou armazém..."
+              />
+              <DataTable
+                data={filteredInventory}
+                columns={inventoryColumns}
+                loading={invLoading}
+                getRowClassName={(row) => {
+                  const level = getStockLevel(row.available, LOW_STOCK_THRESHOLD)
+                  if (level === "out_of_stock") {
+                    return "bg-[var(--myshop-danger-subtle)]/40 hover:bg-[var(--myshop-danger-subtle)]/60 shadow-[inset_3px_0_0_var(--myshop-danger-solid)]"
+                  }
+                  if (level === "low_stock") {
+                    return "bg-[var(--myshop-attention-subtle)]/35 hover:bg-[var(--myshop-attention-subtle)]/55 shadow-[inset_3px_0_0_var(--myshop-attention-solid)]"
+                  }
+                  return undefined
+                }}
+                emptyState={
+                  <EmptyState
+                    icon={<Boxes className="h-5 w-5" />}
+                    title={
+                      invStockFilter === "low"
+                        ? "Nenhum alerta de estoque baixo"
+                        : "Nenhum estoque encontrado"
+                    }
+                    description={
+                      invStockFilter === "low"
+                        ? `Todos os itens têm ${LOW_STOCK_THRESHOLD} ou mais unidades disponíveis.`
+                        : "Tente alterar os filtros ou o termo de pesquisa."
+                    }
+                    actionLabel={
+                      invStockFilter !== "all" || invSearch
+                        ? "Mostrar todos"
+                        : undefined
+                    }
+                    onAction={() => {
+                      setInvSearch("")
+                      setInvStockFilter("all")
+                    }}
+                  />
+                }
+              />
+            </ResourceCard>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
