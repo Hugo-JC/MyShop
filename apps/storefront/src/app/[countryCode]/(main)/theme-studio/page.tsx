@@ -14,9 +14,9 @@ import { Metadata } from "next"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Estudio de Temas | Mindshop",
+  title: "Temas | MyShop",
   description:
-    "Gerencie multiplos lojistas, personalize o tema Sky Blue e valide regras estruturais e WCAG AA da Mindshop.",
+    "Personalize a identidade visual da sua loja: paleta de cores, tipografia, conteúdos e pré-visualização em tempo real, com validação WCAG AA.",
   robots: { index: false, follow: false },
 }
 
