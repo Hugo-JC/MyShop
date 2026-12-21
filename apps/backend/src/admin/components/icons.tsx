@@ -116,6 +116,13 @@ import {
   BookOpen01Icon,
   KeyboardIcon,
   NewReleasesIcon,
+  LayoutTopIcon,
+  LayoutBottomIcon,
+  TextIcon,
+  UnfoldMoreIcon,
+  Logout03Icon,
+  TextFontIcon,
+  Layout01Icon,
 } from "@hugeicons/core-free-icons"
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {
@@ -253,3 +260,12 @@ export const Code = make(SourceCodeIcon, "Code")
 export const BookOpen = make(BookOpen01Icon, "BookOpen")
 export const Keyboard = make(KeyboardIcon, "Keyboard")
 export const Changelog = make(NewReleasesIcon, "Changelog")
+export const LayoutTop = make(LayoutTopIcon, "LayoutTop")
+export const LayoutBottom = make(LayoutBottomIcon, "LayoutBottom")
+export const GridView = make(GridViewIcon, "GridView")
+export const TextBlock = make(TextIcon, "TextBlock")
+export const Unfold = make(UnfoldMoreIcon, "Unfold")
+export const ExitEditor = make(Logout03Icon, "ExitEditor")
+export const DragHandle = make(DragDropVerticalIcon, "DragHandle")
+export const TextFont = make(TextFontIcon, "TextFont")
+export const LayoutSection = make(Layout01Icon, "LayoutSection")
