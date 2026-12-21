@@ -3,28 +3,38 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   AlertCircle,
   ArrowDown,
-  ArrowLeft,
-  ArrowUp,
   Check,
+  ArrowUp,
+  DragHandle,
+  ExitEditor,
   ExternalLink,
   Eye,
   EyeOff,
+  GridView,
   History,
+  Home,
+  Image as ImageIcon,
+  LayoutBottom,
+  LayoutSection,
+  LayoutTop,
   Layers,
   Lock,
+  Megaphone,
   Monitor,
+  MoreHorizontal,
   MousePointerClick,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Redo2,
   RotateCcw,
-  Save,
+  Settings,
   Smartphone,
   Tablet,
-  Upload,
+  TextBlock,
+  Undo2,
+  X,
 } from "./icons"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { sdk } from "../lib/client"
 import {
@@ -49,17 +59,19 @@ import {
 } from "../lib/theme-editor-helpers"
 import { ConfirmDialog } from "./shared/confirm-dialog"
 import { EmptyState } from "./shared/empty-state"
-import { StatusBadge } from "./shared/status-badge"
-import {
-  ThemeCustomizerSidebar,
-  type SidebarMode,
-} from "./theme-customizer-sidebar"
+import { ThemeCustomizerSidebar } from "./theme-customizer-sidebar"
 import {
   ThemePreviewCanvas,
   type CustomizerFocusSection,
   type CustomizerViewport,
 } from "./theme-preview-canvas"
 import { Button } from "./ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu"
 import {
   Dialog,
   DialogContent,
@@ -106,11 +118,11 @@ export type ThemeEditorShellProps = {
 }
 
 const FOCUS_TO_LABEL: Record<Exclude<CustomizerFocusSection, "all">, string> = {
-  announcement: "Barra de Anúncio",
+  announcement: "Barra de anúncios",
   header: "Cabeçalho",
-  hero: "Hero Principal",
-  catalog: "Coleções em Destaque",
-  editorial: "História Editorial",
+  hero: "Hero",
+  catalog: "Coleções em destaque",
+  editorial: "História da marca",
   footer: "Rodapé",
 }
 
@@ -121,6 +133,18 @@ const SECTION_TYPE_TO_FOCUS: Record<
   hero_banner: "hero",
   featured_collections: "catalog",
   brand_story: "editorial",
+}
+
+const SECTION_ICON: Record<
+  Exclude<CustomizerFocusSection, "all">,
+  typeof Megaphone
+> = {
+  announcement: Megaphone,
+  header: LayoutTop,
+  hero: ImageIcon,
+  catalog: GridView,
+  editorial: TextBlock,
+  footer: LayoutBottom,
 }
 
 const THEME_LABELS: Record<string, string> = {
@@ -171,8 +195,7 @@ export const ThemeEditorShell = ({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved")
   const [saveError, setSaveError] = useState<string | null>(null)
   const [navMode, setNavMode] = useState<EditorNavMode>("structure")
-  const [themeSubMode, setThemeSubMode] = useState<Exclude<SidebarMode, "sections">>("brand")
-  const [focusSection, setFocusSection] =
+    const [focusSection, setFocusSection] =
     useState<CustomizerFocusSection>("hero")
   const [viewport, setViewport] = useState<CustomizerViewport>("desktop")
   const [inspectorEnabled, setInspectorEnabled] = useState(true)
@@ -551,18 +574,45 @@ export const ThemeEditorShell = ({
   const canRedo = history ? canRedoHistory(history) : false
   const activeBusy = saveDraftMutation.isPending || publishMutation.isPending
 
-  const renderStatusBadge = () => {
-    if (saveStatus === "saving") {
-      return <StatusBadge tone="blue">A guardar...</StatusBadge>
-    }
-    if (saveStatus === "error") {
-      return <StatusBadge tone="red">Erro ao guardar</StatusBadge>
-    }
-    if (saveStatus === "dirty") {
-      return <StatusBadge tone="orange">Por guardar</StatusBadge>
-    }
-    return <StatusBadge tone="green">Guardado</StatusBadge>
-  }
+  const statusLabel =
+    saveStatus === "saving"
+      ? "A guardar…"
+      : saveStatus === "error"
+        ? "Erro ao guardar"
+        : saveStatus === "dirty"
+          ? "Alterações por guardar"
+          : "Tudo guardado"
+
+  const focusedSection =
+    focusSection === "all" || !snapshot
+      ? null
+      : snapshot.sections.find((s) => SECTION_TYPE_TO_FOCUS[s.type] === focusSection) ?? null
+  const focusedSectionIdx = focusedSection && snapshot ? snapshot.sections.indexOf(focusedSection) : -1
+  const focusedMovable =
+    Boolean(focusedSection && !isSectionStructurallyLocked(focusedSection.type) && focusedSectionIdx >= 2)
+  const focusedToggle: null | { visible: boolean; toggle: () => void } = !snapshot
+    ? null
+    : focusSection === "announcement"
+      ? {
+          visible: snapshot.settings.announcement.enabled,
+          toggle: () =>
+            handleSettingsChange({
+              ...snapshot.settings,
+              announcement: {
+                ...snapshot.settings.announcement,
+                enabled: !snapshot.settings.announcement.enabled,
+              },
+            }),
+        }
+      : focusedSection && !isSectionStructurallyLocked(focusedSection.type)
+        ? {
+            visible: focusedSection.enabled,
+            toggle: () =>
+              handleSectionsChange(
+                toggleThemeSectionEnabled(snapshot.sections, focusedSection.id, !focusedSection.enabled)
+              ),
+          }
+        : null
 
   const renderSectionNode = (
     id: Exclude<CustomizerFocusSection, "all">,
@@ -577,19 +627,16 @@ export const ThemeEditorShell = ({
     }
   ) => {
     const selected = navMode === "structure" && focusSection === id
-    const isDraggable =
-      Boolean(opts?.sectionObj && !opts.locked && (opts.sectionIdx ?? 0) >= 2)
-    const isDropTarget =
-      Boolean(opts?.sectionObj && dragOverSectionId === opts.sectionObj.id)
+    const isDraggable = Boolean(opts?.sectionObj && !opts.locked && (opts.sectionIdx ?? 0) >= 2)
+    const isDropTarget = Boolean(opts?.sectionObj && dragOverSectionId === opts.sectionObj.id)
+    const Icon = SECTION_ICON[id]
 
     return (
       <div
         key={id}
         draggable={isDraggable}
         onDragStart={() => {
-          if (isDraggable && opts?.sectionObj) {
-            setDraggingSectionId(opts.sectionObj.id)
-          }
+          if (isDraggable && opts?.sectionObj) setDraggingSectionId(opts.sectionObj.id)
         }}
         onDragOver={(e) => {
           if (isDraggable && opts?.sectionObj) {
@@ -598,9 +645,7 @@ export const ThemeEditorShell = ({
           }
         }}
         onDragLeave={() => {
-          if (opts?.sectionObj && dragOverSectionId === opts.sectionObj.id) {
-            setDragOverSectionId(null)
-          }
+          if (opts?.sectionObj && dragOverSectionId === opts.sectionObj.id) setDragOverSectionId(null)
         }}
         onDrop={(e) => {
           if (isDraggable && opts?.sectionObj) {
@@ -612,90 +657,69 @@ export const ThemeEditorShell = ({
           setDraggingSectionId(null)
           setDragOverSectionId(null)
         }}
-        className={`group flex items-center justify-between gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] transition-colors duration-150 ${
-          selected
-            ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)] font-medium"
-            : "text-[var(--fg-base)] hover:bg-[var(--bg-subtle-hover)]"
-        } ${isDropTarget ? "ring-2 ring-[var(--border-interactive)]" : ""}`}
+        className="te-tree__node"
+        data-selected={selected || undefined}
+        data-hidden={opts?.visible === false || undefined}
+        data-drop={isDropTarget || undefined}
       >
         <button
           type="button"
           onClick={() => setFocusSection(id)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+          className="te-tree__main"
+          aria-current={selected ? "true" : undefined}
         >
-          <span className="truncate">{label}</span>
-          {opts?.locked && (
-            <span
-              title="Posição estrutural protegida"
-              className="text-[var(--fg-muted)] shrink-0"
-            >
-              <Lock className="h-3 w-3" />
+          {isDraggable ? (
+            <span className="te-tree__icon te-tree__icon--drag" aria-hidden="true">
+              <Icon width={16} height={16} className="te-tree__glyph" />
+              <DragHandle width={16} height={16} className="te-tree__grip" />
+            </span>
+          ) : (
+            <span className="te-tree__icon" aria-hidden="true">
+              <Icon width={16} height={16} />
             </span>
           )}
-          {opts?.visible === false && (
-            <span className="text-[11px] text-[var(--fg-muted)] shrink-0">
-              Oculta
+          <span className="te-tree__label">{label}</span>
+          {opts?.locked && (
+            <span className="te-tree__lock" title="Posição estrutural protegida">
+              <Lock width={13} height={13} />
             </span>
           )}
         </button>
 
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="te-tree__actions">
           {isDraggable && opts?.sectionObj && snapshot && (
             <>
               <button
                 type="button"
+                className="te-tree__action"
                 aria-label={`Mover ${label} para cima`}
+                title="Mover para cima"
                 disabled={(opts.sectionIdx ?? 0) <= 2}
-                onClick={() =>
-                  handleSectionsChange(
-                    moveSecondarySection(
-                      snapshot.sections,
-                      opts.sectionObj!.id,
-                      "up"
-                    )
-                  )
-                }
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--fg-muted)] hover:bg-[var(--bg-base)] hover:text-[var(--fg-base)] disabled:opacity-30 cursor-pointer"
+                onClick={() => handleSectionsChange(moveSecondarySection(snapshot.sections, opts.sectionObj!.id, "up"))}
               >
-                <ArrowUp className="h-3.5 w-3.5" />
+                <ArrowUp width={14} height={14} />
               </button>
               <button
                 type="button"
+                className="te-tree__action"
                 aria-label={`Mover ${label} para baixo`}
-                disabled={
-                  (opts.sectionIdx ?? 0) >= (opts.totalSections ?? 0) - 1
-                }
-                onClick={() =>
-                  handleSectionsChange(
-                    moveSecondarySection(
-                      snapshot.sections,
-                      opts.sectionObj!.id,
-                      "down"
-                    )
-                  )
-                }
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--fg-muted)] hover:bg-[var(--bg-base)] hover:text-[var(--fg-base)] disabled:opacity-30 cursor-pointer"
+                title="Mover para baixo"
+                disabled={(opts.sectionIdx ?? 0) >= (opts.totalSections ?? 0) - 1}
+                onClick={() => handleSectionsChange(moveSecondarySection(snapshot.sections, opts.sectionObj!.id, "down"))}
               >
-                <ArrowDown className="h-3.5 w-3.5" />
+                <ArrowDown width={14} height={14} />
               </button>
             </>
           )}
-
           {opts?.onToggleVisible && (
             <button
               type="button"
-              aria-label={
-                opts.visible ? `Ocultar ${label}` : `Mostrar ${label}`
-              }
+              className="te-tree__action te-tree__action--eye"
+              aria-label={opts.visible ? `Ocultar ${label}` : `Mostrar ${label}`}
               title={opts.visible ? "Ocultar secção" : "Mostrar secção"}
               onClick={opts.onToggleVisible}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--fg-muted)] hover:bg-[var(--bg-base)] hover:text-[var(--fg-base)] cursor-pointer"
             >
-              {opts.visible ? (
-                <Eye className="h-3.5 w-3.5" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5" />
-              )}
+              {opts.visible ? <Eye width={15} height={15} /> : <EyeOff width={15} height={15} />}
             </button>
           )}
         </div>
@@ -703,92 +727,161 @@ export const ThemeEditorShell = ({
     )
   }
 
+  const panelIconButton = (label: string, onClick: () => void, children: ReactNode) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="te-icon-btn" aria-label={label} onClick={onClick}>
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+
   const sidebarContent = snapshot ? (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--bg-base)]">
+    <>
       {navMode === "structure" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {/* Structure Tree */}
-          <div className="border-b border-[var(--border-base)] p-3 space-y-3">
-            <div>
-              <p className="px-2 pb-1.5 text-[11.5px] font-medium text-[var(--fg-muted)]">
-                Cabeçalho global
-              </p>
-              <div className="space-y-0.5">
-                {renderSectionNode("announcement", "Barra de anúncio", {
-                  visible: snapshot.settings.announcement.enabled,
-                  onToggleVisible: () =>
-                    handleSettingsChange({
-                      ...snapshot.settings,
-                      announcement: {
-                        ...snapshot.settings.announcement,
-                        enabled: !snapshot.settings.announcement.enabled,
-                      },
-                    }),
-                })}
-                {renderSectionNode("header", "Cabeçalho")}
-              </div>
-            </div>
+        <>
+          <section className="te-card te-card--tree" aria-label="Estrutura da página">
+            <header className="te-card__head">
+              <h2 className="te-card__title">Página inicial</h2>
+            </header>
+            <div className="te-card__scroll te-tree">
+              <p className="te-tree__group">Cabeçalho</p>
+              {renderSectionNode("announcement", "Barra de anúncios", {
+                visible: snapshot.settings.announcement.enabled,
+                onToggleVisible: () =>
+                  handleSettingsChange({
+                    ...snapshot.settings,
+                    announcement: {
+                      ...snapshot.settings.announcement,
+                      enabled: !snapshot.settings.announcement.enabled,
+                    },
+                  }),
+              })}
+              {renderSectionNode("header", "Cabeçalho")}
 
-            <div>
-              <p className="px-2 pb-1.5 text-[11.5px] font-medium text-[var(--fg-muted)]">
-                Modelo: Página inicial
-              </p>
-              <div className="space-y-0.5">
-                {snapshot.sections.map((section, idx) => {
-                  const mappedFocus = SECTION_TYPE_TO_FOCUS[section.type]
-                  const locked = isSectionStructurallyLocked(section.type)
-                  return renderSectionNode(
-                    mappedFocus,
-                    FOCUS_TO_LABEL[mappedFocus],
-                    {
-                      locked,
-                      visible: section.enabled,
-                      sectionObj: section,
-                      sectionIdx: idx,
-                      totalSections: snapshot.sections.length,
-                      onToggleVisible: locked
-                        ? undefined
-                        : () =>
-                            handleSectionsChange(
-                              toggleThemeSectionEnabled(
-                                snapshot.sections,
-                                section.id,
-                                !section.enabled
-                              )
-                            ),
-                    }
-                  )
-                })}
-              </div>
-            </div>
+              <p className="te-tree__group">Modelo</p>
+              {snapshot.sections.map((section, idx) => {
+                const mappedFocus = SECTION_TYPE_TO_FOCUS[section.type]
+                const locked = isSectionStructurallyLocked(section.type)
+                return renderSectionNode(mappedFocus, FOCUS_TO_LABEL[mappedFocus], {
+                  locked,
+                  visible: section.enabled,
+                  sectionObj: section,
+                  sectionIdx: idx,
+                  totalSections: snapshot.sections.length,
+                  onToggleVisible: locked
+                    ? undefined
+                    : () =>
+                        handleSectionsChange(
+                          toggleThemeSectionEnabled(snapshot.sections, section.id, !section.enabled)
+                        ),
+                })
+              })}
 
-            <div>
-              <p className="px-2 pb-1.5 text-[11.5px] font-medium text-[var(--fg-muted)]">
-                Rodapé global
-              </p>
-              <div className="space-y-0.5">
-                {renderSectionNode("footer", "Rodapé")}
-              </div>
+              <p className="te-tree__group">Rodapé</p>
+              {renderSectionNode("footer", "Rodapé")}
             </div>
-          </div>
+          </section>
 
-          {/* Selected Section Settings */}
-          <div className="flex-1">
-            <div className="flex items-center justify-between border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-4 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-[var(--fg-base)]">
-                  {focusSection === "all"
-                    ? "Selecione uma secção"
-                    : FOCUS_TO_LABEL[focusSection]}
-                </p>
-                <p className="text-[11.5px] text-[var(--fg-muted)]">
-                  Definições da secção selecionada
+          <section className="te-card te-card--settings" aria-label="Definições da secção">
+            {focusSection === "all" ? (
+              <div className="te-empty">
+                <span className="te-empty__icon" aria-hidden="true">
+                  <MousePointerClick width={22} height={22} />
+                </span>
+                <p className="te-empty__title">Selecione uma secção</p>
+                <p className="te-empty__text">
+                  Escolha uma secção na lista ou clique diretamente na pré-visualização para a editar.
                 </p>
               </div>
-            </div>
+            ) : (
+              <>
+                <header className="te-card__head">
+                  <span className="te-card__head-icon" aria-hidden="true">
+                    {(() => {
+                      const Icon = SECTION_ICON[focusSection]
+                      return <Icon width={18} height={18} />
+                    })()}
+                  </span>
+                  <h2 className="te-card__title">{FOCUS_TO_LABEL[focusSection]}</h2>
+                  <div className="te-card__actions">
+                    {(focusedToggle || focusedMovable) && (
+                      <DropdownMenu>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                              <button type="button" className="te-icon-btn" aria-label="Mais ações da secção">
+                                <MoreHorizontal width={18} height={18} />
+                              </button>
+                            </DropdownMenuTrigger>
+                          </TooltipTrigger>
+                          <TooltipContent>Mais ações</TooltipContent>
+                        </Tooltip>
+                        <DropdownMenuContent align="end" className="te-menu">
+                          {focusedMovable && focusedSection && (
+                            <>
+                              <DropdownMenuItem
+                                disabled={focusedSectionIdx <= 2}
+                                onSelect={() => handleSectionsChange(moveSecondarySection(snapshot.sections, focusedSection.id, "up"))}
+                              >
+                                <ArrowUp width={16} height={16} />
+                                Mover para cima
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={focusedSectionIdx >= snapshot.sections.length - 1}
+                                onSelect={() => handleSectionsChange(moveSecondarySection(snapshot.sections, focusedSection.id, "down"))}
+                              >
+                                <ArrowDown width={16} height={16} />
+                                Mover para baixo
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {focusedToggle && (
+                            <DropdownMenuItem onSelect={focusedToggle.toggle}>
+                              {focusedToggle.visible ? <EyeOff width={16} height={16} /> : <Eye width={16} height={16} />}
+                              {focusedToggle.visible ? "Ocultar secção" : "Mostrar secção"}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                    {panelIconButton("Fechar definições", () => setFocusSection("all"), <X width={18} height={18} />)}
+                  </div>
+                </header>
+                <div className="te-card__scroll">
+                  <ThemeCustomizerSidebar
+                    mode="sections"
+                    onModeChange={() => undefined}
+                    focusSection={focusSection}
+                    onFocusSectionChange={setFocusSection}
+                    settings={snapshot.settings}
+                    sections={snapshot.sections}
+                    onChange={handleSettingsChange}
+                    onSectionsChange={handleSectionsChange}
+                    storeSlug={activeStore.slug}
+                    auditReport={auditReport}
+                    revalidating={validateMutation.isPending}
+                    onRevalidate={() => validateMutation.mutate(snapshot)}
+                    headerHidden
+                    sectionListHidden
+                  />
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
 
+      {navMode === "theme" && (
+        <section className="te-card te-card--fill" aria-label="Configurações do tema">
+          <header className="te-card__head">
+            <h2 className="te-card__title">Configurações do tema</h2>
+          </header>
+          <div className="te-card__scroll">
             <ThemeCustomizerSidebar
-              mode="sections"
+              mode="theme"
               onModeChange={() => undefined}
               focusSection={focusSection}
               onFocusSectionChange={setFocusSection}
@@ -801,127 +894,71 @@ export const ThemeEditorShell = ({
               revalidating={validateMutation.isPending}
               onRevalidate={() => validateMutation.mutate(snapshot)}
               headerHidden
-              sectionListHidden
             />
           </div>
-        </div>
-      )}
-
-      {navMode === "theme" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-4 py-3">
-            <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
-              Definições globais do tema
-            </p>
-            <p className="mt-0.5 text-[12px] text-[var(--fg-subtle)]">
-              Alterações aqui aplicam-se a toda a loja {activeStore.name}.
-            </p>
-            <div className="mt-2.5 flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setThemeSubMode("brand")}
-                className={`rounded-[7px] px-2.5 py-1 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  themeSubMode === "brand"
-                    ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
-                    : "text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)]"
-                }`}
-              >
-                Marca & Tipografia
-              </button>
-              <button
-                type="button"
-                onClick={() => setThemeSubMode("palette")}
-                className={`rounded-[7px] px-2.5 py-1 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  themeSubMode === "palette"
-                    ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
-                    : "text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)]"
-                }`}
-              >
-                Cores & WCAG
-              </button>
-            </div>
-          </div>
-
-          <ThemeCustomizerSidebar
-            mode={themeSubMode}
-            onModeChange={(next) => {
-              if (next === "brand" || next === "palette") {
-                setThemeSubMode(next)
-              }
-            }}
-            focusSection={focusSection}
-            onFocusSectionChange={setFocusSection}
-            settings={snapshot.settings}
-            sections={snapshot.sections}
-            onChange={handleSettingsChange}
-            onSectionsChange={handleSectionsChange}
-            storeSlug={activeStore.slug}
-            auditReport={auditReport}
-            revalidating={validateMutation.isPending}
-            onRevalidate={() => validateMutation.mutate(snapshot)}
-            headerHidden
-          />
-        </div>
+        </section>
       )}
 
       {navMode === "history" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="border-b border-[var(--border-base)] bg-[var(--myshop-surface-subtle)] px-4 py-3">
-            <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
-              Histórico de publicações
+        <section className="te-card te-card--fill" aria-label="Histórico de publicações">
+          <header className="te-card__head">
+            <h2 className="te-card__title">Histórico</h2>
+          </header>
+          <div className="te-card__scroll">
+            <p className="te-card__intro">
+              Desfazer e refazer aplicam-se só a esta sessão. Aqui estão as versões publicadas.
             </p>
-            <p className="mt-0.5 text-[12px] text-[var(--fg-subtle)]">
-              Undo/Redo aplica-se apenas à sessão atual. Abaixo estão as revisões persistidas.
-            </p>
+            {activeStore.publications?.length ? (
+              <ul className="te-history">
+                {activeStore.publications.map((pub, i) => (
+                  <li key={pub.id} className="te-history__item">
+                    <span className="te-history__dot" data-current={i === 0 || undefined} aria-hidden="true" />
+                    <div className="te-history__body">
+                      <p className="te-history__title">
+                        Revisão #{pub.publication_number}
+                        {i === 0 && <span className="te-badge te-badge--live">Atual</span>}
+                      </p>
+                      <p className="te-history__meta">
+                        {THEME_LABELS[pub.theme_id] || pub.theme_id} · {pub.published_by}
+                      </p>
+                      <p className="te-history__meta">{new Date(pub.published_at).toLocaleString("pt-AO")}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="te-btn te-btn--secondary te-btn--sm"
+                      disabled={rollbackMutation.isPending}
+                      onClick={() => setRollbackTarget({ id: pub.id, number: pub.publication_number })}
+                    >
+                      <RotateCcw width={14} height={14} />
+                      Restaurar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={<History className="h-5 w-5" />}
+                title="Sem revisões publicadas"
+                description="Quando publicar alterações, cada revisão ficará registada aqui."
+              />
+            )}
           </div>
-
-          {activeStore.publications?.length ? (
-            <div className="divide-y divide-[var(--border-base)]">
-              {activeStore.publications.map((pub) => (
-                <div
-                  key={pub.id}
-                  className="flex items-start justify-between gap-3 px-4 py-3.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[var(--fg-base)] tabular-nums">
-                      Revisão #{pub.publication_number}
-                    </p>
-                    <p className="text-[12px] text-[var(--fg-subtle)]">
-                      {THEME_LABELS[pub.theme_id] || pub.theme_id}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] text-[var(--fg-muted)] tabular-nums">
-                      Por {pub.published_by} ·{" "}
-                      {new Date(pub.published_at).toLocaleString("pt-AO")}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={rollbackMutation.isPending}
-                    onClick={() =>
-                      setRollbackTarget({
-                        id: pub.id,
-                        number: pub.publication_number,
-                      })
-                    }
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Restaurar
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon={<History className="h-5 w-5" />}
-              title="Sem revisões publicadas"
-              description="Quando publicar alterações, cada revisão ficará registada aqui."
-            />
-          )}
-        </div>
+        </section>
       )}
-    </div>
+    </>
   ) : null
+
+  const NAV_ITEMS = [
+    { id: "structure", label: "Secções", Icon: LayoutSection },
+    { id: "theme", label: "Configurações do tema", Icon: Settings },
+    { id: "history", label: "Histórico", Icon: History },
+  ] as const
+
+  const VIEWPORTS = [
+    { id: "desktop", label: "Computador", Icon: Monitor },
+    { id: "tablet", label: "Tablet", Icon: Tablet },
+    { id: "mobile", label: "Telemóvel", Icon: Smartphone },
+  ] as const
 
   const editorUi = (
     <TooltipProvider delayDuration={250}>
@@ -929,96 +966,107 @@ export const ThemeEditorShell = ({
         data-myshop-theme-editor="true"
         role="application"
         aria-label={`Editor de Tema — ${themeName}`}
-        className="fixed inset-0 z-[100] flex h-screen w-screen flex-col overflow-hidden bg-[var(--myshop-admin-bg)] text-[var(--fg-base)]"
+        className="te-root"
       >
-        {/* Dedicated Compact Top Toolbar (54px) */}
-        <header className="flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-4">
-          {/* Left: Back + Theme / Store */}
-          <div className="flex min-w-0 items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => requestLeave({ type: "exit" })}
-                  className="shrink-0 px-2"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span className="hidden sm:inline">Voltar aos temas</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Regressar à gestão de temas</TooltipContent>
-            </Tooltip>
-
-            <span className="h-5 w-px bg-[var(--border-base)] shrink-0" />
-
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-[13.5px] font-semibold text-[var(--fg-base)]">
-                {themeName}
-              </span>
-              {stores.length > 1 ? (
-                <Select
-                  value={activeStore.id}
-                  onValueChange={(value) => {
-                    if (value !== activeStore.id) {
-                      requestLeave({ type: "switch-store", storeId: value })
-                    }
-                  }}
-                >
-                  <SelectTrigger className="h-7 w-[140px] text-[12px] hidden md:flex">
-                    <SelectValue placeholder="Loja" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stores.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <span className="hidden md:inline truncate text-[12px] text-[var(--fg-muted)]">
-                  · {activeStore.name}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Center: Template + Viewport + Inspector + Undo/Redo */}
-          <div className="hidden lg:flex items-center gap-2">
-            <div
-              className="inline-flex h-8 items-center rounded-full bg-[var(--myshop-surface-subtle)] px-3 text-[12px] font-medium text-[var(--fg-base)]"
-              title="Template suportado pelo Theme Engine atual"
-            >
-              Página: Início
-            </div>
-
-            <div
-              role="group"
-              aria-label="Viewport de pré-visualização"
-              className="flex items-center gap-0.5 rounded-full bg-[var(--myshop-surface-subtle)] p-0.5"
-            >
-              {(
-                [
-                  { id: "desktop", label: "Desktop", Icon: Monitor },
-                  { id: "tablet", label: "Tablet", Icon: Tablet },
-                  { id: "mobile", label: "Telemóvel", Icon: Smartphone },
-                ] as const
-              ).map(({ id, label, Icon }) => (
+        <header className="te-topbar">
+          <div className="te-topbar__left">
+            {panelIconButton("Sair do editor", () => requestLeave({ type: "exit" }), <ExitEditor width={18} height={18} />)}
+            {NAV_ITEMS.map(({ id, label, Icon }) => {
+              const active = navMode === id && (isDesktop ? !panelCollapsed : mobilePanelOpen)
+              return (
                 <Tooltip key={id}>
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      aria-label={`Pré-visualização ${label}`}
+                      className="te-icon-btn"
+                      aria-label={label}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (active) {
+                          if (isDesktop) setPanelCollapsed(true)
+                          else setMobilePanelOpen(false)
+                          return
+                        }
+                        setNavMode(id)
+                        if (isDesktop) setPanelCollapsed(false)
+                        else setMobilePanelOpen(true)
+                      }}
+                    >
+                      <Icon width={18} height={18} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{label}</TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
+
+          <div className="te-topbar__center">
+            <span className="te-topbar__theme">
+              <GridView width={16} height={16} aria-hidden="true" />
+              <span className="te-topbar__theme-name">{themeName}</span>
+              <span className="te-badge te-badge--live">Ativo</span>
+            </span>
+            {stores.length > 1 ? (
+              <Select
+                value={activeStore.id}
+                onValueChange={(value) => {
+                  if (value !== activeStore.id) requestLeave({ type: "switch-store", storeId: value })
+                }}
+              >
+                <SelectTrigger className="te-chip-select" aria-label="Loja">
+                  <SelectValue placeholder="Loja" />
+                </SelectTrigger>
+                <SelectContent>
+                  {stores.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            <span className="te-topbar__page" title="Modelo em edição">
+              <Home width={16} height={16} aria-hidden="true" />
+              Página inicial
+            </span>
+          </div>
+
+          <div className="te-topbar__right">
+            <span className="te-save-state" data-state={saveStatus} role="status" aria-live="polite">
+              <span className="te-save-state__dot" aria-hidden="true" />
+              {statusLabel}
+            </span>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="te-icon-btn te-icon-btn--toggle"
+                  aria-label="Inspetor de secções"
+                  aria-pressed={inspectorEnabled}
+                  onClick={() => setInspectorEnabled((v) => !v)}
+                >
+                  <MousePointerClick width={18} height={18} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {inspectorEnabled ? "Inspetor ativo: clique numa secção para a editar" : "Ativar inspetor de secções"}
+              </TooltipContent>
+            </Tooltip>
+
+            <div className="te-viewports" role="group" aria-label="Tamanho da pré-visualização">
+              {VIEWPORTS.map(({ id, label, Icon }) => (
+                <Tooltip key={id}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="te-icon-btn"
+                      aria-label={label}
                       aria-pressed={viewport === id}
                       onClick={() => setViewport(id)}
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-full transition-all cursor-pointer ${
-                        viewport === id
-                          ? "bg-[var(--bg-base)] text-[var(--myshop-brand)] shadow-[var(--elevation-card-rest)]"
-                          : "text-[var(--fg-subtle)] hover:text-[var(--fg-base)]"
-                      }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon width={18} height={18} />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>{label}</TooltipContent>
@@ -1026,343 +1074,128 @@ export const ThemeEditorShell = ({
               ))}
             </div>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon"
-                  variant={inspectorEnabled ? "secondary" : "ghost"}
-                  aria-label="Alternar inspetor de pré-visualização"
-                  aria-pressed={inspectorEnabled}
-                  onClick={() => setInspectorEnabled((v) => !v)}
-                  className={
-                    inspectorEnabled
-                      ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)] shadow-none"
-                      : ""
-                  }
-                >
-                  <MousePointerClick className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {inspectorEnabled
-                  ? "Inspetor ativo: clique numa secção para editar"
-                  : "Ativar inspetor de secções"}
-              </TooltipContent>
-            </Tooltip>
-
-            <div className="flex items-center gap-0.5">
+            <div className="te-topbar__history">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="Desfazer (Ctrl+Z)"
-                    disabled={!canUndo}
-                    onClick={handleUndo}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </Button>
+                  <button type="button" className="te-icon-btn te-icon-btn--round" aria-label="Desfazer" disabled={!canUndo} onClick={handleUndo}>
+                    <Undo2 width={17} height={17} />
+                  </button>
                 </TooltipTrigger>
-                <TooltipContent>Desfazer (sessão · Ctrl+Z)</TooltipContent>
+                <TooltipContent>Desfazer (Ctrl+Z)</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="Refazer (Ctrl+Shift+Z)"
-                    disabled={!canRedo}
-                    onClick={handleRedo}
-                  >
-                    <Redo2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <button type="button" className="te-icon-btn te-icon-btn--round" aria-label="Refazer" disabled={!canRedo} onClick={handleRedo}>
+                    <Redo2 width={17} height={17} />
+                  </button>
                 </TooltipTrigger>
-                <TooltipContent>Refazer (sessão · Ctrl+Shift+Z)</TooltipContent>
+                <TooltipContent>Refazer (Ctrl+Shift+Z)</TooltipContent>
               </Tooltip>
             </div>
-          </div>
 
-          {/* Right: Status + Preview + Save + Publish */}
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden xl:block">{renderStatusBadge()}</div>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Abrir pré-visualização externa"
-                  disabled={previewOpening}
-                  onClick={handleOpenExternalPreview}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Pré-visualizar rascunho na montra</TooltipContent>
-            </Tooltip>
-
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={!snapshot || activeBusy || !isDirty}
-              loading={saveDraftMutation.isPending}
-              onClick={() => snapshot && saveDraftMutation.mutate(snapshot)}
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Guardar</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!snapshot || activeBusy}
-              loading={publishMutation.isPending}
-              onClick={() => setPublishConfirmOpen(true)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Publicar</span>
-            </Button>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={
-                    isDesktop
-                      ? panelCollapsed
-                        ? "Expandir painel lateral"
-                        : "Recolher painel lateral"
-                      : "Abrir/fechar painel de edição"
-                  }
-                  onClick={() => {
-                    if (isDesktop) {
-                      setPanelCollapsed((v) => !v)
-                    } else {
-                      setMobilePanelOpen((v) => !v)
-                    }
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="te-icon-btn te-icon-btn--round" aria-label="Mais opções">
+                      <MoreHorizontal width={18} height={18} />
+                    </button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Mais opções</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="te-menu">
+                <DropdownMenuItem disabled={previewOpening} onSelect={() => void handleOpenExternalPreview()}>
+                  <ExternalLink width={16} height={16} />
+                  Pré-visualizar na montra
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setNavMode("history")
+                    if (isDesktop) setPanelCollapsed(false)
+                    else setMobilePanelOpen(true)
                   }}
                 >
-                  {isDesktop ? (
-                    panelCollapsed ? (
-                      <PanelLeftOpen className="h-4 w-4" />
-                    ) : (
-                      <PanelLeftClose className="h-4 w-4" />
-                    )
-                  ) : (
-                    <Layers className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Alternar painel</TooltipContent>
-            </Tooltip>
+                  <History width={16} height={16} />
+                  Histórico de publicações
+                </DropdownMenuItem>
+                {isDesktop && (
+                  <DropdownMenuItem onSelect={() => setPanelCollapsed((v) => !v)}>
+                    {panelCollapsed ? <PanelLeftOpen width={16} height={16} /> : <PanelLeftClose width={16} height={16} />}
+                    {panelCollapsed ? "Mostrar painel" : "Ocultar painel"}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <button
+              type="button"
+              className="te-btn te-btn--secondary"
+              disabled={!snapshot || activeBusy || !isDirty}
+              onClick={() => snapshot && saveDraftMutation.mutate(snapshot)}
+            >
+              {saveDraftMutation.isPending ? "A guardar…" : "Guardar"}
+            </button>
+            <button
+              type="button"
+              className="te-btn te-btn--primary"
+              disabled={!snapshot || activeBusy}
+              onClick={() => setPublishConfirmOpen(true)}
+            >
+              {publishMutation.isPending ? "A publicar…" : "Publicar"}
+            </button>
           </div>
         </header>
 
-        {/* Save error banner with retry */}
         {saveError && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--tag-red-border)] bg-[var(--tag-red-bg)] px-4 py-2 text-[13px] text-[var(--tag-red-text)]">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{saveError}</span>
-            </div>
+          <div className="te-banner te-banner--error" role="alert">
+            <AlertCircle width={16} height={16} aria-hidden="true" />
+            <span>{saveError}</span>
             {snapshot && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => saveDraftMutation.mutate(snapshot)}
-              >
+              <button type="button" className="te-btn te-btn--secondary te-btn--sm" onClick={() => saveDraftMutation.mutate(snapshot)}>
                 Tentar novamente
-              </Button>
+              </button>
             )}
           </div>
         )}
 
-        {/* Mobile/Tablet quick toolbar */}
-        <div className="flex lg:hidden items-center justify-between gap-2 border-b border-[var(--border-base)] bg-[var(--bg-base)] px-3 py-1.5">
-          <div className="flex items-center gap-1">
-            {renderStatusBadge()}
-          </div>
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { id: "desktop", label: "Desktop", Icon: Monitor },
-                { id: "tablet", label: "Tablet", Icon: Tablet },
-                { id: "mobile", label: "Telemóvel", Icon: Smartphone },
-              ] as const
-            ).map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-label={label}
-                onClick={() => setViewport(id)}
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] cursor-pointer ${
-                  viewport === id
-                    ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
-                    : "text-[var(--fg-subtle)]"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Desfazer"
-              disabled={!canUndo}
-              onClick={handleUndo}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] disabled:opacity-35 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Refazer"
-              disabled={!canRedo}
-              onClick={handleRedo}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--fg-subtle)] disabled:opacity-35 cursor-pointer"
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Main Editor Workspace */}
         {!snapshot ? (
-          <div className="flex flex-1 items-center justify-center p-6">
-            <EmptyState
-              icon={<Layers className="h-5 w-5" />}
-              title="Tema indisponível para esta loja"
-              description="Instale um tema no catálogo para começar a personalizar a loja."
-              actionLabel="Ir para o catálogo"
-              onAction={onOpenCatalog}
-            />
+          <div className="te-workspace te-workspace--empty">
+            <div className="te-card te-card--center">
+              <EmptyState
+                icon={<Layers className="h-5 w-5" />}
+                title="Tema indisponível para esta loja"
+                description="Instale um tema no catálogo para começar a personalizar a loja."
+                actionLabel="Ir para o catálogo"
+                onAction={onOpenCatalog}
+              />
+            </div>
           </div>
         ) : (
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            {/* Compact Icon Rail (Desktop) */}
-            <nav
-              aria-label="Navegação do editor de tema"
-              className="hidden lg:flex w-[56px] shrink-0 flex-col items-center gap-1.5 border-r border-[var(--border-base)] bg-[var(--bg-base)] py-3"
-            >
-              {(
-                [
-                  { id: "structure", label: "Estrutura", Icon: Layers },
-                  { id: "theme", label: "Tema", Icon: Palette },
-                  { id: "history", label: "Histórico", Icon: History },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = navMode === id && !panelCollapsed
-                return (
-                  <Tooltip key={id}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={label}
-                        aria-pressed={active}
-                        onClick={() => {
-                          setNavMode(id)
-                          setPanelCollapsed(false)
-                        }}
-                        className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
-                          active
-                            ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
-                            : "text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
-                        }`}
-                      >
-                        <Icon className="h-[18px] w-[18px]" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">{label}</TooltipContent>
-                  </Tooltip>
-                )
-              })}
-            </nav>
+          <div className="te-workspace">
+            {isDesktop && !panelCollapsed && <aside className="te-sidebar">{sidebarContent}</aside>}
 
-            {/* Docked Editor Side Panel (Desktop) */}
-            {isDesktop && !panelCollapsed && (
-              <aside className="flex w-[348px] shrink-0 flex-col overflow-hidden border-r border-[var(--border-base)] bg-[var(--bg-base)]">
-                {sidebarContent}
-              </aside>
+            {!isDesktop && mobilePanelOpen && (
+              <div className="te-drawer">
+                <aside className="te-sidebar te-sidebar--drawer">{sidebarContent}</aside>
+                <button type="button" aria-label="Fechar painel" className="te-drawer__backdrop" onClick={() => setMobilePanelOpen(false)} />
+              </div>
             )}
 
-            {/* Mobile/Tablet Overlay Drawer Panel */}
-            {!isDesktop && mobilePanelOpen && (
-              <div className="fixed inset-0 top-[92px] z-[120] flex">
-                <div className="flex w-full max-w-[360px] flex-col border-r border-[var(--border-base)] bg-[var(--bg-base)] shadow-[var(--elevation-flyout)]">
-                  <div className="flex items-center gap-1 border-b border-[var(--border-base)] px-3 py-2">
-                    {(
-                      [
-                        { id: "structure", label: "Estrutura" },
-                        { id: "theme", label: "Tema" },
-                        { id: "history", label: "Histórico" },
-                      ] as const
-                    ).map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setNavMode(item.id)}
-                        className={`rounded-[7px] px-2.5 py-1 text-[12.5px] font-medium cursor-pointer ${
-                          navMode === item.id
-                            ? "bg-[var(--myshop-surface-selected)] text-[var(--fg-interactive)]"
-                            : "text-[var(--fg-subtle)]"
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="ml-auto"
-                      onClick={() => setMobilePanelOpen(false)}
-                    >
-                      Fechar
-                    </Button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-hidden">
-                    {sidebarContent}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Fechar painel"
-                  className="flex-1 bg-black/30 cursor-pointer"
-                  onClick={() => setMobilePanelOpen(false)}
+            <main className="te-preview" data-viewport={viewport} aria-label="Pré-visualização da loja">
+              <div className="te-preview__scroll">
+                <ThemePreviewCanvas
+                  settings={snapshot.settings}
+                  sections={snapshot.sections}
+                  focusSection={focusSection}
+                  viewport={viewport}
+                  inspectorEnabled={inspectorEnabled}
+                  onSelectSection={handleSelectSection}
                 />
               </div>
-            )}
-
-            {/* Central Isolated Preview Canvas */}
-            <main className="flex min-w-0 flex-1 flex-col overflow-auto bg-[var(--myshop-surface-subtle)] p-4 sm:p-6">
-              <div className="mx-auto mb-3 flex w-full max-w-[1040px] flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--fg-muted)]">
-                <span>
-                  Pré-visualização isolada da loja{" "}
-                  <strong className="font-medium text-[var(--fg-subtle)]">
-                    {activeStore.name}
-                  </strong>{" "}
-                  ({inspectorEnabled ? "Modo inspeção" : "Modo navegação"})
-                </span>
-                <span className="tabular-nums">
-                  {viewport === "desktop"
-                    ? "Desktop"
-                    : viewport === "tablet"
-                      ? "Tablet · 768px"
-                      : "Telemóvel · 390px"}
-                </span>
-              </div>
-
-              <ThemePreviewCanvas
-                settings={snapshot.settings}
-                sections={snapshot.sections}
-                focusSection={focusSection}
-                viewport={viewport}
-                inspectorEnabled={inspectorEnabled}
-                onSelectSection={handleSelectSection}
-              />
             </main>
           </div>
         )}
-
         {/* Unsaved Changes Guard Dialog */}
         <Dialog
           open={Boolean(pendingLeaveAction)}

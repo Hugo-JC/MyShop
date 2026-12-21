@@ -30,11 +30,11 @@ const FONT_FAMILY_MAP: Record<ThemeSettingsShape["tokens"]["font_pair"], string>
 }
 
 const SECTION_LABELS: Record<Exclude<CustomizerFocusSection, "all">, string> = {
-  announcement: "Barra de anúncio",
+  announcement: "Barra de anúncios",
   header: "Cabeçalho",
-  hero: "Hero principal",
+  hero: "Hero",
   catalog: "Coleções em destaque",
-  editorial: "História editorial",
+  editorial: "História da marca",
   footer: "Rodapé",
 }
 
@@ -205,12 +205,8 @@ export const ThemePreviewCanvas = ({
     if (!canInspect) return "relative"
     const isSelected = focusSection === section
     const isHovered = hoveredSection === section && !isSelected
-    return `relative cursor-pointer transition-shadow duration-150 ${
-      isSelected
-        ? "ring-2 ring-[#2563EB] ring-offset-2 ring-offset-white"
-        : isHovered
-          ? "ring-1 ring-[#2563EB]/70"
-          : ""
+    return `relative cursor-pointer te-inspect ${
+      isSelected ? "te-inspect--selected" : isHovered ? "te-inspect--hover" : ""
     }`
   }
 
@@ -223,10 +219,9 @@ export const ThemePreviewCanvas = ({
     if (!isSelected && !isHovered) return null
     return (
       <span
-        className="pointer-events-none absolute top-1.5 left-1.5 z-20 rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm"
-        style={{
-          backgroundColor: isSelected ? "#2563EB" : "rgba(37, 99, 235, 0.88)",
-        }}
+        className="te-inspect-tag"
+        data-selected={isSelected || undefined}
+        aria-hidden="true"
       >
         {SECTION_LABELS[section]}
       </span>
@@ -248,12 +243,12 @@ export const ThemePreviewCanvas = ({
       ? "max-w-[390px]"
       : viewport === "tablet"
         ? "max-w-[768px]"
-        : "max-w-[1040px]"
+        : "max-w-none"
 
   return (
     <div className="flex w-full justify-center" data-theme-preview-canvas="true">
       <div
-        className={`flex w-full flex-col overflow-hidden rounded-[10px] border shadow-sm transition-all duration-150 ${containerMaxWidth}`}
+        className={`te-canvas flex w-full flex-col overflow-hidden rounded-[10px] border shadow-sm transition-all duration-150 ${containerMaxWidth}`}
         style={{
           fontFamily,
           backgroundColor: tokens.bg_canvas,
