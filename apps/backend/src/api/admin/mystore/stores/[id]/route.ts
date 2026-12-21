@@ -15,6 +15,7 @@ import {
 } from "../../../../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import deleteMyshopStoreWorkflow from "../../../../../workflows/delete-myshop-store"
 import updateMyshopStoreWorkflow from "../../../../../workflows/update-myshop-store"
 import type {
   UpdateMyshopStoreInput,
@@ -181,4 +182,15 @@ export async function PATCH(
   await invalidateStoreCaches(existing.id)
 
   return res.status(200).json({ store: updated })
+}
+
+export async function DELETE(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+) {
+  const { result } = await deleteMyshopStoreWorkflow(req.scope).run({
+    input: { store_id: req.params.id },
+  })
+
+  return res.status(200).json(result)
 }

@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Store,
+  Trash2,
 } from "../../../components/icons"
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
@@ -60,6 +61,8 @@ const SettingsStoresPage = () => {
     null
   )
   const [confirmSuspendStore, setConfirmSuspendStore] =
+    useState<AdminMystoreStore | null>(null)
+  const [confirmDeleteStore, setConfirmDeleteStore] =
     useState<AdminMystoreStore | null>(null)
   const [slugTouched, setSlugTouched] = useState(false)
 
@@ -297,6 +300,50 @@ const SettingsStoresPage = () => {
     },
   })
 
+  const deleteStoreMutation = useMutation({
+    mutationFn: async (storeId: string) => {
+      try {
+        return await sdk.client.fetch<{
+          deleted: boolean
+          store_id: string
+          name: string
+          slug: string
+        }>(`/admin/mystore/stores/${storeId}`, { method: "DELETE" })
+      } catch (err) {
+        const status = (err as { status?: unknown })?.status
+        if (typeof status === "number") {
+          throw err
+        }
+        const db = loadSandboxData()
+        const removed = db.stores.find((s) => s.id === storeId)
+        db.stores = db.stores.filter((s) => s.id !== storeId)
+        saveSandboxData(db)
+        return {
+          deleted: true,
+          store_id: storeId,
+          name: removed?.name ?? "",
+          slug: removed?.slug ?? "",
+        }
+      }
+    },
+    onSuccess: (res) => {
+      toast.success(
+        res.name
+          ? `Loja ${res.name} eliminada definitivamente. O nome e o slug já estão disponíveis.`
+          : "Loja eliminada definitivamente."
+      )
+      if (editingStore?.id === res.store_id) {
+        setEditingStore(null)
+      }
+      setConfirmDeleteStore(null)
+      queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Falha ao eliminar loja.")
+    },
+  })
+
   const syncStoresMutation = useMutation({
     mutationFn: async () => {
       try {
@@ -414,6 +461,17 @@ const SettingsStoresPage = () => {
                 }}
               >
                 {store.status === "active" ? "Suspender" : "Reativar"}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`Eliminar loja ${store.name} definitivamente`}
+                title="Eliminar definitivamente"
+                className="text-[var(--myshop-danger)] hover:bg-[var(--myshop-danger-subtle)]"
+                onClick={() => setConfirmDeleteStore(store)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
               </Button>
               <a
                 href={liveUrl}
@@ -732,6 +790,22 @@ const SettingsStoresPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteStore)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteStore(null)
+        }}
+        title={`Eliminar "${confirmDeleteStore?.name ?? ""}" definitivamente?`}
+        description={`A loja /${confirmDeleteStore?.slug ?? ""}, o tema, as publicações, o domínio e os dados associados serão apagados sem possibilidade de recuperação. O nome "${confirmDeleteStore?.name ?? ""}" e o slug "${confirmDeleteStore?.slug ?? ""}" ficam livres para outra loja usar.`}
+        confirmLabel="Eliminar definitivamente"
+        destructive
+        loading={deleteStoreMutation.isPending}
+        onConfirm={() => {
+          if (!confirmDeleteStore) return
+          deleteStoreMutation.mutate(confirmDeleteStore.id)
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmSuspendStore)}
