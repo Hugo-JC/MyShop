@@ -2130,15 +2130,21 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  height: auto;
+  padding: 10px 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #ffffff;
   color: #1a1a1a;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   cursor: pointer;
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.3);
   transition: background-color 150ms ease, transform 150ms ease;
@@ -4559,13 +4565,19 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
 }
 
 #medusa aside #myshop-sidebar-plan .myshop-plan-card__cta {
-  height: 40px;
-  padding: 0 18px;
+  height: auto;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 10px 16px;
   border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.005em;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 /* ---- Account menu: same look as Medusa's own dropdown ---- */

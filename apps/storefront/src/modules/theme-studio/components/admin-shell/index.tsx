@@ -15,13 +15,20 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
+  PlusCircle,
   Search,
   SlidersHorizontal,
   Store,
   X,
   type LucideIcon,
 } from "lucide-react"
+import {
+  getMcpApp,
+  type ConnectedMcpApp,
+} from "@modules/theme-studio/lib/mcp-apps"
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import { SidebarAppsSkeleton } from "../skeletons"
 
 export type CommandAction = {
   id: string
@@ -42,6 +49,11 @@ type StoreAdminShellProps = {
   onPreviewDraft: () => void
   onGoHome: () => void
   onScrollToCatalog: () => void
+  section?: "store" | "apps"
+  connectedApps?: ConnectedMcpApp[]
+  appsBusy?: boolean
+  onOpenApps?: () => void
+  onOpenConnectMcp?: () => void
   commands: CommandAction[]
   children: React.ReactNode
 }
@@ -65,11 +77,17 @@ export default function StoreAdminShell({
   onPreviewDraft,
   onGoHome,
   onScrollToCatalog,
+  section = "store",
+  connectedApps = [],
+  appsBusy = false,
+  onOpenApps,
+  onOpenConnectMcp,
   commands,
   children,
 }: StoreAdminShellProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [appsExpanded, setAppsExpanded] = useState(true)
   const [commandOpen, setCommandOpen] = useState(false)
   const [commandQuery, setCommandQuery] = useState("")
   const [moreOpen, setMoreOpen] = useState(false)
@@ -256,6 +274,16 @@ export default function StoreAdminShell({
               onClick: onOpenHistory,
               hint: "Publicações",
             },
+            ...(onOpenApps
+              ? [
+                  {
+                    label: "Aplicativos",
+                    icon: Plug,
+                    onClick: onOpenApps,
+                    hint: "Apps e MCP",
+                  },
+                ]
+              : []),
           ].map((item) => {
             const Icon = item.icon
             return (
@@ -323,6 +351,105 @@ export default function StoreAdminShell({
                 )}
               </div>
             </div>
+          </div>
+        )}
+
+        {collapsed && (
+          <div className="mt-4 flex flex-col items-center gap-1">
+            <button
+              type="button"
+              title="Aplicativos"
+              aria-label="Aplicativos"
+              onClick={() => onOpenApps?.()}
+              className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.065] hover:text-white ${
+                section === "apps"
+                  ? "bg-white/[0.09] text-white"
+                  : "text-zinc-400"
+              }`}
+            >
+              <Plug className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              title="Conectar MCP"
+              aria-label="Conectar MCP"
+              onClick={() => onOpenConnectMcp?.()}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/[0.065] hover:text-white"
+            >
+              <PlusCircle className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            </button>
+          </div>
+        )}
+
+        {!collapsed && (
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={() => setAppsExpanded((value) => !value)}
+              aria-expanded={appsExpanded}
+              aria-controls="myshop-sidebar-apps"
+              className="flex w-full items-center justify-between rounded-lg px-3 pb-2 text-[10.5px] font-medium uppercase tracking-[0.1em] text-zinc-500 transition-colors hover:text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              <span className="flex items-center gap-2">
+                Apps
+                {connectedApps.length > 0 && (
+                  <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-normal text-zinc-300 tabular-nums">
+                    {connectedApps.length}
+                  </span>
+                )}
+              </span>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${
+                  appsExpanded ? "" : "-rotate-90"
+                }`}
+              />
+            </button>
+            {appsExpanded && (
+              <div id="myshop-sidebar-apps" className="space-y-0.5">
+                {appsBusy ? (
+                  <SidebarAppsSkeleton />
+                ) : (
+                  connectedApps.map(({ appId }) => {
+                    const app = getMcpApp(appId)
+                    return (
+                      <button
+                        key={appId}
+                        type="button"
+                        onClick={() => {
+                          setMobileOpen(false)
+                          onOpenApps?.()
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium transition-colors ${
+                          section === "apps"
+                            ? "text-zinc-200 hover:bg-white/[0.06] hover:text-white"
+                            : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                        }`}
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.08] text-[9px] font-semibold text-zinc-300">
+                          {app.monogram}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{app.name}</span>
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
+                          aria-label="Ligado"
+                        />
+                      </button>
+                    )
+                  })
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false)
+                    onOpenConnectMcp?.()
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                >
+                  <PlusCircle className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
+                  Adicionar
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -442,12 +569,22 @@ export default function StoreAdminShell({
             >
               <Menu className="h-[18px] w-[18px]" />
             </button>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F3EC] text-[#1E6B45]">
-              <Store className="h-[17px] w-[17px]" strokeWidth={2.1} />
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                section === "apps"
+                  ? "bg-[#111214] text-[#F4F4F5]"
+                  : "bg-[#E8F3EC] text-[#1E6B45]"
+              }`}
+            >
+              {section === "apps" ? (
+                <Plug className="h-[16px] w-[16px]" strokeWidth={2} />
+              ) : (
+                <Store className="h-[17px] w-[17px]" strokeWidth={2.1} />
+              )}
             </span>
             <div className="min-w-0">
               <h1 className="truncate text-[15px] font-semibold tracking-[-0.02em] text-[#18181B]">
-                Loja virtual
+                {section === "apps" ? "Aplicativos" : "Loja virtual"}
               </h1>
             </div>
           </div>

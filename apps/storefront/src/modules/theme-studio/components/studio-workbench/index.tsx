@@ -14,6 +14,11 @@ import {
   switchStoreThemeAction,
 } from "@lib/data/theme-actions"
 import {
+  connectMcpAppAction,
+  disconnectMcpAppAction,
+  refreshMcpStatusAction,
+} from "@lib/data/apps-actions"
+import {
   DEFAULT_SECTIONS,
   type SectionInstance,
   type ThemeSettings,
@@ -31,6 +36,17 @@ import {
 import StoreAdminShell, {
   type CommandAction,
 } from "@modules/theme-studio/components/admin-shell"
+import AppsView from "@modules/theme-studio/components/apps/apps-view"
+import ConnectMcpSheet, {
+  type ConnectMcpResult,
+} from "@modules/theme-studio/components/apps/connect-mcp-sheet"
+import { ThemeStudioShellSkeleton } from "@modules/theme-studio/components/skeletons"
+import {
+  MCP_APPS,
+  type ConnectedMcpApp,
+  type McpAppId,
+  type McpServerStatus,
+} from "@modules/theme-studio/lib/mcp-apps"
 import ThemeEditor, {
   type EditorPanel,
 } from "@modules/theme-studio/components/editor"
@@ -49,6 +65,7 @@ import {
   LayoutGrid,
   Megaphone,
   Palette,
+  Plug,
   SlidersHorizontal,
   Sparkles,
   Store,
@@ -63,6 +80,9 @@ type StudioWorkbenchProps = {
   initialStores: AdminMyshopStoreDTO[]
   themes: AdminThemeReleaseDTO[]
   initialTenantSlug?: string
+  initialConnectedApps: ConnectedMcpApp[]
+  initialMcpStatus: McpServerStatus
+  mcpUrl: string
 }
 
 type DraftState = {
@@ -136,6 +156,9 @@ export default function StudioWorkbench({
   initialStores,
   themes,
   initialTenantSlug,
+  initialConnectedApps = [],
+  initialMcpStatus,
+  mcpUrl = "/ucp/mcp",
 }: StudioWorkbenchProps) {
   const router = useRouter()
   const [stores, setStores] = useState<AdminMyshopStoreDTO[]>(initialStores)
@@ -164,7 +187,21 @@ export default function StudioWorkbench({
   })
   const coalesceRef = useRef<{ key: string; at: number } | null>(null)
 
-  const [view, setView] = useState<"overview" | "editor">("overview")
+  const [view, setView] = useState<"overview" | "editor" | "apps">("overview")
+  const [connectedApps, setConnectedApps] =
+    useState<ConnectedMcpApp[]>(initialConnectedApps ?? [])
+  const [mcpStatus, setMcpStatus] = useState<McpServerStatus>(
+    initialMcpStatus ?? {
+      online: false,
+      checkedAt: "",
+      tools: [],
+      error: "Estado do servidor MCP indisponível.",
+    }
+  )
+  const [isCheckingMcp, setIsCheckingMcp] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [connectPresetApp, setConnectPresetApp] = useState<McpAppId | null>(null)
+  const [busyAppId, setBusyAppId] = useState<McpAppId | null>(null)
   const [editorStartPanel, setEditorStartPanel] =
     useState<EditorPanel>("sections")
   const [editorStartSection, setEditorStartSection] =
@@ -687,6 +724,103 @@ export default function StudioWorkbench({
     })
   }, [])
 
+  const handleOpenApps = useCallback(() => {
+    setAuxView(null)
+    setAuxError(null)
+    setView("apps")
+    requestAnimationFrame(() => scrollMainToTop())
+  }, [scrollMainToTop])
+
+  const openConnectMcp = useCallback((appId?: McpAppId) => {
+    setConnectPresetApp(appId ?? null)
+    setConnectOpen(true)
+  }, [])
+
+  const handleRefreshMcp = useCallback(async (): Promise<McpServerStatus> => {
+    setIsCheckingMcp(true)
+    try {
+      const next = await refreshMcpStatusAction()
+      setMcpStatus(next)
+      setToast(
+        next.online
+          ? {
+              tone: "success",
+              message: `Servidor MCP online · ${next.tools.length} ferramentas.`,
+            }
+          : {
+              tone: "error",
+              message: "O servidor MCP não respondeu. Tente novamente.",
+            }
+      )
+      return next
+    } catch {
+      const fallback: McpServerStatus = {
+        online: false,
+        checkedAt: new Date().toISOString(),
+        tools: [],
+        error: "Não foi possível verificar o servidor MCP.",
+      }
+      setMcpStatus(fallback)
+      setToast({ tone: "error", message: fallback.error ?? "Falha ao verificar." })
+      return fallback
+    } finally {
+      setIsCheckingMcp(false)
+    }
+  }, [])
+
+  const handleConnectApp = useCallback(
+    async (appId: McpAppId): Promise<ConnectMcpResult> => {
+      setBusyAppId(appId)
+      try {
+        const res = await connectMcpAppAction(appId)
+        if (!res.ok) {
+          if (res.status) setMcpStatus(res.status)
+          return { ok: false, error: res.error }
+        }
+        setConnectedApps(res.apps)
+        setMcpStatus(res.status)
+        const app = MCP_APPS.find((item) => item.id === appId)
+        setToast({
+          tone: "success",
+          message: `${app?.name ?? "Aplicativo"} ligado à loja.`,
+        })
+        return { ok: true }
+      } catch {
+        return {
+          ok: false,
+          error: "Não foi possível ligar o aplicativo. Tente novamente.",
+        }
+      } finally {
+        setBusyAppId(null)
+      }
+    },
+    []
+  )
+
+  const handleDisconnectApp = useCallback(async (appId: McpAppId) => {
+    setBusyAppId(appId)
+    try {
+      const res = await disconnectMcpAppAction(appId)
+      if (!res.ok) {
+        setToast({ tone: "error", message: res.error })
+        return
+      }
+      setConnectedApps(res.apps)
+      const app = MCP_APPS.find((item) => item.id === appId)
+      setToast({
+        tone: "info",
+        message: `${app?.name ?? "Aplicativo"} desligado da loja.`,
+      })
+    } catch {
+      setToast({
+        tone: "error",
+        message: "Não foi possível desligar o aplicativo.",
+      })
+    } finally {
+      setBusyAppId(null)
+    }
+  }, [])
+
   const handleBackFromEditor = useCallback(() => {
     if (isDirty) {
       setLeaveConfirmOpen(true)
@@ -749,7 +883,35 @@ export default function StudioWorkbench({
           setAuxView("history")
         },
       },
+      {
+        id: "nav-apps",
+        label: "Abrir aplicativos e IA",
+        group: "Navegar",
+        icon: Plug,
+        keywords: "apps aplicativos mcp ia conectar",
+        onSelect: handleOpenApps,
+      },
+      {
+        id: "nav-connect-mcp",
+        label: "Conectar MCP",
+        group: "Aplicativos",
+        icon: Plug,
+        keywords: "mcp servidor ligar aplicativo conector",
+        onSelect: () => openConnectMcp(),
+      },
     ]
+
+    for (const app of MCP_APPS) {
+      const linked = connectedApps.some((item) => item.appId === app.id)
+      list.push({
+        id: `mcp-app-${app.id}`,
+        label: linked ? `${app.name} · ver ligação` : `Ligar ${app.name} por MCP`,
+        group: "Aplicativos",
+        icon: Plug,
+        keywords: `mcp ${app.id} ${app.name.toLowerCase()}`,
+        onSelect: () => openConnectMcp(app.id),
+      })
+    }
 
     if (activeStore?.installation) {
       list.push(
@@ -832,18 +994,25 @@ export default function StudioWorkbench({
   }, [
     activeStore?.id,
     activeStore?.installation,
+    connectedApps,
+    handleOpenApps,
     handleSelectStore,
     handleSwitchTheme,
     installation?.theme_id,
     marketplaceItems,
+    openConnectMcp,
     openEditor,
     scrollMainToTop,
     scrollToCatalog,
     stores,
   ])
 
+  if (!portalReady) {
+    return <ThemeStudioShellSkeleton />
+  }
+
   const renderLayer = (node: React.ReactNode) =>
-    portalReady ? createPortal(node, document.body) : null
+    createPortal(node, document.body)
 
   if (view === "editor" && activeStore && draft && liveReport) {
     return renderLayer(
@@ -957,6 +1126,11 @@ export default function StudioWorkbench({
       <StoreAdminShell
         stores={stores}
         activeStore={activeStore}
+        section={view === "apps" ? "apps" : "store"}
+        connectedApps={connectedApps}
+        appsBusy={busyAppId !== null}
+        onOpenApps={handleOpenApps}
+        onOpenConnectMcp={() => openConnectMcp()}
         onEdit={
           activeStore?.installation
             ? (panel) => openEditor(panel ?? "sections")
@@ -972,11 +1146,26 @@ export default function StudioWorkbench({
         }}
         onPreviewLive={handlePreviewLive}
         onPreviewDraft={handlePreviewDraft}
-        onGoHome={scrollMainToTop}
+        onGoHome={() => {
+          setView("overview")
+          requestAnimationFrame(() => scrollMainToTop())
+        }}
         onScrollToCatalog={scrollToCatalog}
         commands={commands}
       >
-        {activeStore ? (
+        {view === "apps" ? (
+          <AppsView
+            activeStore={activeStore}
+            mcpUrl={mcpUrl}
+            status={mcpStatus}
+            isChecking={isCheckingMcp}
+            connectedApps={connectedApps}
+            busyAppId={busyAppId}
+            onOpenConnect={(appId) => openConnectMcp(appId)}
+            onRefresh={() => void handleRefreshMcp()}
+            onDisconnect={(appId) => void handleDisconnectApp(appId)}
+          />
+        ) : activeStore ? (
           <ThemeOverview
             activeStore={activeStore}
             items={marketplaceItems}
@@ -1019,6 +1208,24 @@ export default function StudioWorkbench({
           </div>
         )}
       </StoreAdminShell>
+
+      {connectOpen && (
+        <ConnectMcpSheet
+          mcpUrl={mcpUrl}
+          tenantSlug={activeStore?.slug}
+          status={mcpStatus}
+          isChecking={isCheckingMcp}
+          connectedApps={connectedApps}
+          initialAppId={connectPresetApp}
+          onClose={() => setConnectOpen(false)}
+          onRefreshStatus={handleRefreshMcp}
+          onConnect={handleConnectApp}
+          onViewApps={() => {
+            setConnectOpen(false)
+            handleOpenApps()
+          }}
+        />
+      )}
 
       {previewTheme && (
         <ThemePreviewDialog

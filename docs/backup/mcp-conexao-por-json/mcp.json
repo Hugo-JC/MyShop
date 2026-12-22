@@ -1,0 +1,12 @@
+{
+  "_backup": "Exemplo arquivado da antiga ligação por ficheiro JSON. Não usar na interface.",
+  "mcpServers": {
+    "myshop": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://<a-sua-loja>/ucp/mcp"],
+      "headers": {
+        "x-mystore-tenant": "<slug-da-loja>"
+      }
+    }
+  }
+}
