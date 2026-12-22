@@ -1,0 +1,12 @@
+name = "myshop-media-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+B2_REGION = "us-west-004"
+B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
+B2_BUCKET = "myshop-media-private"
+
+# Segredos (NAO colocar neste ficheiro). Configure via CLI:
+# npx wrangler secret put B2_KEY_ID
+# npx wrangler secret put B2_APPLICATION_KEY

@@ -2,6 +2,7 @@ packages:
   - apps/backend
   - apps/storefront
   - apps/myshop
+  - apps/media-proxy
 
 allowBuilds:
   '@medusajs/telemetry': false

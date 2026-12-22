@@ -136,13 +136,24 @@ export const adminApi = {
     }
     if (input.seo_title) metadata.seo_title = input.seo_title
     if (input.seo_description) metadata.seo_description = input.seo_description
+    if (Array.isArray(input.video_urls) && input.video_urls.length > 0) {
+      metadata.video_urls = input.video_urls
+    }
+
+    const galleryImages = Array.isArray(input.images)
+      ? input.images.filter((url): url is string => Boolean(url && url.trim()))
+      : []
 
     const body: Record<string, unknown> = {
       title: input.title,
       handle: input.handle || undefined,
       description: input.description || undefined,
       status: input.status || "draft",
-      thumbnail: input.thumbnail || undefined,
+      thumbnail: input.thumbnail || galleryImages[0] || undefined,
+      images:
+        galleryImages.length > 0
+          ? galleryImages.map((url) => ({ url }))
+          : undefined,
       weight:
         typeof input.weight_grams === "number" && input.weight_grams > 0
           ? input.weight_grams
