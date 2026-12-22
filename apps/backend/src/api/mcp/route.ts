@@ -7,7 +7,25 @@ import {
 } from "../../lib/mcp/auth"
 import { createMyshopMcpServer } from "../../lib/mcp/server"
 
+function applyMcpCorsHeaders(res: MedusaResponse) {
+  res.setHeader("Access-Control-Allow-Origin", "*")
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID"
+  )
+  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, WWW-Authenticate")
+}
+
+export async function OPTIONS(_req: MedusaRequest, res: MedusaResponse) {
+  applyMcpCorsHeaders(res)
+  res.setHeader("Allow", "POST, OPTIONS")
+  return res.status(204).end()
+}
+
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  applyMcpCorsHeaders(res)
+
   if (getBackendEnv().MCP_ENABLED !== "true") {
     return res.status(503).json({
       jsonrpc: "2.0",
@@ -26,7 +44,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       buildWwwAuthenticateHeader(auth.code, auth.message)
     )
     return res.status(401).json({
-      error: auth.code,
+      error: auth.code === "missing_token" ? "unauthorized" : auth.code,
       error_description: auth.message,
     })
   }
@@ -62,7 +80,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 }
 
 export async function GET(_req: MedusaRequest, res: MedusaResponse) {
-  res.setHeader("Allow", "POST")
+  applyMcpCorsHeaders(res)
+  res.setHeader("Allow", "POST, OPTIONS")
   return res.status(405).json({
     jsonrpc: "2.0",
     error: {
@@ -74,7 +93,8 @@ export async function GET(_req: MedusaRequest, res: MedusaResponse) {
 }
 
 export async function DELETE(_req: MedusaRequest, res: MedusaResponse) {
-  res.setHeader("Allow", "POST")
+  applyMcpCorsHeaders(res)
+  res.setHeader("Allow", "POST, OPTIONS")
   return res.status(405).json({
     jsonrpc: "2.0",
     error: {

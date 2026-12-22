@@ -67,6 +67,66 @@ export function isValidRedirectUri(uri: string): boolean {
   return false
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"])
+
+/**
+ * Authorizes a requested OAuth redirect_uri against a client's registered list.
+ * Follows RFC 8252 §7.3: exact match is always required except for loopback
+ * `http://` URIs (127.0.0.1, localhost, [::1]), where only the port may vary
+ * while scheme, host, path, and query must match identically.
+ */
+export function isRedirectUriAuthorized(
+  requestedUri: string,
+  registeredUris: string[]
+): boolean {
+  if (registeredUris.includes(requestedUri)) {
+    return true
+  }
+
+  let requested: URL
+  try {
+    requested = new URL(requestedUri)
+  } catch {
+    return false
+  }
+
+  if (
+    requested.protocol !== "http:" ||
+    requested.hash ||
+    requested.username ||
+    requested.password
+  ) {
+    return false
+  }
+
+  const reqHost = requested.hostname.toLowerCase()
+  if (!LOOPBACK_HOSTS.has(reqHost)) {
+    return false
+  }
+
+  return registeredUris.some((raw) => {
+    let registered: URL
+    try {
+      registered = new URL(raw)
+    } catch {
+      return false
+    }
+    if (
+      registered.protocol !== "http:" ||
+      registered.hash ||
+      registered.username ||
+      registered.password
+    ) {
+      return false
+    }
+    return (
+      registered.hostname.toLowerCase() === reqHost &&
+      registered.pathname === requested.pathname &&
+      registered.search === requested.search
+    )
+  })
+}
+
 export function isCimdClientId(clientId: string): boolean {
   try {
     const parsed = new URL(clientId)

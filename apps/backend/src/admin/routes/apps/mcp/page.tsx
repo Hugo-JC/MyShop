@@ -257,6 +257,26 @@ const ConnectMcpPage = () => {
     [mcpUrl]
   )
 
+  const copilotSnippet = useMemo(
+    () =>
+      JSON.stringify(
+        {
+          servers: {
+            myshop: {
+              type: "http",
+              url: mcpUrl,
+              headers: {
+                Authorization: "Bearer <COLOQUE_AQUI_A_SUA_CHAVE_MCP>",
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
+    [mcpUrl]
+  )
+
   const promptExamples = [
     `Qual é a minha loja ativa e quais são os 5 produtos mais recentes?`,
     `Muda para a loja ${exampleSlug} e mostra as encomendas pendentes de hoje.`,
@@ -436,6 +456,23 @@ const ConnectMcpPage = () => {
             </div>
           </div>
 
+          <div className="flex items-start gap-2.5 rounded-[12px] bg-[var(--myshop-surface-subtle)] px-3.5 py-2.5 text-[12.5px] leading-5 text-[var(--fg-subtle)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />
+            <p>
+              No cliente MCP (incluindo GitHub Copilot App e VS Code), usa sempre
+              o endereço completo terminado em{" "}
+              <code className="font-mono font-semibold text-[var(--myshop-text-strong)]">
+                /mcp
+              </code>
+              . Abrir esse link diretamente no browser devolve HTTP 405 porque o
+              servidor aceita apenas{" "}
+              <code className="font-mono font-semibold text-[var(--myshop-text-strong)]">
+                POST /mcp
+              </code>{" "}
+              — isso é o comportamento normal.
+            </p>
+          </div>
+
           {isLocalHost && (
             <div className="flex items-start gap-2.5 rounded-[12px] bg-[var(--tag-blue-bg)] px-3.5 py-2.5 text-[12.5px] leading-5 text-[var(--tag-blue-text)]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
@@ -579,9 +616,12 @@ const ConnectMcpPage = () => {
               <StepRow
                 step={2}
                 title="Cola esta configuração no teu cliente MCP"
-                description="Substitui <COLOQUE_AQUI_A_SUA_CHAVE_MCP> pela chave real. Nunca partilhes essa chave em ficheiros públicos ou repositórios Git."
+                description="Substitui <COLOQUE_AQUI_A_SUA_CHAVE_MCP> pela chave real e confirma que o URL termina em /mcp. Nunca partilhes essa chave em ficheiros públicos ou repositórios Git."
               >
-                <CodeSnippet title="mcp.json" code={cursorSnippet} />
+                <div className="flex flex-col gap-3">
+                  <CodeSnippet title="GitHub Copilot / VS Code (.vscode/mcp.json)" code={copilotSnippet} />
+                  <CodeSnippet title="Cursor / outros clientes (mcp.json)" code={cursorSnippet} />
+                </div>
               </StepRow>
               <StepRow
                 step={3}

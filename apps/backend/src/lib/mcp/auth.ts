@@ -23,15 +23,22 @@ export type AuthenticatedMcpPrincipal = {
   activeStoreId: string | null
 }
 
-export function buildWwwAuthenticateHeader(error?: string, description?: string): string {
+export function buildWwwAuthenticateHeader(
+  error?: string,
+  description?: string
+): string {
   const { protectedResourceMetadataUrl } = getMcpPublicUrls()
   const parts = [
     `Bearer realm="myshop-mcp"`,
     `resource_metadata="${protectedResourceMetadataUrl}"`,
     `scope="mcp:read"`,
   ]
-  if (error) parts.push(`error="${error}"`)
-  if (description) parts.push(`error_description="${description.replace(/"/g, "'")}"`)
+  if (error && error !== "missing_token") {
+    parts.push(`error="${error}"`)
+    if (description) {
+      parts.push(`error_description="${description.replace(/"/g, "'")}"`)
+    }
+  }
   return parts.join(", ")
 }
 
@@ -54,13 +61,13 @@ export async function authenticateMcpRequest(
   req: MedusaRequest
 ): Promise<
   | { ok: true; principal: AuthenticatedMcpPrincipal }
-  | { ok: false; code: string; message: string }
+  | { ok: false; code: "missing_token" | "invalid_token"; message: string }
 > {
   const token = extractBearerToken(req)
   if (!token) {
     return {
       ok: false,
-      code: "invalid_token",
+      code: "missing_token",
       message: "Token Bearer obrigatorio para aceder ao servidor MCP.",
     }
   }

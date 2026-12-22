@@ -5,6 +5,7 @@ import { SectionInstanceSchema } from "../../theme-guardrails"
 import {
   isCimdClientId,
   isPrivateOrReservedIp,
+  isRedirectUriAuthorized,
   isValidRedirectUri,
 } from "../cimd"
 import {
@@ -18,7 +19,11 @@ import {
   verifyPkceS256,
 } from "../crypto"
 import { evaluateMcpPolicy } from "../policy-engine"
-import type { AuthenticatedMcpPrincipal } from "../auth"
+import {
+  buildWwwAuthenticateHeader,
+  type AuthenticatedMcpPrincipal,
+} from "../auth"
+import { normalizeMcpResourceUrl } from "../constants"
 import type { AuthorizedStoreInfo } from "../store-context"
 
 const basePrincipal: AuthenticatedMcpPrincipal = {
@@ -283,6 +288,34 @@ describe("CIMD & redirect URI validation", () => {
     expect(isCimdClientId("http://claude.ai/oauth/client.json")).toBe(false)
     expect(isCimdClientId("not-a-url")).toBe(false)
   })
+
+  it("allows ephemeral ports on loopback HTTP redirect URIs per RFC 8252 §7.3", () => {
+    const registered = [
+      "http://127.0.0.1/",
+      "http://127.0.0.1:33418/callback",
+      "http://localhost/oauth/cb",
+      "http://[::1]/cb",
+      "https://vscode.dev/redirect",
+    ]
+
+    // Loopback port variations allowed
+    expect(isRedirectUriAuthorized("http://127.0.0.1:54335/", registered)).toBe(true)
+    expect(isRedirectUriAuthorized("http://127.0.0.1:54335", registered)).toBe(true)
+    expect(isRedirectUriAuthorized("http://127.0.0.1:59123/callback", registered)).toBe(true)
+    expect(isRedirectUriAuthorized("http://localhost:41000/oauth/cb", registered)).toBe(true)
+    expect(isRedirectUriAuthorized("http://[::1]:42000/cb", registered)).toBe(true)
+    expect(isRedirectUriAuthorized("https://vscode.dev/redirect", registered)).toBe(true)
+
+    // Strict rejections
+    expect(isRedirectUriAuthorized("http://127.0.0.1:54335/evil", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("http://127.0.0.1:54335/callback?extra=1", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("http://localhost:54335/", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("https://vscode.dev:8443/redirect", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("https://127.0.0.1:54335/", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("http://user:pass@127.0.0.1:54335/", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("http://evil.example.com:54335/", registered)).toBe(false)
+    expect(isRedirectUriAuthorized("http://127.0.0.1:54335/#frag", registered)).toBe(false)
+  })
 })
 
 describe("Media & theme guardrails", () => {
@@ -325,5 +358,32 @@ describe("Media & theme guardrails", () => {
       settings: { nested: { link: "javascript:alert(1)" } },
     })
     expect(unsafe.success).toBe(false)
+  })
+})
+
+describe("MCP HTTP discovery & RFC 6750 compliance", () => {
+  it("omits error attribute on missing_token challenges and includes it on invalid_token", () => {
+    const missing = buildWwwAuthenticateHeader("missing_token", "Token Bearer obrigatorio.")
+    expect(missing).toContain('resource_metadata="')
+    expect(missing).not.toContain("error=")
+
+    const invalid = buildWwwAuthenticateHeader("invalid_token", "Chave MCP invalida.")
+    expect(invalid).toContain('error="invalid_token"')
+    expect(invalid).toContain('error_description="Chave MCP invalida."')
+  })
+
+  it("appends /mcp when MCP_PUBLIC_URL mistakenly points to the backend root", () => {
+    expect(
+      normalizeMcpResourceUrl("http://localhost:9000", "http://localhost:9000")
+    ).toBe("http://localhost:9000/mcp")
+    expect(
+      normalizeMcpResourceUrl("http://localhost:9000/", "http://localhost:9000")
+    ).toBe("http://localhost:9000/mcp")
+    expect(
+      normalizeMcpResourceUrl("http://localhost:9000/mcp/", "http://localhost:9000")
+    ).toBe("http://localhost:9000/mcp")
+    expect(
+      normalizeMcpResourceUrl("https://mcp.myshop.ao", "https://api.myshop.ao")
+    ).toBe("https://mcp.myshop.ao")
   })
 })

@@ -14,6 +14,7 @@ import {
   parseScopeString,
 } from "../../../../../../lib/mcp/constants"
 import { generateOpaqueToken, hashSha256 } from "../../../../../../lib/mcp/crypto"
+import { isRedirectUriAuthorized } from "../../../../../../lib/mcp/cimd"
 import { resolveOAuthClient } from "../../../../../../lib/mcp/oauth-clients"
 import { MCP_MODULE } from "../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../modules/mcp/service"
@@ -81,7 +82,7 @@ export async function GET(
     )
   }
 
-  if (!client.redirect_uris.includes(parsed.data.redirect_uri)) {
+  if (!isRedirectUriAuthorized(parsed.data.redirect_uri, client.redirect_uris)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       "redirect_uri nao autorizado para este cliente."
@@ -161,7 +162,7 @@ export async function POST(
     )
   }
 
-  if (!client.redirect_uris.includes(parsed.data.redirect_uri)) {
+  if (!isRedirectUriAuthorized(parsed.data.redirect_uri, client.redirect_uris)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       "redirect_uri nao autorizado para este cliente."

@@ -2,6 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
 import { getBackendEnv } from "../../../lib/env"
 import { getMcpPublicUrls, parseScopeString } from "../../../lib/mcp/constants"
+import { isRedirectUriAuthorized } from "../../../lib/mcp/cimd"
 import { resolveOAuthClient } from "../../../lib/mcp/oauth-clients"
 
 const AuthorizeQuerySchema = z.object({
@@ -49,7 +50,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     })
   }
 
-  if (!client.redirect_uris.includes(parsed.data.redirect_uri)) {
+  if (!isRedirectUriAuthorized(parsed.data.redirect_uri, client.redirect_uris)) {
     return res.status(400).json({
       error: "invalid_redirect_uri",
       error_description: "redirect_uri nao autorizado para este cliente.",
