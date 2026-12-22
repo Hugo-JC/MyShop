@@ -119,7 +119,7 @@ const McpConsentPage = () => {
       <PageHeader
         title="Autorizar Ligação MCP"
         subtitle="Confirme quais lojas e permissões este agente de IA poderá utilizar em seu nome."
-        icon={ShieldCheck}
+        icon={<ShieldCheck className="h-4 w-4" />}
       />
 
       {missingParams ? (

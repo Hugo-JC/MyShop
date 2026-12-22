@@ -37,10 +37,10 @@ async function assertOrderBelongsToStore(
     ],
     filters: { id: orderId },
   })
-  const order = data?.[0] as
+  const order = data?.[0] as unknown as
     | {
         id: string
-        display_id?: number
+        display_id?: number | string | null
         status?: string
         sales_channel_id?: string | null
         metadata?: Record<string, unknown> | null

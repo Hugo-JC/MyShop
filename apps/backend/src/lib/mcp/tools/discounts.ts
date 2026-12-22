@@ -1,3 +1,4 @@
+import type { CreatePromotionDTO } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
@@ -117,12 +118,9 @@ export function registerDiscountTools(server: McpServer, env: McpToolEnv) {
             return mcpOk(pending)
           }
 
-          type CreatePromoItem = Parameters<
-            ReturnType<typeof createPromotionsWorkflow>["run"]
-          >[0]["input"]["promotionsData"][number]
           const { result } = await createPromotionsWorkflow(env.container).run({
             input: {
-              promotionsData: [promotionPayload as unknown as CreatePromoItem],
+              promotionsData: [promotionPayload as unknown as CreatePromotionDTO],
             },
           })
           return mcpOk({ created: true, promotion: result[0] })

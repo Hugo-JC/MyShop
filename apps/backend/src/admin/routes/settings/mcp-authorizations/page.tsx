@@ -380,7 +380,7 @@ const McpAuthorizationsPage = () => {
       <PageHeader
         title="Autorizações MCP"
         subtitle="Gerencie quais lojas agentes de IA (ChatGPT, Claude e clientes MCP) podem aceder, aprove ações sensíveis e revogue ligações instantaneamente."
-        icon={ShieldCheck}
+        icon={<ShieldCheck className="h-4 w-4" />}
         badge={
           <StatusBadge tone={enabledStores.length > 0 ? "green" : "neutral"} dot>
             {enabledStores.length} loja(s) ativa(s)

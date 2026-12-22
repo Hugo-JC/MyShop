@@ -7,7 +7,7 @@ import updateThemeDraftWorkflow from "../../../workflows/update-theme-draft"
 import { getBackendEnv } from "../../env"
 import { signPreviewToken } from "../../security"
 import { validateMindshopTheme } from "../../theme-guardrails"
-import { listMarketplaceCatalog } from "../../theme-marketplace-catalog"
+import { buildMarketplaceItems } from "../../theme-marketplace-catalog"
 import { createPendingMcpAction } from "../approvals"
 import { MCP_ERROR_CODES } from "../constants"
 import { mcpErr, mcpOk, type McpToolEnv, runGuardedTool } from "./helper"
@@ -47,7 +47,7 @@ export function registerThemeTools(server: McpServer, env: McpToolEnv) {
               name: r.name,
               description: r.description,
             })),
-            marketplace_catalog: listMarketplaceCatalog(),
+            marketplace_catalog: buildMarketplaceItems(releases),
           })
         }
       )
@@ -179,7 +179,7 @@ export function registerThemeTools(server: McpServer, env: McpToolEnv) {
           return mcpOk({
             draft_updated: true,
             store_slug: store!.slug,
-            published_revision: result.published_revision,
+            published_revision: result.installation.published_revision,
             report: validation.report,
           })
         }

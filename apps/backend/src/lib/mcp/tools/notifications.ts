@@ -64,10 +64,10 @@ export function registerNotificationTools(server: McpServer, env: McpToolEnv) {
             ],
             filters: { id: args.order_id },
           })
-          const order = orders?.[0] as
+          const order = orders?.[0] as unknown as
             | {
                 id: string
-                display_id?: number
+                display_id?: number | string | null
                 email?: string | null
                 total?: number
                 currency_code?: string
@@ -114,7 +114,7 @@ export function registerNotificationTools(server: McpServer, env: McpToolEnv) {
             | undefined
           const payloadData: OrderNotificationData = {
             orderId: order.id,
-            displayId: order.display_id,
+            displayId: order.display_id ?? undefined,
             storeName: store!.name,
             customerName:
               [order.shipping_address?.first_name, order.shipping_address?.last_name]

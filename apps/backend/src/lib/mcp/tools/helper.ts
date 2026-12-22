@@ -1,16 +1,16 @@
 import crypto from "crypto"
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { recordMcpAudit } from "./audit"
-import type { AuthenticatedMcpPrincipal } from "./auth"
+import { recordMcpAudit } from "../audit"
+import type { AuthenticatedMcpPrincipal } from "../auth"
 import {
   MCP_ERROR_CODES,
   type McpDomain,
   type McpErrorCode,
   type McpRiskCategory,
   type McpScope,
-} from "./constants"
-import { checkMcpRateLimit, evaluateMcpPolicy } from "./policy-engine"
-import { type AuthorizedStoreInfo, resolveMcpStoreContext } from "./store-context"
+} from "../constants"
+import { checkMcpRateLimit, evaluateMcpPolicy } from "../policy-engine"
+import { type AuthorizedStoreInfo, resolveMcpStoreContext } from "../store-context"
 
 export type McpToolEnv = {
   container: MedusaContainer

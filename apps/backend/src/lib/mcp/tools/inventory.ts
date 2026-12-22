@@ -143,6 +143,7 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
             entity: "product_variant",
             fields: [
               "id",
+              "product_id",
               "title",
               "product.sales_channels.id",
               "prices.currency_code",
@@ -153,12 +154,13 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
           const variant = data?.[0] as
             | {
                 id: string
+                product_id?: string | null
                 title?: string
                 product?: { sales_channels?: Array<{ id?: string }> }
                 prices?: Array<{ currency_code?: string; amount?: number }>
               }
             | undefined
-          if (!variant) {
+          if (!variant || !variant.product_id) {
             return mcpErr(MCP_ERROR_CODES.NOT_FOUND, "Variante nao encontrada.")
           }
           const belongs = (variant.product?.sales_channels ?? []).some(
@@ -213,6 +215,7 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
                 variantPrices: [
                   {
                     variant_id: args.variant_id,
+                    product_id: variant.product_id,
                     prices: normalizedPrices,
                   },
                 ],
@@ -227,6 +230,7 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
               variantPrices: [
                 {
                   variant_id: args.variant_id,
+                  product_id: variant.product_id,
                   prices: normalizedPrices,
                 },
               ],

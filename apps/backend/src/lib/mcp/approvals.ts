@@ -1,5 +1,9 @@
-import type { MedusaContainer } from "@medusajs/framework/types"
-import { MedusaError } from "@medusajs/framework/utils"
+import type {
+  CreatePromotionDTO,
+  MedusaContainer,
+  UpdatePromotionDTO,
+} from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
   cancelOrderWorkflow,
   createPromotionsWorkflow,
@@ -244,12 +248,9 @@ async function executeApprovedPayload(
       if (!promotionInput) {
         throw new MedusaError(MedusaError.Types.INVALID_DATA, "Dados da promocao ausentes.")
       }
-      type CreatePromoItem = Parameters<
-        ReturnType<typeof createPromotionsWorkflow>["run"]
-      >[0]["input"]["promotionsData"][number]
       const { result } = await createPromotionsWorkflow(container).run({
         input: {
-          promotionsData: [promotionInput as unknown as CreatePromoItem],
+          promotionsData: [promotionInput as unknown as CreatePromotionDTO],
         },
       })
       return { created: true, promotion_id: result?.[0]?.id ?? null }
@@ -260,12 +261,9 @@ async function executeApprovedPayload(
       if (!promotionUpdate) {
         throw new MedusaError(MedusaError.Types.INVALID_DATA, "Dados da promocao ausentes.")
       }
-      type UpdatePromoItem = Parameters<
-        ReturnType<typeof updatePromotionsWorkflow>["run"]
-      >[0]["input"]["promotionsData"][number]
       const { result } = await updatePromotionsWorkflow(container).run({
         input: {
-          promotionsData: [promotionUpdate as unknown as UpdatePromoItem],
+          promotionsData: [promotionUpdate as unknown as UpdatePromotionDTO],
         },
       })
       return { updated: true, promotion_id: result?.[0]?.id ?? null }
@@ -284,13 +282,45 @@ async function executeApprovedPayload(
     }
 
     case "update_variant_prices": {
-      const variantPrices = payload.variantPrices as Array<{
+      const rawVariantPrices = payload.variantPrices as Array<{
         variant_id: string
+        product_id?: string
         prices: Array<{ currency_code: string; amount: number }>
       }>
-      if (!Array.isArray(variantPrices) || variantPrices.length === 0) {
+      if (!Array.isArray(rawVariantPrices) || rawVariantPrices.length === 0) {
         throw new MedusaError(MedusaError.Types.INVALID_DATA, "variantPrices obrigatorio.")
       }
+      const missingIds = rawVariantPrices
+        .filter((item) => !item.product_id)
+        .map((item) => item.variant_id)
+      const productIdByVariant = new Map<string, string>()
+      if (missingIds.length > 0) {
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        const { data: variants } = await query.graph({
+          entity: "product_variant",
+          fields: ["id", "product_id"],
+          filters: { id: missingIds },
+        })
+        for (const variant of variants ?? []) {
+          if (variant?.id && typeof variant.product_id === "string") {
+            productIdByVariant.set(variant.id, variant.product_id)
+          }
+        }
+      }
+      const variantPrices = rawVariantPrices.map((item) => {
+        const productId = item.product_id || productIdByVariant.get(item.variant_id)
+        if (!productId) {
+          throw new MedusaError(
+            MedusaError.Types.NOT_FOUND,
+            `Produto nao encontrado para a variante '${item.variant_id}'.`
+          )
+        }
+        return {
+          variant_id: item.variant_id,
+          product_id: productId,
+          prices: item.prices,
+        }
+      })
       await upsertVariantPricesWorkflow(container).run({
         input: { variantPrices, previousVariantIds: [] },
       })
