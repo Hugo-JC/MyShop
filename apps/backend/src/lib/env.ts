@@ -135,6 +135,8 @@ const EnvSchema = z.object({
   MCP_PUBLIC_URL: z.string().trim().optional(),
   MCP_OAUTH_ISSUER: z.string().trim().optional(),
   MCP_OAUTH_SIGNING_KEY_PEM: z.string().trim().optional(),
+  MCP_OAUTH_WEBHOOK_URL: z.string().trim().optional(),
+  MCP_OAUTH_WEBHOOK_SECRET: z.string().trim().optional(),
   MCP_TOKEN_PEPPER: z.string().trim().optional(),
   MCP_ALLOW_DCR: z.enum(["true", "false"]).default("true"),
   MCP_APPROVAL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),

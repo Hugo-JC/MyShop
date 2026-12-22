@@ -12,6 +12,7 @@ import {
   computePayloadHash,
   generatePatToken,
   hashPatToken,
+  loadSigningKeyFromPem,
   sanitizeAuditArgs,
   signMcpAccessToken,
   timingSafeHexEqual,
@@ -23,7 +24,13 @@ import {
   buildWwwAuthenticateHeader,
   type AuthenticatedMcpPrincipal,
 } from "../auth"
-import { normalizeMcpResourceUrl } from "../constants"
+import { normalizeMcpIssuerUrl, normalizeMcpResourceUrl } from "../constants"
+import { signOAuthTxToken, verifyOAuthTxToken } from "../oauth-tx"
+import {
+  buildOAuthCompletionPayload,
+  signWebhookPayload,
+  validateWebhookUrlFormat,
+} from "../oauth-webhook"
 import type { AuthorizedStoreInfo } from "../store-context"
 
 const basePrincipal: AuthenticatedMcpPrincipal = {
@@ -372,7 +379,7 @@ describe("MCP HTTP discovery & RFC 6750 compliance", () => {
     expect(invalid).toContain('error_description="Chave MCP invalida."')
   })
 
-  it("appends /mcp when MCP_PUBLIC_URL mistakenly points to the backend root", () => {
+  it("appends /mcp when MCP_PUBLIC_URL mistakenly points to the backend root and strips /mcp from MCP_OAUTH_ISSUER", () => {
     expect(
       normalizeMcpResourceUrl("http://localhost:9000", "http://localhost:9000")
     ).toBe("http://localhost:9000/mcp")
@@ -385,5 +392,139 @@ describe("MCP HTTP discovery & RFC 6750 compliance", () => {
     expect(
       normalizeMcpResourceUrl("https://mcp.myshop.ao", "https://api.myshop.ao")
     ).toBe("https://mcp.myshop.ao")
+
+    expect(normalizeMcpIssuerUrl("http://localhost:9000/mcp")).toBe("http://localhost:9000")
+    expect(normalizeMcpIssuerUrl("http://localhost:9000/mcp/")).toBe("http://localhost:9000")
+    expect(normalizeMcpIssuerUrl("https://api.myshop.ao/mcp")).toBe("https://api.myshop.ao")
+    expect(normalizeMcpIssuerUrl("http://localhost:9000/")).toBe("http://localhost:9000")
+    expect(normalizeMcpIssuerUrl(undefined)).toBe("http://localhost:9000")
+  })
+
+  it("signs, verifies, and rejects tampered or expired OAuth transaction tokens", () => {
+    const secret = "unit-test-cookie-secret-123456"
+    const now = 1_700_000_000
+    const token = signOAuthTxToken(
+      {
+        client_id: "https://vscode.dev/oauth/client.json",
+        redirect_uri: "http://127.0.0.1:54321/",
+        code_challenge: "c".repeat(48),
+        code_challenge_method: "S256",
+        state: "state_xyz",
+        scope: "mcp:read stores:read",
+        resource: "http://localhost:9000/mcp",
+      },
+      { secret, nowSeconds: now, ttlSeconds: 600 }
+    )
+
+    const valid = verifyOAuthTxToken(token, { secret, nowSeconds: now + 30 })
+    expect(valid).not.toBeNull()
+    expect(valid?.client_id).toBe("https://vscode.dev/oauth/client.json")
+    expect(valid?.redirect_uri).toBe("http://127.0.0.1:54321/")
+    expect(valid?.state).toBe("state_xyz")
+
+    // Expired
+    expect(verifyOAuthTxToken(token, { secret, nowSeconds: now + 601 })).toBeNull()
+    // Wrong secret
+    expect(verifyOAuthTxToken(token, { secret: "different-secret-987654", nowSeconds: now })).toBeNull()
+    // Tampered payload
+    const [, sig] = token.split(".")
+    const forgedPayload = Buffer.from(
+      JSON.stringify({
+        client_id: "https://evil.example/client.json",
+        redirect_uri: "https://evil.example/cb",
+        code_challenge: "c".repeat(48),
+        code_challenge_method: "S256",
+        exp: now + 600,
+      })
+    ).toString("base64url")
+    expect(verifyOAuthTxToken(`${forgedPayload}.${sig}`, { secret, nowSeconds: now })).toBeNull()
+    // Malformed
+    expect(verifyOAuthTxToken("not-a-token", { secret, nowSeconds: now })).toBeNull()
+    expect(verifyOAuthTxToken(undefined, { secret, nowSeconds: now })).toBeNull()
+  })
+
+  it("loads EC PKCS#8, EC SEC1, and RSA PKCS#8 PEM keys without exporting private CryptoKey", async () => {
+    const jose = (await Function('return import("jose")')()) as typeof import("jose", {
+      with: { "resolution-mode": "import" }
+    })
+
+    // 1. EC P-256 PKCS#8 (with Windows escaped \n and surrounding quotes)
+    const ecPair = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" })
+    const ecPkcs8Pem = ecPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const escapedEcPem = `"${ecPkcs8Pem.replace(/\n/g, "\\n")}"`
+
+    const ecState = await loadSigningKeyFromPem(escapedEcPem)
+    expect(ecState.alg).toBe("ES256")
+    expect(ecState.privateKey.extractable).toBe(false)
+    expect(ecState.publicJwk.d).toBeUndefined()
+    expect(ecState.publicJwk.kid).toBe(ecState.kid)
+    expect(ecState.publicJwk.use).toBe("sig")
+
+    const ecJwt = await new jose.SignJWT({ sub: "user_1" })
+      .setProtectedHeader({ alg: ecState.alg, kid: ecState.kid })
+      .setIssuedAt()
+      .setExpirationTime("60s")
+      .sign(ecState.privateKey)
+    const ecVerified = await jose.jwtVerify(ecJwt, ecState.publicKey, { algorithms: ["ES256"] })
+    expect(ecVerified.payload.sub).toBe("user_1")
+
+    // 2. EC P-256 SEC1 (BEGIN EC PRIVATE KEY)
+    const ecSec1Pem = ecPair.privateKey.export({ type: "sec1", format: "pem" }).toString()
+    const ecSec1State = await loadSigningKeyFromPem(ecSec1Pem)
+    expect(ecSec1State.alg).toBe("ES256")
+    expect(ecSec1State.kid).toBe(ecState.kid)
+
+    // 3. RSA 2048 PKCS#8
+    const rsaPair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 })
+    const rsaPkcs8Pem = rsaPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const rsaState = await loadSigningKeyFromPem(rsaPkcs8Pem)
+    expect(rsaState.alg).toBe("RS256")
+    expect(rsaState.privateKey.extractable).toBe(false)
+    expect(rsaState.publicJwk.d).toBeUndefined()
+    expect(rsaState.publicJwk.p).toBeUndefined()
+
+    const rsaJwt = await new jose.SignJWT({ sub: "user_2" })
+      .setProtectedHeader({ alg: rsaState.alg, kid: rsaState.kid })
+      .setIssuedAt()
+      .setExpirationTime("60s")
+      .sign(rsaState.privateKey)
+    const rsaVerified = await jose.jwtVerify(rsaJwt, rsaState.publicKey, { algorithms: ["RS256"] })
+    expect(rsaVerified.payload.sub).toBe("user_2")
+  })
+
+  it("validates OAuth completion webhook URLs, signs payloads with HMAC-SHA256, and omits secrets", () => {
+    expect(validateWebhookUrlFormat("https://hooks.myshop.ao/oauth")?.toString()).toBe(
+      "https://hooks.myshop.ao/oauth"
+    )
+    expect(validateWebhookUrlFormat("http://hooks.myshop.ao/oauth")).toBeNull()
+    expect(validateWebhookUrlFormat("https://localhost/hook")).toBeNull()
+    expect(validateWebhookUrlFormat("https://127.0.0.1/hook")).toBeNull()
+    expect(validateWebhookUrlFormat("https://169.254.169.254/latest")).toBeNull()
+    expect(validateWebhookUrlFormat("https://10.0.0.5/hook")).toBeNull()
+    expect(validateWebhookUrlFormat("https://user:pass@hooks.myshop.ao/oauth")).toBeNull()
+
+    const payload = buildOAuthCompletionPayload({
+      event: "mcp.oauth.token_issued",
+      clientId: "https://vscode.dev/oauth/client.json",
+      clientName: "GitHub Copilot",
+      grantId: "grant_123",
+      userId: "user_1",
+      scopes: ["mcp:read", "stores:read"],
+      allowedStoreCount: 2,
+      issuer: "http://localhost:9000",
+      resource: "http://localhost:9000/mcp",
+    })
+    const raw = JSON.stringify(payload)
+    expect(raw).not.toContain("access_token")
+    expect(raw).not.toContain("refresh_token")
+    expect(raw).not.toContain("code_verifier")
+    expect(payload.event).toBe("mcp.oauth.token_issued")
+    expect(payload.allowed_store_count).toBe(2)
+
+    const sig1 = signWebhookPayload(raw, "1700000000", "whsec_test_123")
+    const sig2 = signWebhookPayload(raw, "1700000000", "whsec_test_123")
+    const sigOther = signWebhookPayload(raw, "1700000001", "whsec_test_123")
+    expect(timingSafeHexEqual(sig1, sig2)).toBe(true)
+    expect(timingSafeHexEqual(sig1, sigOther)).toBe(false)
   })
 })

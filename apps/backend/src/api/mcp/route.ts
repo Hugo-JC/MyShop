@@ -1,10 +1,13 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"
 import { getBackendEnv } from "../../lib/env"
 import {
   authenticateMcpRequest,
   buildWwwAuthenticateHeader,
+  extractBearerToken,
 } from "../../lib/mcp/auth"
+import { MCP_PAT_PREFIX } from "../../lib/mcp/constants"
 import { createMyshopMcpServer } from "../../lib/mcp/server"
 
 function applyMcpCorsHeaders(res: MedusaResponse) {
@@ -39,6 +42,24 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   const auth = await authenticateMcpRequest(req.scope, req)
   if (!auth.ok) {
+    try {
+      const rawToken = extractBearerToken(req)
+      const tokenKind = !rawToken
+        ? "none"
+        : rawToken.startsWith(MCP_PAT_PREFIX)
+          ? "pat"
+          : rawToken.split(".").length === 3
+            ? "jwt"
+            : "other"
+      const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER) as
+        | { warn?: (msg: string) => void }
+        | undefined
+      logger?.warn?.(
+        `[mcp] POST /mcp 401: code=${auth.code} token_kind=${tokenKind} reason="${auth.message}"`
+      )
+    } catch {
+      // never fail 401 challenge because of logging
+    }
     res.setHeader(
       "WWW-Authenticate",
       buildWwwAuthenticateHeader(auth.code, auth.message)
@@ -64,6 +85,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   const transport = new NodeStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
+    enableJsonResponse: true,
   })
 
   res.on("close", () => {

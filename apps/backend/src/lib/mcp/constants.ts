@@ -128,6 +128,28 @@ export const MCP_RISK_LABELS_PT: Record<McpRiskCategory, string> = {
   store_admin: "Alteracao de Loja",
 }
 
+export function normalizeMcpIssuerUrl(
+  rawIssuer: string | undefined,
+  fallbackIssuer = "http://localhost:9000"
+): string {
+  const candidate = (rawIssuer || fallbackIssuer).trim().replace(/\/+$/, "")
+  try {
+    const parsed = new URL(candidate)
+    const trimmedPath = parsed.pathname.replace(/\/+$/, "")
+    if (trimmedPath === "/mcp") {
+      parsed.pathname = ""
+      parsed.search = ""
+      parsed.hash = ""
+      return parsed.toString().replace(/\/+$/, "")
+    }
+    parsed.search = ""
+    parsed.hash = ""
+    return parsed.toString().replace(/\/+$/, "")
+  } catch {
+    return fallbackIssuer.replace(/\/+$/, "")
+  }
+}
+
 export function normalizeMcpResourceUrl(
   rawPublicUrl: string | undefined,
   baseIssuer: string
@@ -151,11 +173,10 @@ export function normalizeMcpResourceUrl(
 
 export function getMcpPublicUrls() {
   const env = getBackendEnv()
-  const baseIssuer = (
-    env.MCP_OAUTH_ISSUER ||
-    env.MEDUSA_BACKEND_URL ||
+  const baseIssuer = normalizeMcpIssuerUrl(
+    env.MCP_OAUTH_ISSUER || env.MEDUSA_BACKEND_URL,
     "http://localhost:9000"
-  ).replace(/\/+$/, "")
+  )
   const mcpResourceUrl = normalizeMcpResourceUrl(env.MCP_PUBLIC_URL, baseIssuer)
 
   return {

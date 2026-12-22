@@ -8,7 +8,20 @@ import { StatusBadge } from "../../components/shared/status-badge"
 import { Button } from "../../components/ui/button"
 import { sdk } from "../../lib/client"
 
+const OAUTH_SEARCH_STORAGE_KEY = "_myshop_mcp_oauth_search"
+
+type OAuthConsentParams = {
+  client_id: string
+  redirect_uri: string
+  code_challenge: string
+  code_challenge_method: string
+  state?: string
+  scope?: string
+  resource?: string
+}
+
 type ConsentPayload = {
+  oauth_params?: OAuthConsentParams
   client: {
     client_id: string
     client_name: string
@@ -30,36 +43,101 @@ type ConsentPayload = {
 function isSafeRedirect(target: string): boolean {
   try {
     const parsed = new URL(target)
-    return parsed.protocol === "https:" || parsed.protocol === "http:"
+    if (parsed.protocol === "https:") return true
+    if (parsed.protocol === "http:") {
+      const host = parsed.hostname.toLowerCase()
+      return host === "127.0.0.1" || host === "localhost" || host === "[::1]"
+    }
+    return false
   } catch {
     return false
   }
 }
 
+function parseOAuthSearch(search: string): OAuthConsentParams | null {
+  if (!search) return null
+  const params = new URLSearchParams(search)
+  const clientId = params.get("client_id") || ""
+  const redirectUri = params.get("redirect_uri") || ""
+  const codeChallenge = params.get("code_challenge") || ""
+  if (!clientId || !redirectUri || !codeChallenge) {
+    return null
+  }
+  return {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_challenge: codeChallenge,
+    code_challenge_method: params.get("code_challenge_method") || "S256",
+    state: params.get("state") || undefined,
+    scope: params.get("scope") || undefined,
+    resource: params.get("resource") || undefined,
+  }
+}
+
+function clearSavedOAuthSearch() {
+  try {
+    sessionStorage.removeItem(OAUTH_SEARCH_STORAGE_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const McpConsentPage = () => {
-  const oauthParams = useMemo(() => {
+  const oauthParams = useMemo<OAuthConsentParams | null>(() => {
     if (typeof window === "undefined") return null
-    const params = new URLSearchParams(window.location.search)
-    return {
-      client_id: params.get("client_id") || "",
-      redirect_uri: params.get("redirect_uri") || "",
-      code_challenge: params.get("code_challenge") || "",
-      code_challenge_method: params.get("code_challenge_method") || "S256",
-      state: params.get("state") || undefined,
-      scope: params.get("scope") || undefined,
-      resource: params.get("resource") || undefined,
+    const fromUrl = parseOAuthSearch(window.location.search)
+    if (fromUrl) {
+      try {
+        sessionStorage.setItem(OAUTH_SEARCH_STORAGE_KEY, window.location.search)
+      } catch {
+        // ignore storage errors
+      }
+      return fromUrl
     }
+    try {
+      const saved = sessionStorage.getItem(OAUTH_SEARCH_STORAGE_KEY) || ""
+      const fromStorage = parseOAuthSearch(saved)
+      if (fromStorage) {
+        return fromStorage
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null
   }, [])
 
-  const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([])
+  useEffect(() => {
+    if (typeof window === "undefined" || !oauthParams) return
+    if (!window.location.search.includes("client_id=")) {
+      const qs = new URLSearchParams()
+      qs.set("client_id", oauthParams.client_id)
+      qs.set("redirect_uri", oauthParams.redirect_uri)
+      qs.set("code_challenge", oauthParams.code_challenge)
+      qs.set("code_challenge_method", oauthParams.code_challenge_method)
+      if (oauthParams.state) qs.set("state", oauthParams.state)
+      if (oauthParams.scope) qs.set("scope", oauthParams.scope)
+      if (oauthParams.resource) qs.set("resource", oauthParams.resource)
+      window.history.replaceState(null, "", `${window.location.pathname}?${qs.toString()}`)
+    }
+  }, [oauthParams])
 
+  const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([])
+  const [redirectState, setRedirectState] = useState<{
+    url: string
+    clientName: string
+    decision: "approve" | "deny"
+  } | null>(null)
+
+  // Always call the consent endpoint even when URL/sessionStorage are empty
+  // so the signed HttpOnly cookie set by /oauth/authorize can recover the flow.
   const consentQuery = useQuery({
-    queryKey: ["mcp", "oauth-consent", oauthParams?.client_id, oauthParams?.code_challenge],
-    enabled: Boolean(
-      oauthParams?.client_id &&
-        oauthParams?.redirect_uri &&
-        oauthParams?.code_challenge
-    ),
+    queryKey: [
+      "mcp",
+      "oauth-consent",
+      oauthParams?.client_id || "cookie",
+      oauthParams?.code_challenge || "cookie",
+    ],
+    retry: false,
     queryFn: () => {
       const qs = new URLSearchParams()
       if (oauthParams) {
@@ -71,8 +149,11 @@ const McpConsentPage = () => {
         if (oauthParams.scope) qs.set("scope", oauthParams.scope)
         if (oauthParams.resource) qs.set("resource", oauthParams.resource)
       }
+      const query = qs.toString()
       return sdk.client.fetch<ConsentPayload>(
-        `/admin/mystore/mcp/oauth/consent?${qs.toString()}`
+        query
+          ? `/admin/mystore/mcp/oauth/consent?${query}`
+          : "/admin/mystore/mcp/oauth/consent"
       )
     },
   })
@@ -84,22 +165,34 @@ const McpConsentPage = () => {
     }
   }, [consentQuery.data?.stores, selectedStoreIds.length])
 
+  const activeOAuthParams = consentQuery.data?.oauth_params || oauthParams
+
   const decideMutation = useMutation({
     mutationFn: (decision: "approve" | "deny") =>
-      sdk.client.fetch<{ redirect_to: string }>(
+      sdk.client.fetch<{ redirect_to: string; client_name?: string }>(
         "/admin/mystore/mcp/oauth/consent",
         {
           method: "POST",
           body: {
-            ...oauthParams,
+            ...(activeOAuthParams || {}),
             decision,
             allowed_store_ids: decision === "approve" ? selectedStoreIds : [],
           },
         }
       ),
-    onSuccess: (data) => {
+    onSuccess: (data, decision) => {
+      clearSavedOAuthSearch()
       if (isSafeRedirect(data.redirect_to)) {
-        window.location.assign(data.redirect_to)
+        setRedirectState({
+          url: data.redirect_to,
+          clientName:
+            data.client_name ||
+            consentQuery.data?.client.client_name ||
+            "cliente MCP",
+          decision,
+        })
+        // Replace history entry so navigating back cannot re-submit an expired code.
+        window.location.replace(data.redirect_to)
       } else {
         toast.error("URL de retorno invalido.")
       }
@@ -110,9 +203,7 @@ const McpConsentPage = () => {
   })
 
   const missingParams =
-    !oauthParams?.client_id ||
-    !oauthParams?.redirect_uri ||
-    !oauthParams?.code_challenge
+    !consentQuery.isLoading && !consentQuery.data && !oauthParams
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 py-6">
@@ -122,13 +213,30 @@ const McpConsentPage = () => {
         icon={<ShieldCheck className="h-4 w-4" />}
       />
 
-      {missingParams ? (
-        <ResourceCard title="Pedido OAuth incompleto">
-          <div className="flex items-start gap-2.5 text-[13.5px] text-amber-800">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+      {redirectState ? (
+        <ResourceCard
+          title={
+            redirectState.decision === "approve"
+              ? "Autorização concluída"
+              : "Ligação cancelada"
+          }
+        >
+          <div className="space-y-4 text-[13.5px] text-[var(--fg-base)]">
             <p>
-              Faltam parâmetros obrigatórios (<code>client_id</code>,{" "}
-              <code>redirect_uri</code> ou <code>code_challenge</code>). Inicie a ligação diretamente a partir do ChatGPT, Claude ou do seu cliente MCP.
+              {redirectState.decision === "approve"
+                ? `A redirecionar imediatamente para ${redirectState.clientName} para concluir a ligação MCP.`
+                : `A regressar para ${redirectState.clientName} com o cancelamento.`}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button onClick={() => window.location.replace(redirectState.url)}>
+                <Check size={14} />
+                Voltar a {redirectState.clientName}
+              </Button>
+            </div>
+            <p className="text-[12px] text-[var(--fg-muted)]">
+              Se o navegador não abrir automaticamente o aplicativo cliente,
+              clica no botão acima. Depois que o aplicativo confirmar a ligação,
+              podes fechar este separador.
             </p>
           </div>
         </ResourceCard>
@@ -137,6 +245,19 @@ const McpConsentPage = () => {
           <p className="text-[13.5px] text-[var(--fg-muted)]">
             A validar cliente OAuth e lojas autorizadas...
           </p>
+        </ResourceCard>
+      ) : missingParams ? (
+        <ResourceCard title="Pedido OAuth incompleto ou expirado">
+          <div className="flex items-start gap-2.5 text-[13.5px] text-amber-800">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+            <p>
+              Faltam parâmetros obrigatórios (<code>client_id</code>,{" "}
+              <code>redirect_uri</code> ou <code>code_challenge</code>) ou a
+              sessão de autorização expirou (10 min). Inicie novamente a ligação
+              diretamente a partir do ChatGPT, Claude, GitHub Copilot ou do seu
+              cliente MCP.
+            </p>
+          </div>
         </ResourceCard>
       ) : consentQuery.isError || !consentQuery.data ? (
         <ResourceCard title="Não foi possível validar o cliente">

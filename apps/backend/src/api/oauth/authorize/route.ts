@@ -3,6 +3,7 @@ import { z } from "@medusajs/framework/zod"
 import { getBackendEnv } from "../../../lib/env"
 import { getMcpPublicUrls, parseScopeString } from "../../../lib/mcp/constants"
 import { isRedirectUriAuthorized } from "../../../lib/mcp/cimd"
+import { setOAuthTxCookie } from "../../../lib/mcp/oauth-tx"
 import { resolveOAuthClient } from "../../../lib/mcp/oauth-clients"
 
 const AuthorizeQuerySchema = z.object({
@@ -17,6 +18,9 @@ const AuthorizeQuerySchema = z.object({
 })
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
+  res.setHeader("Cache-Control", "no-store")
+  res.setHeader("Pragma", "no-cache")
+
   if (getBackendEnv().MCP_ENABLED !== "true") {
     return res.status(503).json({
       error: "temporarily_unavailable",
@@ -58,12 +62,26 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const normalizedScopes = parseScopeString(parsed.data.scope)
+  const scopeString = normalizedScopes.join(" ")
+
+  // Persist OAuth request in a signed, short-lived HttpOnly cookie because
+  // Medusa Admin's /login redirect strips location.search when unauthenticated.
+  setOAuthTxCookie(req, res, {
+    client_id: parsed.data.client_id,
+    redirect_uri: parsed.data.redirect_uri,
+    code_challenge: parsed.data.code_challenge,
+    code_challenge_method: "S256",
+    scope: scopeString,
+    resource: urls.mcpResourceUrl,
+    ...(parsed.data.state ? { state: parsed.data.state } : {}),
+  })
+
   const consentParams = new URLSearchParams({
     client_id: parsed.data.client_id,
     redirect_uri: parsed.data.redirect_uri,
     code_challenge: parsed.data.code_challenge,
     code_challenge_method: "S256",
-    scope: normalizedScopes.join(" "),
+    scope: scopeString,
     resource: urls.mcpResourceUrl,
   })
   if (parsed.data.state) {

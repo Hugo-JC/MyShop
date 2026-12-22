@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import crypto from "crypto"
 import { getBackendEnv } from "../env"
 import { MCP_PAT_PREFIX } from "./constants"
@@ -183,6 +184,72 @@ type SigningKeyState = {
 
 let cachedSigningKey: SigningKeyState | null = null
 
+function normalizePemInput(rawPem: string): string {
+  return rawPem
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .trim()
+}
+
+export async function loadSigningKeyFromPem(
+  rawPem: string
+): Promise<SigningKeyState> {
+  const jose = await loadJose()
+  const cleanedPem = normalizePemInput(rawPem)
+
+  const nodePrivateKey = crypto.createPrivateKey(cleanedPem)
+  const keyType = nodePrivateKey.asymmetricKeyType
+
+  let resolvedAlg: "ES256" | "RS256"
+  if (keyType === "ec") {
+    const namedCurve = nodePrivateKey.asymmetricKeyDetails?.namedCurve
+    if (namedCurve && namedCurve !== "prime256v1" && namedCurve !== "P-256") {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Unsupported EC signing curve: ${namedCurve} (expected P-256)`
+      )
+    }
+    resolvedAlg = "ES256"
+  } else if (keyType === "rsa") {
+    resolvedAlg = "RS256"
+  } else {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Unsupported MCP signing key type: ${String(keyType)}`
+    )
+  }
+
+  // Convert SEC1/PKCS#1/PKCS#8 uniformly to PKCS#8 for WebCrypto import.
+  const pkcs8Pem = nodePrivateKey
+    .export({ type: "pkcs8", format: "pem" })
+    .toString()
+
+  // Keep the WebCrypto private key non-extractable and derive the public JWK
+  // directly from Node's crypto module to avoid exportJWK(privateKey) failures.
+  const privateKey = await jose.importPKCS8(pkcs8Pem, resolvedAlg, {
+    extractable: false,
+  })
+  const publicJwk = crypto
+    .createPublicKey(nodePrivateKey)
+    .export({ format: "jwk" }) as JwkType
+
+  const kidInput =
+    resolvedAlg === "ES256"
+      ? { kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y }
+      : { kty: publicJwk.kty, n: publicJwk.n, e: publicJwk.e }
+  const kid = hashSha256(JSON.stringify(kidInput)).slice(0, 16)
+
+  publicJwk.kid = kid
+  publicJwk.alg = resolvedAlg
+  publicJwk.use = "sig"
+
+  const publicKey = (await jose.importJWK(publicJwk, resolvedAlg)) as CryptoKeyType
+  return { privateKey, publicKey, publicJwk, alg: resolvedAlg, kid }
+}
+
 async function loadSigningKey(): Promise<SigningKeyState> {
   if (cachedSigningKey) {
     return cachedSigningKey
@@ -190,37 +257,10 @@ async function loadSigningKey(): Promise<SigningKeyState> {
 
   const jose = await loadJose()
   const env = getBackendEnv()
-  const pem = env.MCP_OAUTH_SIGNING_KEY_PEM?.replace(/\\n/g, "\n").trim()
+  const pem = env.MCP_OAUTH_SIGNING_KEY_PEM?.trim()
 
   if (pem) {
-    const alg: "ES256" | "RS256" = pem.includes("EC PRIVATE KEY") || pem.includes("BEGIN PRIVATE KEY")
-      ? pem.includes("RSA")
-        ? "RS256"
-        : "ES256"
-      : "ES256"
-    let privateKey: CryptoKeyType
-    let resolvedAlg: "ES256" | "RS256" = alg
-    try {
-      privateKey = await jose.importPKCS8(pem, "ES256")
-      resolvedAlg = "ES256"
-    } catch {
-      privateKey = await jose.importPKCS8(pem, "RS256")
-      resolvedAlg = "RS256"
-    }
-    const exportedPriv = await jose.exportJWK(privateKey)
-    const publicJwk: JwkType = { ...exportedPriv }
-    delete publicJwk.d
-    delete publicJwk.p
-    delete publicJwk.q
-    delete publicJwk.dp
-    delete publicJwk.dq
-    delete publicJwk.qi
-    const publicKey = (await jose.importJWK(publicJwk, resolvedAlg)) as CryptoKeyType
-    const kid = hashSha256(JSON.stringify({ x: publicJwk.x, n: publicJwk.n })).slice(0, 16)
-    publicJwk.kid = kid
-    publicJwk.alg = resolvedAlg
-    publicJwk.use = "sig"
-    cachedSigningKey = { privateKey, publicKey, publicJwk, alg: resolvedAlg, kid }
+    cachedSigningKey = await loadSigningKeyFromPem(pem)
     return cachedSigningKey
   }
 
