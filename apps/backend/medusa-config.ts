@@ -227,7 +227,7 @@ module.exports = defineConfig({
                 '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />',
                 '<link rel="icon" type="image/svg+xml" href="/myshop-icon-dark.svg" />',
                 '<link rel="apple-touch-icon" href="/myshop-icon-dark.svg" />',
-                '<script>(function(){try{["/","/app"].forEach(function(p){document.cookie="lng=; Max-Age=0; path="+p;});if(localStorage.getItem("lng")!=="ptPT")localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);}catch(e){}})();</script>',
+                '<script>(function(){try{["/","/app"].forEach(function(p){document.cookie="lng=; Max-Age=0; path="+p;});if(localStorage.getItem("lng")!=="ptPT")localStorage.setItem("lng","ptPT");var saved=localStorage.getItem("medusa_admin_theme");var mode=saved==="dark"||saved==="light"?saved:"light";if(!saved)localStorage.setItem("medusa_admin_theme",mode);document.documentElement.lang="pt-PT";document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(mode);if(window.location.pathname.indexOf("/mcp-consent")!==-1&&window.location.search.indexOf("client_id=")!==-1&&window.location.search.indexOf("code_challenge=")!==-1){sessionStorage.setItem("_myshop_mcp_oauth_search",window.location.search);}}catch(e){}})();</script>',
               ].join("\n")
 
               let updated = html
