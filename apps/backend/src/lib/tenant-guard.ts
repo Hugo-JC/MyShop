@@ -132,12 +132,16 @@ export function isResourceOwnedByTenant(
       ? resource.metadata.myshop_store_id
       : null
 
-  if (metaStoreId) {
-    return metaStoreId === tenant.id
+  if (metaStoreId && metaStoreId !== tenant.id) {
+    return false
   }
 
   if (tenant.sales_channel_id && resource.sales_channel_id) {
     return resource.sales_channel_id === tenant.sales_channel_id
+  }
+
+  if (metaStoreId) {
+    return metaStoreId === tenant.id
   }
 
   return false
@@ -193,6 +197,11 @@ export async function storeTenantContextMiddleware(
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
+  const rawPath = (req.path || req.originalUrl || "").split("?")[0]
+  if (rawPath.startsWith("/store/myshop/webhooks/")) {
+    return next()
+  }
+
   const { slug: rawSlug, conflict } = getTenantSlugFromRequest(req)
   if (conflict) {
     return res.status(403).json({
@@ -257,12 +266,20 @@ export async function storeTenantContextMiddleware(
     })
   }
 
+  const bodyChannelIds = Array.isArray(bodyObj?.sales_channel_ids)
+    ? bodyObj.sales_channel_ids
+        .filter((id): id is string => typeof id === "string")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    : []
   const requestedChannels = [
     ...readQueryStringList(queryObj, "sales_channel_id"),
+    ...readQueryStringList(queryObj, "sales_channel_ids"),
     ...(typeof bodyObj?.sales_channel_id === "string" &&
     bodyObj.sales_channel_id.trim()
       ? [bodyObj.sales_channel_id.trim()]
       : []),
+    ...bodyChannelIds,
   ]
   if (
     tenant.sales_channel_id &&
@@ -462,6 +479,33 @@ export async function enforceTenantCartScopeMiddleware(
       type: "cross_tenant_cart_forbidden",
       message: "Este carrinho pertence a outra loja.",
     })
+  }
+
+  if (req.method === "POST" || req.method === "PATCH" || req.method === "PUT") {
+    const body =
+      req.body && typeof req.body === "object"
+        ? (req.body as Record<string, unknown>)
+        : undefined
+    if (body) {
+      const sanitized: Record<string, unknown> = { ...body }
+      delete sanitized.sales_channel_id
+      if (sanitized.metadata && typeof sanitized.metadata === "object") {
+        const cleanMeta: Record<string, unknown> = {}
+        for (const [k, v] of Object.entries(
+          sanitized.metadata as Record<string, unknown>
+        )) {
+          if (!k.startsWith("myshop_") && !k.startsWith("mystore_")) {
+            cleanMeta[k] = v
+          }
+        }
+        sanitized.metadata = {
+          ...cleanMeta,
+          myshop_store_id: tenant.id,
+          myshop_store_slug: tenant.slug,
+        }
+      }
+      req.body = sanitized
+    }
   }
 
   return next()

@@ -1,0 +1,259 @@
+import { toast } from "@medusajs/ui"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { useEffect, useMemo, useState } from "react"
+import { AlertTriangle, Check, ShieldCheck, Store, X } from "../../components/icons"
+import { PageHeader } from "../../components/shared/page-header"
+import { ResourceCard } from "../../components/shared/resource-card"
+import { StatusBadge } from "../../components/shared/status-badge"
+import { Button } from "../../components/ui/button"
+import { sdk } from "../../lib/client"
+
+type ConsentPayload = {
+  client: {
+    client_id: string
+    client_name: string
+    registration_type: "cimd" | "dcr" | "static"
+    logo_uri: string | null
+    client_uri: string | null
+  }
+  resource: string
+  scopes: Array<{ key: string; label: string }>
+  stores: Array<{
+    id: string
+    name: string
+    slug: string
+    status: string
+    access_mode: "full" | "read_only" | "disabled"
+  }>
+}
+
+function isSafeRedirect(target: string): boolean {
+  try {
+    const parsed = new URL(target)
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+  } catch {
+    return false
+  }
+}
+
+const McpConsentPage = () => {
+  const oauthParams = useMemo(() => {
+    if (typeof window === "undefined") return null
+    const params = new URLSearchParams(window.location.search)
+    return {
+      client_id: params.get("client_id") || "",
+      redirect_uri: params.get("redirect_uri") || "",
+      code_challenge: params.get("code_challenge") || "",
+      code_challenge_method: params.get("code_challenge_method") || "S256",
+      state: params.get("state") || undefined,
+      scope: params.get("scope") || undefined,
+      resource: params.get("resource") || undefined,
+    }
+  }, [])
+
+  const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([])
+
+  const consentQuery = useQuery({
+    queryKey: ["mcp", "oauth-consent", oauthParams?.client_id, oauthParams?.code_challenge],
+    enabled: Boolean(
+      oauthParams?.client_id &&
+        oauthParams?.redirect_uri &&
+        oauthParams?.code_challenge
+    ),
+    queryFn: () => {
+      const qs = new URLSearchParams()
+      if (oauthParams) {
+        qs.set("client_id", oauthParams.client_id)
+        qs.set("redirect_uri", oauthParams.redirect_uri)
+        qs.set("code_challenge", oauthParams.code_challenge)
+        qs.set("code_challenge_method", oauthParams.code_challenge_method)
+        if (oauthParams.state) qs.set("state", oauthParams.state)
+        if (oauthParams.scope) qs.set("scope", oauthParams.scope)
+        if (oauthParams.resource) qs.set("resource", oauthParams.resource)
+      }
+      return sdk.client.fetch<ConsentPayload>(
+        `/admin/mystore/mcp/oauth/consent?${qs.toString()}`
+      )
+    },
+  })
+
+  useEffect(() => {
+    const stores = consentQuery.data?.stores
+    if (stores && stores.length > 0 && selectedStoreIds.length === 0) {
+      setSelectedStoreIds(stores.map((s) => s.id))
+    }
+  }, [consentQuery.data?.stores, selectedStoreIds.length])
+
+  const decideMutation = useMutation({
+    mutationFn: (decision: "approve" | "deny") =>
+      sdk.client.fetch<{ redirect_to: string }>(
+        "/admin/mystore/mcp/oauth/consent",
+        {
+          method: "POST",
+          body: {
+            ...oauthParams,
+            decision,
+            allowed_store_ids: decision === "approve" ? selectedStoreIds : [],
+          },
+        }
+      ),
+    onSuccess: (data) => {
+      if (isSafeRedirect(data.redirect_to)) {
+        window.location.assign(data.redirect_to)
+      } else {
+        toast.error("URL de retorno invalido.")
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Nao foi possivel concluir a autorizacao.")
+    },
+  })
+
+  const missingParams =
+    !oauthParams?.client_id ||
+    !oauthParams?.redirect_uri ||
+    !oauthParams?.code_challenge
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 py-6">
+      <PageHeader
+        title="Autorizar Ligação MCP"
+        subtitle="Confirme quais lojas e permissões este agente de IA poderá utilizar em seu nome."
+        icon={ShieldCheck}
+      />
+
+      {missingParams ? (
+        <ResourceCard title="Pedido OAuth incompleto">
+          <div className="flex items-start gap-2.5 text-[13.5px] text-amber-800">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+            <p>
+              Faltam parâmetros obrigatórios (<code>client_id</code>,{" "}
+              <code>redirect_uri</code> ou <code>code_challenge</code>). Inicie a ligação diretamente a partir do ChatGPT, Claude ou do seu cliente MCP.
+            </p>
+          </div>
+        </ResourceCard>
+      ) : consentQuery.isLoading ? (
+        <ResourceCard>
+          <p className="text-[13.5px] text-[var(--fg-muted)]">
+            A validar cliente OAuth e lojas autorizadas...
+          </p>
+        </ResourceCard>
+      ) : consentQuery.isError || !consentQuery.data ? (
+        <ResourceCard title="Não foi possível validar o cliente">
+          <p className="text-[13.5px] text-red-600">
+            {(consentQuery.error as Error | null)?.message ||
+              "Cliente OAuth inválido, bloqueado ou redirect_uri não autorizado."}
+          </p>
+        </ResourceCard>
+      ) : (
+        <div className="space-y-4">
+          <ResourceCard
+            title={consentQuery.data.client.client_name}
+            description={`ID do cliente: ${consentQuery.data.client.client_id}`}
+          >
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <StatusBadge tone="blue">
+                {consentQuery.data.client.registration_type.toUpperCase()}
+              </StatusBadge>
+              <StatusBadge tone="green">PKCE S256</StatusBadge>
+              <code className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--fg-subtle)]">
+                {consentQuery.data.resource}
+              </code>
+            </div>
+          </ResourceCard>
+
+          <ResourceCard
+            title="Lojas que o agente poderá aceder"
+            description="Apenas lojas ativas em Definições -> Autorizações MCP aparecem abaixo. Pode remover qualquer loja depois com um clique."
+          >
+            {consentQuery.data.stores.length === 0 ? (
+              <div className="flex items-start gap-2.5 text-[13.5px] text-amber-800">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+                <p>
+                  Nenhuma loja está ativada para MCP neste momento. Ative pelo menos uma loja em{" "}
+                  <strong>Definições → Autorizações MCP</strong> e tente novamente.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {consentQuery.data.stores.map((store) => {
+                  const checked = selectedStoreIds.includes(store.id)
+                  return (
+                    <label
+                      key={store.id}
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--border-base)] px-3 py-2.5 text-[13px] hover:bg-[var(--bg-subtle)]"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedStoreIds((prev) =>
+                              prev.includes(store.id)
+                                ? prev.filter((id) => id !== store.id)
+                                : [...prev, store.id]
+                            )
+                          }
+                        />
+                        <Store size={15} className="text-[var(--fg-muted)]" />
+                        <span className="font-medium text-[var(--fg-base)]">
+                          {store.name}
+                        </span>
+                        <code className="font-mono text-[11.5px] text-[var(--fg-muted)]">
+                          {store.slug}
+                        </code>
+                      </div>
+                      <StatusBadge tone={store.access_mode === "full" ? "green" : "blue"}>
+                        {store.access_mode === "full" ? "Total (com limites)" : "Leitura"}
+                      </StatusBadge>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </ResourceCard>
+
+          <ResourceCard
+            title="Permissões solicitadas"
+            description="Ações destrutivas, finanças e publicação de tema continuam a exigir a sua confirmação manual no painel Admin."
+          >
+            <ul className="space-y-2 text-[13px]">
+              {consentQuery.data.scopes.map((scope) => (
+                <li key={scope.key} className="flex items-start gap-2">
+                  <Check size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                  <div>
+                    <span className="text-[var(--fg-base)]">{scope.label}</span>{" "}
+                    <code className="font-mono text-[11px] text-[var(--fg-muted)]">
+                      ({scope.key})
+                    </code>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </ResourceCard>
+
+          <div className="flex items-center justify-end gap-3">
+            <Button
+              variant="outline"
+              loading={decideMutation.isPending}
+              onClick={() => decideMutation.mutate("deny")}
+            >
+              <X size={14} />
+              Cancelar
+            </Button>
+            <Button
+              loading={decideMutation.isPending}
+              disabled={selectedStoreIds.length === 0}
+              onClick={() => decideMutation.mutate("approve")}
+            >
+              <Check size={14} />
+              Autorizar Ligação
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default McpConsentPage

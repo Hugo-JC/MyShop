@@ -56,7 +56,16 @@ export const ProvisionStoreSchema = z.object({
       }
     })
     .transform((val) => val.toLowerCase()),
-  primary_domain: z.string().trim().min(3).max(120),
+  primary_domain: z
+    .string()
+    .trim()
+    .min(3)
+    .max(120)
+    .regex(
+      /^(?=.{1,120}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/,
+      "Dominio principal invalido (use apenas hostname, sem http:// ou caminhos)."
+    )
+    .transform((val) => val.toLowerCase()),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
   medusa_store_id: z.string().trim().optional(),
@@ -98,7 +107,17 @@ export const UpdateStoreSchema = z.object({
     })
     .transform((val) => val.toLowerCase())
     .optional(),
-  primary_domain: z.string().trim().min(3).max(120).optional(),
+  primary_domain: z
+    .string()
+    .trim()
+    .min(3)
+    .max(120)
+    .regex(
+      /^(?=.{1,120}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/,
+      "Dominio principal invalido (use apenas hostname, sem http:// ou caminhos)."
+    )
+    .transform((val) => val.toLowerCase())
+    .optional(),
   default_country_code: z
     .string()
     .trim()

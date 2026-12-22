@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
-import { getBackendEnv } from "./src/lib/env"
+import { getBackendEnv, toEnvStringRecord } from "./src/lib/env"
 import { resolveStorageConfig } from "./src/lib/integrations-status"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
@@ -21,7 +21,7 @@ if (typeof process.loadEnvFile === "function") {
 }
 
 const env = getBackendEnv()
-const storageConfig = resolveStorageConfig(env)
+const storageConfig = resolveStorageConfig(toEnvStringRecord(env))
 
 // Brand assets for the Admin SPA live in `apps/backend/public`, so Vite serves
 // them under the admin base path (`/app/myshop-icon-dark.svg`) and copies them
@@ -38,6 +38,9 @@ const dynamicModules: InputConfigModules = [
   },
   {
     resolve: "./src/modules/wishlist",
+  },
+  {
+    resolve: "./src/modules/mcp",
   },
   {
     resolve: "@medusajs/medusa/payment",

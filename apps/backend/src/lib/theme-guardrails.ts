@@ -147,11 +147,56 @@ export const ThemeSettingsSchema = z.object({
   }),
 })
 
+const FORBIDDEN_SETTING_KEYS = new Set(["__proto__", "constructor", "prototype"])
+
+export function isSafeSectionSettings(value: unknown, depth = 0): boolean {
+  if (depth > 4) {
+    return false
+  }
+  if (value === null || typeof value === "boolean" || typeof value === "number") {
+    return typeof value !== "number" || Number.isFinite(value)
+  }
+  if (typeof value === "string") {
+    if (value.length > 500) {
+      return false
+    }
+    return !/[<>]|javascript:|vbscript:|expression\(|@import/i.test(value)
+  }
+  if (Array.isArray(value)) {
+    if (value.length > 32) {
+      return false
+    }
+    return value.every((item) => isSafeSectionSettings(item, depth + 1))
+  }
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.length > 32) {
+      return false
+    }
+    return entries.every(
+      ([k, v]) => !FORBIDDEN_SETTING_KEYS.has(k) && isSafeSectionSettings(v, depth + 1)
+    )
+  }
+  return false
+}
+
 export const SectionInstanceSchema = z.object({
   id: safeTextSchema(48),
   type: z.enum(ALLOWED_SECTION_TYPES),
   enabled: z.boolean(),
-  settings: z.record(z.string(), z.unknown()),
+  settings: z
+    .record(z.string(), z.unknown())
+    .refine(
+      (obj) => {
+        try {
+          if (JSON.stringify(obj).length > 4096) return false
+        } catch {
+          return false
+        }
+        return isSafeSectionSettings(obj, 0)
+      },
+      "Configuracoes da secao invalidas ou com conteudo nao permitido."
+    ),
 })
 
 export const ThemeSectionsSchema = z.array(SectionInstanceSchema).min(2).max(4)

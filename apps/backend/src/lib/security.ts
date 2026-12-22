@@ -17,7 +17,7 @@ let totalRequestsTracked = 0
 let rateLimitRedis: Redis | null = null
 let rateLimitRedisCooldownUntil = 0
 
-function getRateLimitRedis(): Redis | null {
+export function getRateLimitRedis(): Redis | null {
   const env = getBackendEnv()
   if (!env.REDIS_URL || Date.now() < rateLimitRedisCooldownUntil) {
     return null
@@ -27,7 +27,7 @@ function getRateLimitRedis(): Redis | null {
       rateLimitRedis = new Redis(env.REDIS_URL, {
         lazyConnect: true,
         maxRetriesPerRequest: 1,
-        enableReadyCheck: false,
+        enableReadyCheck: true,
       })
       rateLimitRedis.on("error", () => {
         rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
@@ -102,15 +102,23 @@ function resolveClientKey(req: MedusaRequest): string {
   }
 
   const forwarded = req.headers["x-forwarded-for"]
-  const ip = Array.isArray(forwarded)
-    ? forwarded[0]
+  const rawForwarded = Array.isArray(forwarded)
+    ? forwarded[forwarded.length - 1]
     : typeof forwarded === "string"
-      ? forwarded.split(",")[0].trim()
+      ? forwarded
+      : ""
+  const forwardedParts = rawForwarded
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+  const ip =
+    forwardedParts.length > 0
+      ? forwardedParts[forwardedParts.length - 1]
       : req.ip || "unknown"
 
   const actor = (req as { auth_context?: { actor_id?: string } }).auth_context
     ?.actor_id
-  return actor ? `actor:${actor}` : `ip:${ip}`
+  return actor ? `actor:${actor}:ip:${ip}` : `ip:${ip}`
 }
 
 export function createRateLimiterMiddleware(options: {
@@ -214,11 +222,14 @@ export function isOriginAllowed(originHeader: string): boolean {
     return false
   }
 
+  const isProduction = getBackendEnv().NODE_ENV === "production"
   const hostname = parsed.hostname.toLowerCase()
   const isLocalHost =
+    !isProduction &&
     parsed.protocol === "http:" &&
     (hostname === "localhost" || hostname === "127.0.0.1")
   const isCloudRunOrigin =
+    !isProduction &&
     parsed.protocol === "https:" &&
     hostname.endsWith(".run.app") &&
     hostname !== "run.app"
@@ -527,10 +538,12 @@ export function isTrustedHost(
   if (trusted.includes(normalized)) {
     return true
   }
+  const isProduction = getBackendEnv().NODE_ENV === "production"
   if (
-    (normalized.endsWith(".run.app") && normalized !== "run.app") ||
-    (normalized.endsWith(".mystore.local") && normalized !== "mystore.local") ||
-    (normalized.endsWith(".mindshop.local") && normalized !== "mindshop.local")
+    !isProduction &&
+    ((normalized.endsWith(".run.app") && normalized !== "run.app") ||
+      (normalized.endsWith(".mystore.local") && normalized !== "mystore.local") ||
+      (normalized.endsWith(".mindshop.local") && normalized !== "mindshop.local"))
   ) {
     return true
   }
@@ -540,7 +553,9 @@ export function isTrustedHost(
 export function getRateLimitStats() {
   return {
     backend:
-      rateLimitRedis && Date.now() >= rateLimitRedisCooldownUntil
+      rateLimitRedis &&
+      rateLimitRedis.status === "ready" &&
+      Date.now() >= rateLimitRedisCooldownUntil
         ? "redis"
         : "memory",
     activeBuckets: memoryBuckets.size,

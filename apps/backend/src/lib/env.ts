@@ -129,53 +129,71 @@ const EnvSchema = z.object({
   GOOGLE_CALLBACK_URL: z.string().trim().optional(),
   ADMIN_GOOGLE_ALLOWED_EMAILS: z.string().trim().optional(),
   ADMIN_GOOGLE_ALLOWED_DOMAINS: z.string().trim().optional(),
+
+  // Servidor MCP Remoto Multi-Loja (OAuth 2.1 + Streamable HTTP)
+  MCP_ENABLED: z.enum(["true", "false"]).default("true"),
+  MCP_PUBLIC_URL: z.string().trim().optional(),
+  MCP_OAUTH_ISSUER: z.string().trim().optional(),
+  MCP_OAUTH_SIGNING_KEY_PEM: z.string().trim().optional(),
+  MCP_TOKEN_PEPPER: z.string().trim().optional(),
+  MCP_ALLOW_DCR: z.enum(["true", "false"]).default("true"),
+  MCP_APPROVAL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  MCP_MAX_BULK_ITEMS: z.coerce.number().int().min(1).max(200).default(25),
 })
 
 export type BackendEnv = z.infer<typeof EnvSchema>
 
+export function toEnvStringRecord(env: BackendEnv): Record<string, string | undefined> {
+  return {
+    ...env,
+    MCP_APPROVAL_TTL_SECONDS: String(env.MCP_APPROVAL_TTL_SECONDS),
+    MCP_MAX_BULK_ITEMS: String(env.MCP_MAX_BULK_ITEMS),
+  }
+}
+
 export function isAppyPayConfigured(): boolean {
   const env = getBackendEnv()
-  return isAppyPayConfiguredFromEnv(env)
+  return isAppyPayConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function isWhatsAppConfigured(): boolean {
   const env = getBackendEnv()
-  return isWhatsAppConfiguredFromEnv(env)
+  return isWhatsAppConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function isResendConfigured(): boolean {
   const env = getBackendEnv()
-  return isResendConfiguredFromEnv(env)
+  return isResendConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function isS3Configured(): boolean {
   const env = getBackendEnv()
-  return isS3ConfiguredFromEnv(env)
+  return isS3ConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function isB2Configured(): boolean {
   const env = getBackendEnv()
-  return isB2ConfiguredFromEnv(env)
+  return isB2ConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function getStorageConfig(): ResolvedStorageConfig {
   const env = getBackendEnv()
-  return resolveStorageConfig(env)
+  return resolveStorageConfig(toEnvStringRecord(env))
 }
 
 export function isMeilisearchConfigured(): boolean {
   const env = getBackendEnv()
-  return isMeilisearchConfiguredFromEnv(env)
+  return isMeilisearchConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function isRedisInfraConfigured(): boolean {
   const env = getBackendEnv()
-  return isRedisInfraConfiguredFromEnv(env)
+  return isRedisInfraConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function getBackendIntegrationsSummary(): IntegrationsSummary {
   const env = getBackendEnv()
-  return getIntegrationsSummary(env)
+  return getIntegrationsSummary(toEnvStringRecord(env))
 }
 
 let cachedEnv: BackendEnv | null = null
@@ -208,11 +226,24 @@ export function getBackendEnv(): BackendEnv {
     if (
       env.JWT_SECRET.includes("change-me") ||
       env.COOKIE_SECRET.includes("change-me") ||
-      env.PREVIEW_SECRET.includes("change-me")
+      env.PREVIEW_SECRET.includes("change-me") ||
+      env.REVALIDATE_SECRET.includes("change-me") ||
+      env.MYSHOP_SSR_SECRET.includes("change-me")
     ) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
-        "JWT_SECRET, COOKIE_SECRET, and PREVIEW_SECRET must be rotated before running in production"
+        "JWT_SECRET, COOKIE_SECRET, PREVIEW_SECRET, REVALIDATE_SECRET, and MYSHOP_SSR_SECRET must be rotated before running in production"
+      )
+    }
+    if (
+      env.MCP_ENABLED === "true" &&
+      (!env.MCP_TOKEN_PEPPER ||
+        env.MCP_TOKEN_PEPPER.length < 16 ||
+        env.MCP_TOKEN_PEPPER.includes("change-me"))
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "MCP_TOKEN_PEPPER (min 16 chars) is required in production when MCP_ENABLED=true"
       )
     }
   }

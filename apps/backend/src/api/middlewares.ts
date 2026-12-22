@@ -56,8 +56,56 @@ const catalogRateLimiter = createRateLimiterMiddleware({
   bypassIfTrustedSsr: true,
 })
 
+const mcpGatewayRateLimiter = createRateLimiterMiddleware({
+  prefix: "mcp-gateway",
+  max: 120,
+  windowMs: 60_000,
+})
+
+const mcpOAuthRateLimiter = createRateLimiterMiddleware({
+  prefix: "mcp-oauth",
+  max: 40,
+  windowMs: 60_000,
+})
+
+const mcpOAuthDcrRateLimiter = createRateLimiterMiddleware({
+  prefix: "mcp-oauth-dcr",
+  max: 10,
+  windowMs: 60_000,
+})
+
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/.well-known/*",
+      middlewares: [securityHeadersMiddleware],
+    },
+    {
+      matcher: "/oauth/*",
+      middlewares: [securityHeadersMiddleware, mcpOAuthRateLimiter],
+    },
+    {
+      matcher: "/oauth/register",
+      method: ["POST"],
+      middlewares: [mcpOAuthDcrRateLimiter],
+    },
+    {
+      matcher: "/oauth/token",
+      method: ["POST"],
+      bodyParser: { sizeLimit: "64kb" },
+      middlewares: [mcpOAuthRateLimiter],
+    },
+    {
+      matcher: "/oauth/revoke",
+      method: ["POST"],
+      bodyParser: { sizeLimit: "32kb" },
+      middlewares: [mcpOAuthRateLimiter],
+    },
+    {
+      matcher: "/mcp",
+      bodyParser: { sizeLimit: "8mb" },
+      middlewares: [securityHeadersMiddleware, mcpGatewayRateLimiter],
+    },
     {
       matcher: "/store/*",
       middlewares: [
@@ -75,8 +123,16 @@ export default defineMiddlewares({
       middlewares: [securityHeadersMiddleware, authRateLimiter],
     },
     {
-      method: ["POST"],
-      matcher: "/auth/google/user",
+      method: ["GET", "POST"],
+      matcher: "/auth/user/google",
+      middlewares: [
+        authenticate("user", "bearer", { allowUnregistered: true, requireMfa: false }),
+        enforceAdminGoogleAllowlist,
+      ],
+    },
+    {
+      method: ["GET", "POST"],
+      matcher: "/auth/user/google/callback",
       middlewares: [
         authenticate("user", "bearer", { allowUnregistered: true, requireMfa: false }),
         enforceAdminGoogleAllowlist,
