@@ -2,39 +2,81 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   getBackendIntegrationsSummary,
   getStorageConfig,
 } from "../../../../lib/env"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import type { OverviewQuerySchema } from "../middlewares"
+
+type QueryGraph = {
+  graph: (params: {
+    entity: string
+    fields: string[]
+    filters?: Record<string, unknown>
+    pagination?: { skip?: number; take?: number; order?: Record<string, "ASC" | "DESC"> }
+  }) => Promise<{ data?: unknown[]; metadata?: { count?: number } }>
+}
 
 type OrderSummaryRow = {
   id: string
   display_id?: number
   email?: string | null
   currency_code?: string
-  total?: number
+  total?: number | string | null
   status?: string
   payment_status?: string
+  fulfillment_status?: string
+  sales_channel_id?: string | null
   created_at?: string | Date
+  items?: Array<{ id?: string }> | null
+  shipping_address?: {
+    first_name?: string | null
+    last_name?: string | null
+    phone?: string | null
+    city?: string | null
+  } | null
+}
+
+const ORDER_PAGE_SIZE = 250
+const MAX_ORDERS_SCAN = 5000
+
+function isCanceledOrder(order: OrderSummaryRow): boolean {
+  const status = String(order.status ?? "").toLowerCase()
+  const paymentStatus = String(order.payment_status ?? "").toLowerCase()
+  return status === "canceled" || status === "cancelled" || paymentStatus === "refunded"
 }
 
 export async function GET(
-  _req: AuthenticatedMedusaRequest,
+  req: AuthenticatedMedusaRequest<unknown, OverviewQuerySchema>,
   res: MedusaResponse
 ) {
-  const myshopService = _req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as QueryGraph
+  const requestedStoreId = req.validatedQuery?.store_id?.trim() || ""
 
   const [stores, installations, publications] = await Promise.all([
-    myshopService.listMyshopStores({}, { order: { created_at: "DESC" }, take: 50 }),
+    myshopService.listMyshopStores({}, { order: { created_at: "DESC" }, take: 100 }),
     myshopService.listThemeInstallations({}),
     myshopService.listThemePublications(
       {},
-      { order: { published_at: "DESC" }, take: 10 }
+      { order: { published_at: "DESC" }, take: 20 }
     ),
   ])
+
+  const selectedStore =
+    requestedStoreId && requestedStoreId !== "all"
+      ? (stores.find((s) => s.id === requestedStoreId) ?? null)
+      : null
+
+  if (requestedStoreId && requestedStoreId !== "all" && !selectedStore) {
+    return res.status(404).json({
+      type: "not_found",
+      message: "Loja não encontrada.",
+    })
+  }
 
   const installationByStoreId = new Map(
     installations.map((inst) => [inst.store_id, inst])
@@ -42,21 +84,33 @@ export async function GET(
 
   let ordersTotalCount = 0
   let grossRevenueAoa = 0
-  let recentOrders: OrderSummaryRow[] = []
+  let recentOrders: Array<{
+    id: string
+    display_id: number
+    email: string | null
+    customer_name: string
+    currency_code: string
+    total: number
+    status: string
+    payment_status: string
+    fulfillment_status: string
+    created_at: string
+    items_count: number
+    shipping_phone: string | null
+    shipping_city: string | null
+  }> = []
 
-  try {
-    const orderService = _req.scope.resolve(Modules.ORDER) as {
-      listAndCountOrders: (
-        filters?: Record<string, unknown>,
-        config?: Record<string, unknown>
-      ) => Promise<[OrderSummaryRow[], number]>
-    }
-    const [orders, count] = await orderService.listAndCountOrders(
-      {},
-      {
-        order: { created_at: "DESC" },
-        take: 12,
-        select: [
+  const shouldQueryOrders = !selectedStore || Boolean(selectedStore.sales_channel_id)
+  if (shouldQueryOrders) {
+    const filters: Record<string, unknown> = selectedStore?.sales_channel_id
+      ? { sales_channel_id: selectedStore.sales_channel_id }
+      : {}
+
+    let skip = 0
+    while (skip < MAX_ORDERS_SCAN) {
+      const { data, metadata } = await query.graph({
+        entity: "order",
+        fields: [
           "id",
           "display_id",
           "email",
@@ -64,35 +118,105 @@ export async function GET(
           "total",
           "status",
           "payment_status",
+          "fulfillment_status",
+          "sales_channel_id",
           "created_at",
+          "items.id",
+          "shipping_address.first_name",
+          "shipping_address.last_name",
+          "shipping_address.phone",
+          "shipping_address.city",
         ],
+        filters,
+        pagination: {
+          skip,
+          take: ORDER_PAGE_SIZE,
+          order: { created_at: "DESC" },
+        },
+      })
+
+      const page = (data ?? []) as OrderSummaryRow[]
+      if (skip === 0) {
+        ordersTotalCount =
+          typeof metadata?.count === "number" ? metadata.count : page.length
+        recentOrders = page.slice(0, 6).map((order) => {
+          const customerName = [
+            order.shipping_address?.first_name,
+            order.shipping_address?.last_name,
+          ]
+            .filter(Boolean)
+            .join(" ")
+          return {
+            id: order.id,
+            display_id: Number(order.display_id ?? 0),
+            email: order.email ?? null,
+            customer_name: customerName || order.email || "Cliente",
+            currency_code: (order.currency_code ?? "aoa").toLowerCase(),
+            total: Number(order.total ?? 0),
+            status: order.status ?? "pending",
+            payment_status: order.payment_status ?? "awaiting",
+            fulfillment_status: order.fulfillment_status ?? "not_fulfilled",
+            created_at:
+              order.created_at instanceof Date
+                ? order.created_at.toISOString()
+                : String(order.created_at ?? new Date().toISOString()),
+            items_count: Array.isArray(order.items) ? order.items.length : 0,
+            shipping_phone: order.shipping_address?.phone ?? null,
+            shipping_city: order.shipping_address?.city ?? null,
+          }
+        })
       }
-    )
-    ordersTotalCount = count
-    recentOrders = orders.slice(0, 6)
-    grossRevenueAoa = orders.reduce((acc, order) => {
-      const amount = Number(order.total ?? 0)
-      return acc + (Number.isFinite(amount) ? amount : 0)
-    }, 0)
-  } catch {
-    // Graceful fallback when order module isn't seeded yet
+
+      for (const order of page) {
+        if (isCanceledOrder(order)) continue
+        const currency = String(order.currency_code ?? "aoa").toUpperCase()
+        if (currency !== "AOA") continue
+        const amount = Number(order.total ?? 0)
+        if (Number.isFinite(amount) && amount > 0) {
+          grossRevenueAoa += amount
+        }
+      }
+
+      if (page.length < ORDER_PAGE_SIZE) {
+        break
+      }
+      skip += page.length
+      if (typeof metadata?.count === "number" && skip >= metadata.count) {
+        break
+      }
+    }
   }
 
   let productsTotalCount = 0
-  try {
-    const productService = _req.scope.resolve(Modules.PRODUCT) as {
-      listAndCountProducts: (
-        filters?: Record<string, unknown>,
-        config?: Record<string, unknown>
-      ) => Promise<[unknown[], number]>
-    }
-    const [, count] = await productService.listAndCountProducts(
-      {},
-      { take: 1, select: ["id"] }
-    )
-    productsTotalCount = count
-  } catch {
-    // Graceful fallback when product module isn't seeded yet
+  let publishedProductsCount = 0
+  const shouldQueryProducts = !selectedStore || Boolean(selectedStore.sales_channel_id)
+  if (shouldQueryProducts) {
+    const productFilters: Record<string, unknown> = selectedStore?.sales_channel_id
+      ? { sales_channels: { id: selectedStore.sales_channel_id } }
+      : {}
+
+    const [allRes, publishedRes] = await Promise.all([
+      query.graph({
+        entity: "product",
+        fields: ["id"],
+        filters: productFilters,
+        pagination: { take: 1 },
+      }),
+      query.graph({
+        entity: "product",
+        fields: ["id"],
+        filters: { ...productFilters, status: "published" },
+        pagination: { take: 1 },
+      }),
+    ])
+    productsTotalCount =
+      typeof allRes.metadata?.count === "number"
+        ? allRes.metadata.count
+        : (allRes.data?.length ?? 0)
+    publishedProductsCount =
+      typeof publishedRes.metadata?.count === "number"
+        ? publishedRes.metadata.count
+        : (publishedRes.data?.length ?? 0)
   }
 
   const integrationsSummary = getBackendIntegrationsSummary()
@@ -103,8 +227,20 @@ export async function GET(
     return Boolean(inst && inst.published_revision > 0)
   })
 
+  const selectedInstallation = selectedStore
+    ? (installationByStoreId.get(selectedStore.id) ?? null)
+    : null
+  const isSelectedStorePublished = Boolean(
+    selectedInstallation && selectedInstallation.published_revision > 0
+  )
+
+  const filteredPublications = selectedStore
+    ? publications.filter((p) => p.store_id === selectedStore.id).slice(0, 5)
+    : publications.slice(0, 5)
+
   res.setHeader("Cache-Control", "private, no-store, max-age=0")
   return res.status(200).json({
+    active_store_id: selectedStore?.id ?? null,
     metrics: {
       stores_total: stores.length,
       stores_active: activeStores.length,
@@ -112,6 +248,7 @@ export async function GET(
       orders_total: ordersTotalCount,
       gross_revenue_aoa: Math.round(grossRevenueAoa),
       products_total: productsTotalCount,
+      published_products_total: publishedProductsCount,
     },
     stores: stores.map((store) => {
       const inst = installationByStoreId.get(store.id) ?? null
@@ -121,6 +258,7 @@ export async function GET(
         slug: store.slug,
         status: store.status,
         primary_domain: store.primary_domain,
+        sales_channel_id: store.sales_channel_id ?? null,
         default_country_code: store.default_country_code ?? "ao",
         theme_id: inst?.theme_id ?? null,
         theme_version: inst?.theme_version ?? null,
@@ -128,7 +266,7 @@ export async function GET(
       }
     }),
     recent_orders: recentOrders,
-    recent_publications: publications.slice(0, 5),
+    recent_publications: filteredPublications,
     storage: {
       provider: storage.provider,
       configured: storage.configured,
@@ -139,22 +277,44 @@ export async function GET(
       {
         id: "store-active",
         label: "Loja multi-tenant ativa",
-        done: activeStores.length > 0,
-        detail:
-          activeStores.length > 0
+        done: selectedStore
+          ? selectedStore.status === "active"
+          : activeStores.length > 0,
+        detail: selectedStore
+          ? selectedStore.status === "active"
+            ? `${selectedStore.name} está ativa e pronta para vender.`
+            : `${selectedStore.name} está suspensa neste momento.`
+          : activeStores.length > 0
             ? `${activeStores.length} loja(s) online pronta(s) para vender.`
             : "Crie e ative a sua primeira loja MyShop em Configurações.",
         href: "/settings/stores",
       },
       {
+        id: "catalog-ready",
+        label: "Produtos publicados no catálogo",
+        done: publishedProductsCount > 0,
+        detail:
+          publishedProductsCount > 0
+            ? selectedStore
+              ? `${publishedProductsCount} produto(s) publicado(s) em ${selectedStore.name}.`
+              : `${publishedProductsCount} produto(s) publicado(s) no catálogo.`
+            : selectedStore
+              ? `Ainda não há produtos publicados em ${selectedStore.name}.`
+              : "Adicione e publique produtos para começar a vender.",
+        href: "/products/catalog-studio",
+      },
+      {
         id: "theme-published",
         label: "Tema publicado na montra",
-        done: publishedStores.length > 0,
-        detail:
-          publishedStores.length > 0
+        done: selectedStore ? isSelectedStorePublished : publishedStores.length > 0,
+        detail: selectedStore
+          ? isSelectedStorePublished
+            ? `Revisão #${selectedInstallation?.published_revision} publicada na montra.`
+            : `Aplique e publique um tema para ${selectedStore.name}.`
+          : publishedStores.length > 0
             ? `${publishedStores.length} montra(s) com revisão publicada.`
             : "Aplique e publique um tema oficial no Catálogo de Temas.",
-        href: "/themes?tab=catalog",
+        href: selectedStore ? `/themes?store=${selectedStore.id}` : "/themes?tab=catalog",
       },
       {
         id: "backblaze-b2",

@@ -9,10 +9,7 @@ import {
 } from "../../lib/active-store"
 import { STOREFRONT_BASE_URL } from "../../lib/design-tokens"
 import type { AdminMystoreStore } from "../../lib/design-tokens"
-import {
-  loadSandboxData,
-  markSandboxFallbackActive,
-} from "../../lib/sandbox-store"
+import { markSandboxFallbackActive } from "../../lib/sandbox-store"
 import { ADMIN_LOGO_URL } from "../../shell/sidebar-brand"
 
 type MeResponse = {
@@ -39,17 +36,11 @@ const StoreChooserPage = () => {
   const storesQuery = useQuery({
     queryKey: ["mystore-stores"],
     queryFn: async () => {
-      try {
-        const res = await sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
-          "/admin/mystore/stores"
-        )
-        markSandboxFallbackActive(false)
-        return res
-      } catch {
-        const db = loadSandboxData()
-        markSandboxFallbackActive(true)
-        return { stores: db.stores }
-      }
+      const res = await sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
+        "/admin/mystore/stores"
+      )
+      markSandboxFallbackActive(false)
+      return res
     },
   })
 
@@ -122,6 +113,10 @@ const StoreChooserPage = () => {
                 </span>
               </div>
             </>
+          ) : storesQuery.isError ? (
+            <p className="myshop-store-picker__empty">
+              Não foi possível carregar as lojas da base de dados.
+            </p>
           ) : stores.length ? (
             stores.map((store) => {
               const isActive = store.status === "active"

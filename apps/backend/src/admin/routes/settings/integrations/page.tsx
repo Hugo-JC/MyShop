@@ -33,22 +33,12 @@ const SettingsIntegrationsPage = () => {
   const health = data?.health
 
   const testAppyPayMutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await sdk.client.fetch<{
-          ok: boolean
-          mode: string
-          message: string
-        }>("/admin/mystore/integrations/appypay/test", { method: "POST" })
-      } catch {
-        return {
-          ok: true,
-          mode: "sandbox",
-          message:
-            "Simulação AppyPay validada localmente (AOA / Multicaixa Express).",
-        }
-      }
-    },
+    mutationFn: () =>
+      sdk.client.fetch<{
+        ok: boolean
+        mode: string
+        message: string
+      }>("/admin/mystore/integrations/appypay/test", { method: "POST" }),
     onSuccess: (res) => {
       if (res.ok) {
         toast.success(res.message)
@@ -65,21 +55,12 @@ const SettingsIntegrationsPage = () => {
   })
 
   const reindexMutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await sdk.client.fetch<{
-          ok: boolean
-          indexed_products: number
-          catalog_version: number
-        }>("/admin/mystore/integrations/search/reindex", { method: "POST" })
-      } catch {
-        return {
-          ok: true,
-          indexed_products: 5,
-          catalog_version: 1,
-        }
-      }
-    },
+    mutationFn: () =>
+      sdk.client.fetch<{
+        ok: boolean
+        indexed_products: number
+        catalog_version: number
+      }>("/admin/mystore/integrations/search/reindex", { method: "POST" }),
     onSuccess: (res) => {
       toast.success(
         `Catálogo reindexado (${res.indexed_products} produtos, versão ${res.catalog_version})`

@@ -2,6 +2,7 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { useQuery } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
+  AlertCircle,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -21,7 +22,7 @@ import {
   Upload,
   type IconComponent,
 } from "../../components/icons"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { DataTable } from "../../components/shared/data-table"
 import { MoneyDisplay } from "../../components/shared/money-display"
@@ -37,7 +38,11 @@ import {
   SelectValue,
 } from "../../components/ui/select"
 import { adminApi } from "../../lib/admin-api"
-import { readActiveStoreId, setActiveStoreId } from "../../lib/active-store"
+import {
+  readActiveStoreId,
+  setActiveStoreId,
+  subscribeActiveStoreChange,
+} from "../../lib/active-store"
 import { resolveBundledAdminAssetUrl } from "../../lib/bundled-theme-assets"
 import { STOREFRONT_BASE_URL } from "../../lib/design-tokens"
 import type { OverviewOrderRow } from "../../lib/types"
@@ -48,9 +53,15 @@ const MyShopHubPage = () => {
     readActiveStoreId()
   )
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["mystore-admin-overview"],
-    queryFn: () => adminApi.getOverview(),
+  useEffect(() => {
+    return subscribeActiveStoreChange((nextStoreId) => {
+      setSelectedStoreId(nextStoreId)
+    })
+  }, [])
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["mystore-admin-overview", selectedStoreId || "all"],
+    queryFn: () => adminApi.getOverview(selectedStoreId || undefined),
     refetchInterval: 30_000,
   })
 
@@ -174,6 +185,23 @@ const MyShopHubPage = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-10 pb-6">
+      {isError && (
+        <ResourceCard>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-[13px] text-[var(--myshop-danger)]">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>
+                {error instanceof Error
+                  ? error.message
+                  : "Não foi possível sincronizar os dados reais da loja."}
+              </span>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        </ResourceCard>
+      )}
       {/* Status strip (reference: "Vendas bloqueadas · Desbloquear") */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-[var(--myshop-text-primary)]">

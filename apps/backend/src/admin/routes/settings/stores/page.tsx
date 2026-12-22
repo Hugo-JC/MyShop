@@ -39,11 +39,7 @@ import {
   validateAdminSlug,
   type AdminMystoreStore,
 } from "../../../lib/design-tokens"
-import {
-  loadSandboxData,
-  markSandboxFallbackActive,
-  saveSandboxData,
-} from "../../../lib/sandbox-store"
+import { markSandboxFallbackActive } from "../../../lib/sandbox-store"
 
 type StatusFilter = "all" | "active" | "suspended"
 
@@ -83,17 +79,11 @@ const SettingsStoresPage = () => {
   const { data: storesData, isLoading } = useQuery({
     queryKey: ["mystore-stores"],
     queryFn: async () => {
-      try {
-        const res = await sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
-          "/admin/mystore/stores"
-        )
-        markSandboxFallbackActive(false)
-        return res
-      } catch {
-        const db = loadSandboxData()
-        markSandboxFallbackActive(true)
-        return { stores: db.stores }
-      }
+      const res = await sdk.client.fetch<{ stores: AdminMystoreStore[] }>(
+        "/admin/mystore/stores"
+      )
+      markSandboxFallbackActive(false)
+      return res
     },
   })
 
@@ -178,30 +168,11 @@ const SettingsStoresPage = () => {
   )
 
   const createStoreMutation = useMutation({
-    mutationFn: async (payload: typeof newStore) => {
-      try {
-        return await sdk.client.fetch<{ store: AdminMystoreStore }>(
-          "/admin/mystore/stores",
-          { method: "POST", body: payload }
-        )
-      } catch {
-        const db = loadSandboxData()
-        const created: AdminMystoreStore = {
-          id: `store_${Date.now()}`,
-          name: payload.name,
-          slug: payload.slug,
-          status: "active",
-          primary_domain: payload.primary_domain || `${payload.slug}.myshop.ao`,
-          sales_channel_id: "sc_online",
-          default_country_code: payload.default_country_code || "ao",
-          installation: null,
-          publications: [],
-        }
-        db.stores = [created, ...db.stores]
-        saveSandboxData(db)
-        return { store: created }
-      }
-    },
+    mutationFn: async (payload: typeof newStore) =>
+      sdk.client.fetch<{ store: AdminMystoreStore }>("/admin/mystore/stores", {
+        method: "POST",
+        body: payload,
+      }),
     onSuccess: (res) => {
       toast.success(`Loja ${res.store.name} criada e provisionada.`)
       setCreateOpen(false)
@@ -227,38 +198,19 @@ const SettingsStoresPage = () => {
       slug: string
       primary_domain: string
       default_country_code: string
-    }) => {
-      try {
-        return await sdk.client.fetch<{ store: AdminMystoreStore }>(
-          `/admin/mystore/stores/${payload.storeId}`,
-          {
-            method: "PATCH",
-            body: {
-              name: payload.name,
-              slug: payload.slug,
-              primary_domain: payload.primary_domain,
-              default_country_code: payload.default_country_code,
-            },
-          }
-        )
-      } catch {
-        const db = loadSandboxData()
-        let updated: AdminMystoreStore | undefined
-        db.stores = db.stores.map((s) => {
-          if (s.id !== payload.storeId) return s
-          updated = {
-            ...s,
+    }) =>
+      sdk.client.fetch<{ store: AdminMystoreStore }>(
+        `/admin/mystore/stores/${payload.storeId}`,
+        {
+          method: "PATCH",
+          body: {
             name: payload.name,
             slug: payload.slug,
             primary_domain: payload.primary_domain,
             default_country_code: payload.default_country_code,
-          }
-          return updated
-        })
-        saveSandboxData(db)
-        return { store: updated! }
-      }
-    },
+          },
+        }
+      ),
     onSuccess: (res) => {
       toast.success(`Loja ${res.store.name} atualizada.`)
       setEditingStore(null)
@@ -274,21 +226,11 @@ const SettingsStoresPage = () => {
     mutationFn: async (payload: {
       storeId: string
       status: "active" | "suspended"
-    }) => {
-      try {
-        return await sdk.client.fetch(
-          `/admin/mystore/stores/${payload.storeId}/status`,
-          { method: "POST", body: { status: payload.status } }
-        )
-      } catch {
-        const db = loadSandboxData()
-        db.stores = db.stores.map((s) =>
-          s.id === payload.storeId ? { ...s, status: payload.status } : s
-        )
-        saveSandboxData(db)
-        return { ok: true }
-      }
-    },
+    }) =>
+      sdk.client.fetch(`/admin/mystore/stores/${payload.storeId}/status`, {
+        method: "POST",
+        body: { status: payload.status },
+      }),
     onSuccess: () => {
       toast.success("Estado da loja atualizado.")
       setConfirmSuspendStore(null)
@@ -301,31 +243,13 @@ const SettingsStoresPage = () => {
   })
 
   const deleteStoreMutation = useMutation({
-    mutationFn: async (storeId: string) => {
-      try {
-        return await sdk.client.fetch<{
-          deleted: boolean
-          store_id: string
-          name: string
-          slug: string
-        }>(`/admin/mystore/stores/${storeId}`, { method: "DELETE" })
-      } catch (err) {
-        const status = (err as { status?: unknown })?.status
-        if (typeof status === "number") {
-          throw err
-        }
-        const db = loadSandboxData()
-        const removed = db.stores.find((s) => s.id === storeId)
-        db.stores = db.stores.filter((s) => s.id !== storeId)
-        saveSandboxData(db)
-        return {
-          deleted: true,
-          store_id: storeId,
-          name: removed?.name ?? "",
-          slug: removed?.slug ?? "",
-        }
-      }
-    },
+    mutationFn: async (storeId: string) =>
+      sdk.client.fetch<{
+        deleted: boolean
+        store_id: string
+        name: string
+        slug: string
+      }>(`/admin/mystore/stores/${storeId}`, { method: "DELETE" }),
     onSuccess: (res) => {
       toast.success(
         res.name
@@ -345,17 +269,10 @@ const SettingsStoresPage = () => {
   })
 
   const syncStoresMutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await sdk.client.fetch<{ synced_count: number }>(
-          "/admin/mystore/stores/sync",
-          { method: "POST" }
-        )
-      } catch {
-        const db = loadSandboxData()
-        return { synced_count: db.stores.length }
-      }
-    },
+    mutationFn: async () =>
+      sdk.client.fetch<{ synced_count: number }>("/admin/mystore/stores/sync", {
+        method: "POST",
+      }),
     onSuccess: (res) => {
       toast.success(`Lojas sincronizadas (${res.synced_count}).`)
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })

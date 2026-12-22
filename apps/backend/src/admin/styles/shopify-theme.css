@@ -4746,3 +4746,138 @@ body:has([cmdk-root]) #myshop-quick-bar,
 body:has([cmdk-input]) #myshop-quick-bar {
   display: none !important;
 }
+
+/* ============================================================================
+   Sidebar collapsible "Apps >" section (shell/sidebar-apps-section.tsx)
+   ============================================================================ */
+
+#myshop-sidebar-apps,
+#myshop-sidebar-apps-drawer {
+  order: 99;
+  margin-top: 8px;
+  padding: 0 12px 6px;
+}
+
+.myshop-sidebar-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#medusa aside .myshop-sidebar-apps__toggle,
+[role="dialog"] aside .myshop-sidebar-apps__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--myshop-shell-text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+#medusa aside .myshop-sidebar-apps__toggle:hover,
+[role="dialog"] aside .myshop-sidebar-apps__toggle:hover {
+  color: var(--myshop-shell-active-text);
+  background: var(--myshop-shell-hover);
+}
+
+#medusa aside .myshop-sidebar-apps__toggle:focus-visible,
+[role="dialog"] aside .myshop-sidebar-apps__toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(111, 163, 212, 0.55);
+}
+
+.myshop-sidebar-apps__chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.8;
+  transition: transform 160ms ease;
+}
+
+.myshop-sidebar-apps[data-open="true"] .myshop-sidebar-apps__chevron {
+  transform: rotate(90deg);
+}
+
+.myshop-sidebar-apps__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#medusa aside .myshop-sidebar-apps__item,
+[role="dialog"] aside .myshop-sidebar-apps__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--myshop-shell-text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+#medusa aside .myshop-sidebar-apps__item--add,
+[role="dialog"] aside .myshop-sidebar-apps__item--add {
+  color: var(--myshop-shell-text-muted);
+}
+
+#medusa aside .myshop-sidebar-apps__item:hover,
+[role="dialog"] aside .myshop-sidebar-apps__item:hover {
+  color: var(--myshop-shell-active-text);
+  background: var(--myshop-shell-hover);
+}
+
+#medusa aside .myshop-sidebar-apps__item.is-active,
+[role="dialog"] aside .myshop-sidebar-apps__item.is-active {
+  color: var(--myshop-shell-active-text);
+  background: var(--myshop-shell-active);
+}
+
+#medusa aside .myshop-sidebar-apps__item:focus-visible,
+[role="dialog"] aside .myshop-sidebar-apps__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(111, 163, 212, 0.55);
+}
+
+.myshop-sidebar-apps__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+@media (min-width: 1024px) {
+  #medusa div.hidden.h-screen.border-e:not(.lg\:flex) #myshop-sidebar-apps {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .myshop-sidebar-apps__chevron,
+  #medusa aside .myshop-sidebar-apps__toggle,
+  #medusa aside .myshop-sidebar-apps__item {
+    transition: none;
+  }
+}
+

@@ -16,6 +16,18 @@ export const ListStoresQuerySchema = z.object({
 })
 export type ListStoresQuerySchema = z.infer<typeof ListStoresQuerySchema>
 
+export const OverviewQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128).optional(),
+})
+export type OverviewQuerySchema = z.infer<typeof OverviewQuerySchema>
+
+export const AnalyticsQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128).optional(),
+  range: z.enum(["today", "7d", "30d"]).optional(),
+  currency: z.string().trim().min(3).max(3).transform((v) => v.toUpperCase()).optional(),
+})
+export type AnalyticsQuerySchema = z.infer<typeof AnalyticsQuerySchema>
+
 export const ListStorePublicationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional(),
   offset: z.coerce.number().int().min(0).optional(),
@@ -196,6 +208,16 @@ export const MarketplaceApplySchema = z.object({
 export type MarketplaceApplySchema = z.infer<typeof MarketplaceApplySchema>
 
 export const adminMystoreMiddlewares: MiddlewareRoute[] = [
+  {
+    matcher: "/admin/mystore/overview",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(OverviewQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/analytics",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(AnalyticsQuerySchema, {})],
+  },
   {
     matcher: "/admin/mystore/stores",
     method: "GET",

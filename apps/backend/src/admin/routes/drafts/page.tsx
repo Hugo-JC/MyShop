@@ -3,7 +3,7 @@ import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
 import { CheckCircle2, FileText, Plus } from "../../components/icons"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { DataTable } from "../../components/shared/data-table"
 import { EmptyState } from "../../components/shared/empty-state"
 import { FilterBar } from "../../components/shared/filter-bar"
@@ -23,7 +23,13 @@ import {
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
 import { Textarea } from "../../components/ui/textarea"
+import {
+  readActiveStoreId,
+  subscribeActiveStoreChange,
+} from "../../lib/active-store"
 import { adminApi } from "../../lib/admin-api"
+import { sdk } from "../../lib/client"
+import type { AdminMystoreStore } from "../../lib/design-tokens"
 import type { DraftOrderItem } from "../../lib/types"
 import { formatDatePt } from "../../lib/utils"
 
@@ -31,20 +37,43 @@ type DraftTab = "all" | "open" | "completed"
 
 const DraftsPage = () => {
   const queryClient = useQueryClient()
+  const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
+    readActiveStoreId()
+  )
   const [tab, setTab] = useState<DraftTab>("all")
   const [search, setSearch] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({
     customer_name: "",
     customer_email: "",
-    total_aoa: "25000",
+    total_aoa: "",
     items_count: "1",
     notes: "",
   })
 
+  useEffect(() => {
+    return subscribeActiveStoreChange((nextStoreId) => {
+      setActiveStoreIdState(nextStoreId)
+    })
+  }, [])
+
+  const { data: storesData } = useQuery({
+    queryKey: ["mystore-stores"],
+    queryFn: () =>
+      sdk.client.fetch<{ stores: AdminMystoreStore[] }>("/admin/mystore/stores"),
+  })
+
+  const activeStore = useMemo(() => {
+    const stores = storesData?.stores ?? []
+    return stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
+  }, [storesData?.stores, activeStoreId])
+
+  const activeSalesChannelId = activeStore?.sales_channel_id ?? null
+
   const { data, isLoading } = useQuery({
-    queryKey: ["polaris-draft-orders"],
-    queryFn: () => adminApi.listDraftOrders(),
+    queryKey: ["polaris-draft-orders", activeSalesChannelId ?? "all"],
+    queryFn: () =>
+      adminApi.listDraftOrders({ salesChannelId: activeSalesChannelId }),
   })
 
   const draftOrders = data?.draftOrders ?? []
@@ -57,6 +86,7 @@ const DraftsPage = () => {
         total_aoa: Number(form.total_aoa) || 0,
         items_count: Number(form.items_count) || 1,
         notes: form.notes.trim() || undefined,
+        sales_channel_id: activeSalesChannelId,
       }),
     onSuccess: (created) => {
       toast.success(`Rascunho #${created.display_id} criado.`)
@@ -64,11 +94,14 @@ const DraftsPage = () => {
       setForm({
         customer_name: "",
         customer_email: "",
-        total_aoa: "25000",
+        total_aoa: "",
         items_count: "1",
         notes: "",
       })
       queryClient.invalidateQueries({ queryKey: ["polaris-draft-orders"] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível criar o rascunho.")
     },
   })
 
@@ -78,6 +111,10 @@ const DraftsPage = () => {
       toast.success("Rascunho convertido em pedido ativo.")
       queryClient.invalidateQueries({ queryKey: ["polaris-draft-orders"] })
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-analytics"] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível converter o rascunho.")
     },
   })
 

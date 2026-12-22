@@ -15,6 +15,7 @@ import {
   Sun,
   UserCircle,
 } from "../components/icons"
+import { readActiveStoreId, subscribeActiveStoreChange } from "../lib/active-store"
 
 const PRO_PRICE_LABEL = "2.500 Kz"
 const PLAN_HREF = "/app/planos"
@@ -75,20 +76,39 @@ async function getJson<T>(path: string): Promise<T | null> {
 type Account = { storeName: string; userName: string; email: string }
 
 function useAccount() {
-  const [account, setAccount] = useState<Account>({ storeName: "A minha loja", userName: "", email: "" })
+  const [account, setAccount] = useState<Account>({
+    storeName: "A minha loja",
+    userName: "",
+    email: "",
+  })
+  const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
+    readActiveStoreId()
+  )
+
+  useEffect(() => {
+    return subscribeActiveStoreChange((nextStoreId) => {
+      setActiveStoreIdState(nextStoreId)
+    })
+  }, [])
+
   useEffect(() => {
     let alive = true
     Promise.all([
-      getJson<{ stores?: Array<{ name?: string }> }>("/admin/stores"),
-      getJson<{ user?: { first_name?: string | null; last_name?: string | null; email?: string } }>(
-        "/admin/users/me"
+      getJson<{ stores?: Array<{ id?: string; name?: string }> }>(
+        "/admin/mystore/stores"
       ),
-    ]).then(([stores, me]) => {
+      getJson<{
+        user?: { first_name?: string | null; last_name?: string | null; email?: string }
+      }>("/admin/users/me"),
+    ]).then(([mystoreRes, me]) => {
       if (!alive) return
+      const stores = mystoreRes?.stores ?? []
+      const active =
+        stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
       const user = me?.user
       const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ")
       setAccount({
-        storeName: stores?.stores?.[0]?.name || "A minha loja",
+        storeName: active?.name || "A minha loja",
         userName: fullName || user?.email?.replace(/@.*/, "") || "",
         email: user?.email ?? "",
       })
@@ -96,7 +116,7 @@ function useAccount() {
     return () => {
       alive = false
     }
-  }, [])
+  }, [activeStoreId])
   return account
 }
 

@@ -81,11 +81,11 @@ const DiscountsStudioPage = () => {
   const [search, setSearch] = useState("")
   const [statusTab, setStatusTab] = useState<"all" | "active" | "draft">("all")
 
-  const [code, setCode] = useState("LUANDA15")
+  const [code, setCode] = useState("")
   const [valueType, setValueType] = useState<"percentage" | "fixed">("percentage")
-  const [valueAmount, setValueAmount] = useState("15")
-  const [minOrderAoa, setMinOrderAoa] = useState("20000")
-  const [usageLimit, setUsageLimit] = useState("100")
+  const [valueAmount, setValueAmount] = useState("")
+  const [minOrderAoa, setMinOrderAoa] = useState("")
+  const [usageLimit, setUsageLimit] = useState("")
 
   const { data, isLoading } = useQuery({
     queryKey: ["polaris-promotions"],
