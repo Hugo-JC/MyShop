@@ -3,10 +3,10 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
-import { recordMcpAudit } from "../../../../../../../../lib/mcp/audit"
-import { isMcpBearerRequest } from "../../../../../../../../lib/mcp/auth"
-import { MCP_MODULE } from "../../../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../../../modules/mcp/service"
+import { recordMcpAudit } from "../../../../../../../lib/mcp/audit"
+import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
+import { MCP_MODULE } from "../../../../../../../modules/mcp"
+import McpModuleService from "../../../../../../../modules/mcp/service"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,

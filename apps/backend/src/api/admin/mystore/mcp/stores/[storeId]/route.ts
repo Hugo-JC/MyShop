@@ -4,16 +4,16 @@ import type {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { recordMcpAudit } from "../../../../../../../lib/mcp/audit"
-import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
+import { recordMcpAudit } from "../../../../../../lib/mcp/audit"
+import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
 import {
   MCP_DEFAULT_ALLOWED_DOMAINS,
   MCP_DOMAINS,
-} from "../../../../../../../lib/mcp/constants"
-import { MCP_MODULE } from "../../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../../modules/mcp/service"
-import { MYSHOP_MODULE } from "../../../../../../../modules/myshop"
-import MyshopModuleService from "../../../../../../../modules/myshop/service"
+} from "../../../../../../lib/mcp/constants"
+import { MCP_MODULE } from "../../../../../../modules/mcp"
+import McpModuleService from "../../../../../../modules/mcp/service"
+import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../../modules/myshop/service"
 
 const UpdateStoreMcpSchema = z.object({
   enabled: z.boolean(),
@@ -69,7 +69,7 @@ export async function PUT(
     enabled: parsed.data.enabled,
     access_mode: nextAccessMode as "full" | "read_only" | "disabled",
     allowed_domains: (parsed.data.allowed_domains ??
-      (existing?.allowed_domains as string[] | undefined) ??
+      (existing?.allowed_domains as unknown as string[] | undefined) ??
       MCP_DEFAULT_ALLOWED_DOMAINS) as unknown as Record<string, unknown>,
     max_bulk_items: parsed.data.max_bulk_items ?? existing?.max_bulk_items ?? 25,
     max_discount_percent_auto:

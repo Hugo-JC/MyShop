@@ -2,8 +2,8 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { isMcpBearerRequest } from "../../../../../../../../lib/mcp/auth"
-import { approveAndExecuteMcpAction } from "../../../../../../../../lib/mcp/approvals"
+import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
+import { approveAndExecuteMcpAction } from "../../../../../../../lib/mcp/approvals"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,

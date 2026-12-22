@@ -1,21 +1,21 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
-import { recordMcpAudit } from "../../../../lib/mcp/audit"
+import { recordMcpAudit } from "../../../lib/mcp/audit"
 import {
   getMcpPublicUrls,
   MCP_ACCESS_TOKEN_TTL_SECONDS,
   MCP_REFRESH_TOKEN_TTL_SECONDS,
   type McpScope,
   normalizeStringArray,
-} from "../../../../lib/mcp/constants"
+} from "../../../lib/mcp/constants"
 import {
   generateOpaqueToken,
   hashSha256,
   signMcpAccessToken,
   verifyPkceS256,
-} from "../../../../lib/mcp/crypto"
-import { MCP_MODULE } from "../../../../modules/mcp"
-import McpModuleService from "../../../../modules/mcp/service"
+} from "../../../lib/mcp/crypto"
+import { MCP_MODULE } from "../../../modules/mcp"
+import McpModuleService from "../../../modules/mcp/service"
 
 const AuthCodeGrantSchema = z.object({
   grant_type: z.literal("authorization_code"),

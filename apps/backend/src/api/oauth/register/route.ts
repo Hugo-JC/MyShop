@@ -1,10 +1,10 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
-import { getBackendEnv } from "../../../../lib/env"
-import { isValidRedirectUri } from "../../../../lib/mcp/cimd"
-import { generateOpaqueToken } from "../../../../lib/mcp/crypto"
-import { MCP_MODULE } from "../../../../modules/mcp"
-import McpModuleService from "../../../../modules/mcp/service"
+import { getBackendEnv } from "../../../lib/env"
+import { isValidRedirectUri } from "../../../lib/mcp/cimd"
+import { generateOpaqueToken } from "../../../lib/mcp/crypto"
+import { MCP_MODULE } from "../../../modules/mcp"
+import McpModuleService from "../../../modules/mcp/service"
 
 const DcrSchema = z.object({
   client_name: z.string().trim().min(1).max(80).default("Cliente MCP"),

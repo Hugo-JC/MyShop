@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { getPublicJwks } from "../../../../lib/mcp/crypto"
+import { getPublicJwks } from "../../../lib/mcp/crypto"
 
 export async function GET(_req: MedusaRequest, res: MedusaResponse) {
   const jwks = await getPublicJwks()

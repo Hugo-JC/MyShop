@@ -1,8 +1,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MCP_PAT_PREFIX } from "../../../../lib/mcp/constants"
-import { hashPatToken, hashSha256 } from "../../../../lib/mcp/crypto"
-import { MCP_MODULE } from "../../../../modules/mcp"
-import McpModuleService from "../../../../modules/mcp/service"
+import { MCP_PAT_PREFIX } from "../../../lib/mcp/constants"
+import { hashPatToken, hashSha256 } from "../../../lib/mcp/crypto"
+import { MCP_MODULE } from "../../../modules/mcp"
+import McpModuleService from "../../../modules/mcp/service"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const body =

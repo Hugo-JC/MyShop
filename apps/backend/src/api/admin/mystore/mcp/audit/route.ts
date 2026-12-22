@@ -2,9 +2,9 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
-import { MCP_MODULE } from "../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../modules/mcp/service"
+import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
+import { MCP_MODULE } from "../../../../../modules/mcp"
+import McpModuleService from "../../../../../modules/mcp/service"
 
 const ALLOWED_DECISIONS = new Set([
   "allowed",

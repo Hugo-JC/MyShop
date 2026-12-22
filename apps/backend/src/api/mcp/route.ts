@@ -1,11 +1,11 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"
-import { getBackendEnv } from "../../../lib/env"
+import { getBackendEnv } from "../../lib/env"
 import {
   authenticateMcpRequest,
   buildWwwAuthenticateHeader,
-} from "../../../lib/mcp/auth"
-import { createMyshopMcpServer } from "../../../lib/mcp/server"
+} from "../../lib/mcp/auth"
+import { createMyshopMcpServer } from "../../lib/mcp/server"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (getBackendEnv().MCP_ENABLED !== "true") {

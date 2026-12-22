@@ -2,12 +2,12 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
-import { normalizeStringArray } from "../../../../../../lib/mcp/constants"
-import { MCP_MODULE } from "../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../modules/mcp/service"
-import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
-import MyshopModuleService from "../../../../../../modules/myshop/service"
+import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
+import { normalizeStringArray } from "../../../../../lib/mcp/constants"
+import { MCP_MODULE } from "../../../../../modules/mcp"
+import McpModuleService from "../../../../../modules/mcp/service"
+import { MYSHOP_MODULE } from "../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../modules/myshop/service"
 
 export async function GET(
   req: AuthenticatedMedusaRequest,

@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { getBackendEnv } from "../../../../lib/env"
-import { getMcpPublicUrls, MCP_SCOPES } from "../../../../lib/mcp/constants"
+import { getBackendEnv } from "../../../lib/env"
+import { getMcpPublicUrls, MCP_SCOPES } from "../../../lib/mcp/constants"
 
 export async function GET(_req: MedusaRequest, res: MedusaResponse) {
   const urls = getMcpPublicUrls()

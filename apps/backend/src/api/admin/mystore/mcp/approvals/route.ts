@@ -2,15 +2,15 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
+import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
 import {
   MCP_RISK_LABELS_PT,
   type McpRiskCategory,
-} from "../../../../../../lib/mcp/constants"
-import { MCP_MODULE } from "../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../modules/mcp/service"
-import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
-import MyshopModuleService from "../../../../../../modules/myshop/service"
+} from "../../../../../lib/mcp/constants"
+import { MCP_MODULE } from "../../../../../modules/mcp"
+import McpModuleService from "../../../../../modules/mcp/service"
+import { MYSHOP_MODULE } from "../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../modules/myshop/service"
 
 const ALLOWED_STATUSES = new Set([
   "pending",

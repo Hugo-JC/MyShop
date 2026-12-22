@@ -4,12 +4,12 @@ import type {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { recordMcpAudit } from "../../../../../../lib/mcp/audit"
-import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
-import { MCP_SCOPES } from "../../../../../../lib/mcp/constants"
-import { generatePatToken } from "../../../../../../lib/mcp/crypto"
-import { MCP_MODULE } from "../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../modules/mcp/service"
+import { recordMcpAudit } from "../../../../../lib/mcp/audit"
+import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
+import { MCP_SCOPES } from "../../../../../lib/mcp/constants"
+import { generatePatToken } from "../../../../../lib/mcp/crypto"
+import { MCP_MODULE } from "../../../../../modules/mcp"
+import McpModuleService from "../../../../../modules/mcp/service"
 
 const CreatePatSchema = z.object({
   label: z.string().trim().min(2).max(80),

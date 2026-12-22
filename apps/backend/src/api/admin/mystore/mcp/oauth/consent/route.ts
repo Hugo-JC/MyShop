@@ -4,21 +4,21 @@ import type {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { recordMcpAudit } from "../../../../../../../lib/mcp/audit"
-import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
+import { recordMcpAudit } from "../../../../../../lib/mcp/audit"
+import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
 import {
   getMcpPublicUrls,
   MCP_AUTH_CODE_TTL_SECONDS,
   MCP_SCOPE_LABELS_PT,
   type McpScope,
   parseScopeString,
-} from "../../../../../../../lib/mcp/constants"
-import { generateOpaqueToken, hashSha256 } from "../../../../../../../lib/mcp/crypto"
-import { resolveOAuthClient } from "../../../../../../../lib/mcp/oauth-clients"
-import { MCP_MODULE } from "../../../../../../../modules/mcp"
-import McpModuleService from "../../../../../../../modules/mcp/service"
-import { MYSHOP_MODULE } from "../../../../../../../modules/myshop"
-import MyshopModuleService from "../../../../../../../modules/myshop/service"
+} from "../../../../../../lib/mcp/constants"
+import { generateOpaqueToken, hashSha256 } from "../../../../../../lib/mcp/crypto"
+import { resolveOAuthClient } from "../../../../../../lib/mcp/oauth-clients"
+import { MCP_MODULE } from "../../../../../../modules/mcp"
+import McpModuleService from "../../../../../../modules/mcp/service"
+import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../../modules/myshop/service"
 
 const ConsentQuerySchema = z.object({
   client_id: z.string().trim().min(1).max(300),

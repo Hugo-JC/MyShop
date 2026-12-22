@@ -1,8 +1,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
-import { getBackendEnv } from "../../../../lib/env"
-import { getMcpPublicUrls, parseScopeString } from "../../../../lib/mcp/constants"
-import { resolveOAuthClient } from "../../../../lib/mcp/oauth-clients"
+import { getBackendEnv } from "../../../lib/env"
+import { getMcpPublicUrls, parseScopeString } from "../../../lib/mcp/constants"
+import { resolveOAuthClient } from "../../../lib/mcp/oauth-clients"
 
 const AuthorizeQuerySchema = z.object({
   response_type: z.literal("code"),
