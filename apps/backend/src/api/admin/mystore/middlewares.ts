@@ -195,7 +195,7 @@ export const UploadMediaSchema = z.object({
   mime_type: z.string().trim().min(3).max(80),
   content_base64: z.string().min(4).max(6_500_000),
   store_slug: z.string().trim().max(64).optional(),
-  folder: z.enum(["brand", "hero", "editorial", "themes"]).optional(),
+  folder: z.enum(["products", "brand", "hero", "editorial", "themes"]).optional(),
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
 

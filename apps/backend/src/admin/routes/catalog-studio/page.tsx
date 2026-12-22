@@ -71,6 +71,7 @@ const CatalogStudioPage = () => {
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState<"product" | "inventory">("product")
   const [images, setImages] = useState<string[]>([])
+  const [videoUrls, setVideoUrls] = useState<string[]>([])
   const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
     readActiveStoreId()
   )
@@ -163,6 +164,8 @@ const CatalogStudioPage = () => {
         description: values.description || "",
         status: values.status,
         thumbnail: images[0] ?? null,
+        images,
+        video_urls: videoUrls,
         vendor: values.vendor || "",
         product_type: values.product_type || "",
         collection_title: values.collection_title || null,
@@ -186,6 +189,7 @@ const CatalogStudioPage = () => {
       toast.success(`Produto "${created.title}" guardado com sucesso.`)
       reset()
       setImages([])
+      setVideoUrls([])
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-analytics"] })
     },
@@ -491,7 +495,15 @@ const CatalogStudioPage = () => {
               </ResourceCard>
 
               <ResourceCard title="Mídia">
-                <MediaDropzone images={images} onChange={setImages} />
+                <MediaDropzone
+                  images={images}
+                  onChange={setImages}
+                  storeSlug={activeStore?.slug}
+                  folder="products"
+                  preset="product"
+                  videoUrls={videoUrls}
+                  onVideoUrlsChange={setVideoUrls}
+                />
               </ResourceCard>
 
               <ResourceCard title="Preços (AOA)">

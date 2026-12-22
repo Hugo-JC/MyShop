@@ -5,7 +5,32 @@ export const ALLOWED_RASTER_MIME_EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
 }
 
-export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+export const MEDIA_UPLOAD_FOLDERS = [
+  "products",
+  "brand",
+  "hero",
+  "editorial",
+  "themes",
+] as const
+
+export type MediaUploadFolder = (typeof MEDIA_UPLOAD_FOLDERS)[number]
+
+export const MAX_PRODUCT_UPLOAD_BYTES = Math.floor(1.5 * 1024 * 1024)
+export const MAX_BANNER_UPLOAD_BYTES = 4 * 1024 * 1024
+export const MAX_UPLOAD_BYTES = MAX_BANNER_UPLOAD_BYTES
+
+export function getMaxUploadBytesForFolder(folder?: string | null): number {
+  const normalized = (folder || "").trim().toLowerCase()
+  if (normalized === "products") {
+    return MAX_PRODUCT_UPLOAD_BYTES
+  }
+  return MAX_BANNER_UPLOAD_BYTES
+}
+
+function formatMbLabel(bytes: number): string {
+  const mb = bytes / (1024 * 1024)
+  return Number.isInteger(mb) ? `${mb} MB` : `${mb.toFixed(1)} MB`
+}
 
 export function detectRasterMimeFromMagicBytes(
   buffer: Buffer
@@ -40,23 +65,41 @@ export function detectRasterMimeFromMagicBytes(
   return null
 }
 
-export function validateRasterImageUpload(input: {
-  mimeType: string
-  contentBase64: string
-}):
+export type RasterUploadValidationResult =
   | {
       ok: true
       buffer: Buffer
       ext: string
       mimeType: "image/png" | "image/jpeg" | "image/webp"
     }
-  | { ok: false; message: string } {
+  | {
+      ok: false
+      errorCode: "FILE_TOO_LARGE" | "INVALID_DATA"
+      message: string
+    }
+
+export function validateRasterImageUpload(input: {
+  mimeType: string
+  contentBase64: string
+  folder?: string | null
+  maxBytes?: number
+}): RasterUploadValidationResult {
   const normalizedMime = input.mimeType.trim().toLowerCase()
   if (normalizedMime === "image/svg+xml" || normalizedMime.includes("svg")) {
     return {
       ok: false,
+      errorCode: "INVALID_DATA",
       message:
         "Upload de ficheiros SVG bloqueado por seguranca. Utilize PNG, JPG ou WebP.",
+    }
+  }
+
+  if (normalizedMime.startsWith("video/")) {
+    return {
+      ok: false,
+      errorCode: "INVALID_DATA",
+      message:
+        "Upload de videos bloqueado. Utilize links externos do TikTok, Instagram ou YouTube.",
     }
   }
 
@@ -64,6 +107,7 @@ export function validateRasterImageUpload(input: {
   if (!ext) {
     return {
       ok: false,
+      errorCode: "INVALID_DATA",
       message: "Tipo de ficheiro nao suportado. Utilize PNG, JPG ou WebP.",
     }
   }
@@ -74,15 +118,30 @@ export function validateRasterImageUpload(input: {
   if (!base64Clean || !/^[A-Za-z0-9+/=\s]+$/.test(base64Clean)) {
     return {
       ok: false,
+      errorCode: "INVALID_DATA",
       message: "Conteudo base64 invalido.",
     }
   }
 
   const buffer = Buffer.from(base64Clean, "base64")
-  if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+  if (buffer.length === 0) {
     return {
       ok: false,
-      message: "O ficheiro excede o limite de 4 MB ou esta vazio.",
+      errorCode: "INVALID_DATA",
+      message: "O ficheiro enviado esta vazio.",
+    }
+  }
+
+  const limitBytes =
+    typeof input.maxBytes === "number" && input.maxBytes > 0
+      ? input.maxBytes
+      : getMaxUploadBytesForFolder(input.folder)
+
+  if (buffer.length > limitBytes) {
+    return {
+      ok: false,
+      errorCode: "FILE_TOO_LARGE",
+      message: `O ficheiro excede o limite permitido de ${formatMbLabel(limitBytes)} para esta pasta.`,
     }
   }
 
@@ -90,6 +149,7 @@ export function validateRasterImageUpload(input: {
   if (!detectedMime) {
     return {
       ok: false,
+      errorCode: "INVALID_DATA",
       message:
         "Assinatura binaria invalida. O ficheiro nao e uma imagem PNG, JPG ou WebP valida.",
     }
@@ -100,6 +160,7 @@ export function validateRasterImageUpload(input: {
   if (detectedMime !== expectedCanonical) {
     return {
       ok: false,
+      errorCode: "INVALID_DATA",
       message: "O tipo MIME declarado nao corresponde ao conteudo real da imagem.",
     }
   }
@@ -110,4 +171,49 @@ export function validateRasterImageUpload(input: {
     ext: ALLOWED_RASTER_MIME_EXTENSIONS[detectedMime] || ext,
     mimeType: detectedMime,
   }
+}
+
+const ALLOWED_VIDEO_HOSTS = [
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtu.be",
+  "tiktok.com",
+  "www.tiktok.com",
+  "vm.tiktok.com",
+  "vt.tiktok.com",
+  "instagram.com",
+  "www.instagram.com",
+]
+
+export function validateExternalVideoUrl(rawUrl: string):
+  | { ok: true; url: string; platform: "youtube" | "tiktok" | "instagram" }
+  | { ok: false; message: string } {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) {
+    return { ok: false, message: "Informe um link de video valido." }
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    return { ok: false, message: "O endereco de video informado nao e um URL valido." }
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, message: "O link de video deve comecar por https://." }
+  }
+  const host = parsed.hostname.toLowerCase()
+  if (!ALLOWED_VIDEO_HOSTS.includes(host)) {
+    return {
+      ok: false,
+      message: "Apenas links externos do TikTok, Instagram ou YouTube sao permitidos.",
+    }
+  }
+  const platform: "youtube" | "tiktok" | "instagram" =
+    host.includes("youtu")
+      ? "youtube"
+      : host.includes("tiktok")
+        ? "tiktok"
+        : "instagram"
+  return { ok: true, url: parsed.toString(), platform }
 }

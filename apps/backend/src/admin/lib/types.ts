@@ -77,6 +77,8 @@ export type ProductItem = {
   description: string
   status: "published" | "draft" | "proposed" | "rejected"
   thumbnail: string | null
+  images?: string[]
+  video_urls?: string[]
   vendor: string
   product_type: string
   collection_id?: string | null

@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "fs/promises"
 import path from "path"
 import {
@@ -6,7 +7,11 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { getBackendEnv, getStorageConfig } from "../../../../lib/env"
-import { validateRasterImageUpload } from "../../../../lib/media-validation"
+import {
+  MAX_BANNER_UPLOAD_BYTES,
+  MAX_PRODUCT_UPLOAD_BYTES,
+  validateRasterImageUpload,
+} from "../../../../lib/media-validation"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import type { UploadMediaSchema } from "../middlewares"
@@ -32,6 +37,10 @@ export async function GET(
     endpoint: storage.endpoint ?? null,
     file_url: storage.fileUrl ?? null,
     force_path_style: storage.forcePathStyle,
+    limits: {
+      products_max_bytes: MAX_PRODUCT_UPLOAD_BYTES,
+      banners_max_bytes: MAX_BANNER_UPLOAD_BYTES,
+    },
   })
 }
 
@@ -47,11 +56,20 @@ export async function POST(
     folder,
   } = req.validatedBody
 
+  const safeFolder = sanitizeSegment(folder || "brand") || "brand"
   const validated = validateRasterImageUpload({
     mimeType,
     contentBase64,
+    folder: safeFolder,
   })
   if (!validated.ok) {
+    if (validated.errorCode === "FILE_TOO_LARGE") {
+      return res.status(413).json({
+        type: "payload_too_large",
+        code: "FILE_TOO_LARGE",
+        message: validated.message,
+      })
+    }
     throw new MedusaError(MedusaError.Types.INVALID_DATA, validated.message)
   }
 
@@ -72,10 +90,10 @@ export async function POST(
     safeTenant = normalizedSlug
   }
 
-  const safeFolder = sanitizeSegment(folder || "brand") || "brand"
   const safeBaseName =
     sanitizeSegment(filename.replace(/\.[^.]+$/, "")) || "asset"
-  const objectKey = `myshop/${safeTenant}/${safeFolder}/${Date.now()}-${safeBaseName}.${validated.ext}`
+  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBaseName}.${validated.ext}`
+  const objectKey = `myshop/${safeTenant}/${safeFolder}/${uniqueName}`
 
   const env = getBackendEnv()
   const storage = getStorageConfig()
@@ -135,8 +153,7 @@ export async function POST(
   }
 
   await fs.mkdir(staticDir, { recursive: true })
-  const localFileName = `${Date.now()}-${safeBaseName}.${validated.ext}`
-  const localFilePath = path.resolve(staticDir, localFileName)
+  const localFilePath = path.resolve(staticDir, uniqueName)
   if (!localFilePath.startsWith(staticDir + path.sep)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -147,14 +164,14 @@ export async function POST(
   await fs.writeFile(localFilePath, validated.buffer)
 
   const configuredBase = env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "")
-  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${localFileName}`
+  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${uniqueName}`
   const url = configuredBase ? `${configuredBase}${relativePath}` : relativePath
 
   return res.status(201).json({
     ok: true,
-    id: localFileName,
+    id: uniqueName,
     url,
-    key: `uploads/${safeTenant}/${safeFolder}/${localFileName}`,
+    key: `uploads/${safeTenant}/${safeFolder}/${uniqueName}`,
     provider: "local",
     bytes: validated.buffer.length,
   })

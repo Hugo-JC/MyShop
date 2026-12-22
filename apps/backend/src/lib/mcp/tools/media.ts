@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "fs/promises"
 import path from "path"
 import { Modules } from "@medusajs/framework/utils"
@@ -22,13 +23,15 @@ export function registerMediaTools(server: McpServer, env: McpToolEnv) {
     {
       title: "Enviar Imagem da Loja",
       description:
-        "Envia imagem PNG, JPG ou WebP (<= 4 MB) para a pasta da loja ativa. SVG e bloqueado por seguranca.",
+        "Envia imagem PNG, JPG ou WebP (<= 1.5 MB em products; <= 4 MB em brand/hero/editorial/themes) para a pasta da loja ativa. SVG e videos sao bloqueados.",
       inputSchema: {
         store_slug: z.string().trim().optional(),
         filename: z.string().trim().min(1).max(160),
         mime_type: z.enum(["image/png", "image/jpeg", "image/jpg", "image/webp"]),
         content_base64: z.string().min(4).max(6_500_000),
-        folder: z.enum(["brand", "hero", "editorial", "themes"]).default("brand"),
+        folder: z
+          .enum(["products", "brand", "hero", "editorial", "themes"])
+          .default("brand"),
       },
     },
     async (args) =>
@@ -47,6 +50,7 @@ export function registerMediaTools(server: McpServer, env: McpToolEnv) {
           const validated = validateRasterImageUpload({
             mimeType: args.mime_type,
             contentBase64: args.content_base64,
+            folder: args.folder,
           })
           if (!validated.ok) {
             return mcpErr(MCP_ERROR_CODES.VALIDATION_ERROR, validated.message)
@@ -56,7 +60,8 @@ export function registerMediaTools(server: McpServer, env: McpToolEnv) {
           const safeFolder = sanitizeSegment(args.folder)
           const safeBaseName =
             sanitizeSegment(args.filename.replace(/\.[^.]+$/, "")) || "asset"
-          const objectKey = `myshop/${safeTenant}/${safeFolder}/${Date.now()}-${safeBaseName}.${validated.ext}`
+          const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBaseName}.${validated.ext}`
+          const objectKey = `myshop/${safeTenant}/${safeFolder}/${uniqueName}`
           const storage = getStorageConfig()
           const backendEnv = getBackendEnv()
 
@@ -102,8 +107,7 @@ export function registerMediaTools(server: McpServer, env: McpToolEnv) {
             return mcpErr(MCP_ERROR_CODES.VALIDATION_ERROR, "Caminho de upload invalido.")
           }
           await fs.mkdir(targetDir, { recursive: true })
-          const localName = `${Date.now()}-${safeBaseName}.${validated.ext}`
-          const localPath = path.resolve(targetDir, localName)
+          const localPath = path.resolve(targetDir, uniqueName)
           if (!localPath.startsWith(targetDir + path.sep)) {
             return mcpErr(MCP_ERROR_CODES.VALIDATION_ERROR, "Nome de ficheiro invalido.")
           }
@@ -111,8 +115,8 @@ export function registerMediaTools(server: McpServer, env: McpToolEnv) {
           const base = backendEnv.MEDUSA_BACKEND_URL?.replace(/\/+$/, "") || ""
           return mcpOk({
             uploaded: true,
-            id: localName,
-            url: `${base}/static/uploads/${safeTenant}/${safeFolder}/${localName}`,
+            id: uniqueName,
+            url: `${base}/static/uploads/${safeTenant}/${safeFolder}/${uniqueName}`,
             provider: "local",
             bytes: validated.buffer.length,
           })

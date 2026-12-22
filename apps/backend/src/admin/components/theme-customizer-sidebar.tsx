@@ -20,6 +20,7 @@ import {
   type ThemeSettingsShape,
   type ValidationReport,
 } from "../lib/design-tokens"
+import { compressImageFile } from "../lib/image-compressor"
 import { createNextUniqueNavLink } from "../lib/resolve-admin-asset-url"
 import {
   computeContrastRatioPreview,
@@ -154,13 +155,15 @@ export const ThemeCustomizerSidebar = ({
     if (!file) return
     setUploadingTarget(target)
     try {
-      const dataUrl = await readFileAsDataUrl(file)
+      const preset = target === "logo" ? "logo" : "banner"
+      const optimized = await compressImageFile(file, preset)
+      const dataUrl = await readFileAsDataUrl(optimized)
       const folder = target === "logo" ? "brand" : target === "hero" ? "hero" : "editorial"
       const res = await sdk.client.fetch<UploadResponse>("/admin/mystore/uploads", {
         method: "POST",
         body: {
-          filename: file.name,
-          mime_type: file.type || "image/png",
+          filename: optimized.name,
+          mime_type: optimized.type || "image/webp",
           content_base64: dataUrl,
           store_slug: storeSlug || "shared",
           folder,
