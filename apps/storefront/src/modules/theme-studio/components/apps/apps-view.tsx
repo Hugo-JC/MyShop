@@ -16,6 +16,7 @@ import {
   Unplug,
 } from "lucide-react"
 import CopyButton from "./copy-button"
+import McpAppLogo from "./mcp-app-logo"
 
 type AppsViewProps = {
   activeStore: AdminMyshopStoreDTO | null
@@ -328,8 +329,8 @@ export default function AppsView({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[#111214] text-[10.5px] font-semibold tracking-[0.02em] text-[#F4F4F5]">
-                          {app.monogram}
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#ECECEF] bg-[#FAFAFB] text-[#18181B]">
+                          <McpAppLogo appId={appId} size={21} />
                         </span>
                         <div className="min-w-0">
                           <h4 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[#18181B]">

@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import CopyButton from "./copy-button"
+import McpAppLogo from "./mcp-app-logo"
 
 export type ConnectMcpResult = { ok: boolean; error?: string }
 
@@ -233,13 +234,13 @@ export default function ConnectMcpSheet({
                           }`}
                         >
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-[10px] font-semibold ${
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border text-[#18181B] transition-colors ${
                               selected
-                                ? "bg-[#18181B] text-white"
-                                : "bg-[#F4F4F5] text-[#3F3F46]"
+                                ? "border-[#D4D4D8] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.08)]"
+                                : "border-[#ECECEF] bg-[#FAFAFB]"
                             }`}
                           >
-                            {option.monogram}
+                            <McpAppLogo appId={option.id} size={19} />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#18181B]">
@@ -330,8 +331,8 @@ export default function ConnectMcpSheet({
 
                       <div className="rounded-[18px] border border-[#EFEFF2] p-4">
                         <div className="flex items-start gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#F4F4F5] text-[#27272A]">
-                            <Plug className="h-4 w-4" strokeWidth={2} />
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-[#ECECEF] bg-[#FAFAFB] text-[#18181B]">
+                            <McpAppLogo appId={app.id} size={19} />
                           </span>
                           <div className="min-w-0">
                             <h3 className="text-[13px] font-semibold text-[#18181B]">

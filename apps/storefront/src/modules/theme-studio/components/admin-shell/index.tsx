@@ -28,6 +28,7 @@ import {
   type ConnectedMcpApp,
 } from "@modules/theme-studio/lib/mcp-apps"
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import McpAppLogo from "../apps/mcp-app-logo"
 import { SidebarAppsSkeleton } from "../skeletons"
 
 export type CommandAction = {
@@ -425,8 +426,8 @@ export default function StoreAdminShell({
                             : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
                         }`}
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.08] text-[9px] font-semibold text-zinc-300">
-                          {app.monogram}
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-[9px] font-semibold text-[#18181B]">
+                          <McpAppLogo appId={appId} size={15} />
                         </span>
                         <span className="min-w-0 flex-1 truncate">{app.name}</span>
                         <span
