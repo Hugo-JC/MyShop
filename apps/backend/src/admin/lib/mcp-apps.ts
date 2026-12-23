@@ -135,6 +135,33 @@ export type McpGrantLike = {
   revoked_at?: string | null
 }
 
+export type McpStoreAccessMode = "full" | "read_only" | "disabled"
+
+export type McpStoreAuthorization = {
+  enabled: boolean
+  access_mode: McpStoreAccessMode
+}
+
+export type McpStoreRow = {
+  id: string
+  name: string
+  slug: string
+  authorization: McpStoreAuthorization
+}
+
+export function storeAccessLabel(auth: McpStoreAuthorization): string {
+  if (!auth.enabled) return "Sem acesso das IAs"
+  return auth.access_mode === "read_only" ? "Só leitura" : "Leitura e escrita"
+}
+
+/** Broadcasts grant or authorization changes so the sidebar refreshes right away. */
+export const MCP_CHANGED_EVENT = "myshop:mcp-changed"
+
+export function notifyMcpChanged() {
+  if (typeof window === "undefined") return
+  window.dispatchEvent(new Event(MCP_CHANGED_EVENT))
+}
+
 export type ConnectedMcpApp = {
   appId: McpAppId
   grantId: string
