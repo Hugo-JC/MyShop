@@ -69,6 +69,13 @@ export const MCP_SCOPES = [
 
 export type McpScope = (typeof MCP_SCOPES)[number]
 
+export const MCP_DEFAULT_REQUESTED_SCOPES: McpScope[] = [
+  "mcp:read",
+  "stores:read",
+  "catalog:read",
+  "catalog:write",
+]
+
 export const MCP_SCOPE_LABELS_PT: Record<McpScope, string> = {
   "mcp:read": "Consultar contexto da conta e pedidos pendentes",
   "stores:read": "Listar lojas autorizadas e alternar loja ativa",
@@ -209,7 +216,7 @@ export function normalizeStringArray(value: unknown): string[] {
 
 export function parseScopeString(raw?: string | null): McpScope[] {
   if (!raw || !raw.trim()) {
-    return ["mcp:read", "stores:read"]
+    return [...MCP_DEFAULT_REQUESTED_SCOPES]
   }
   const allowed = new Set<string>(MCP_SCOPES)
   const parts = raw
@@ -217,6 +224,18 @@ export function parseScopeString(raw?: string | null): McpScope[] {
     .map((p) => p.trim())
     .filter((p) => allowed.has(p)) as McpScope[]
   return parts.length > 0 ? Array.from(new Set(parts)) : ["mcp:read"]
+}
+
+export function selectMcpScopes(
+  requestedScopes: McpScope[],
+  selectedScopes?: McpScope[]
+): McpScope[] | null {
+  const requested = new Set(requestedScopes)
+  const selected = Array.from(new Set(selectedScopes ?? requestedScopes))
+  if (selected.length === 0 || selected.some((scope) => !requested.has(scope))) {
+    return null
+  }
+  return selected
 }
 
 export function readApprovalTtlSeconds(): number {

@@ -384,9 +384,30 @@ const ConnectMcpPage = () => {
         </div>
       )}
 
+      <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--border-base)] bg-[var(--bg-subtle)] px-4 py-3 text-[13px] leading-5 text-[var(--fg-subtle)]">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-interactive)]" />
+        <p>
+          <strong className="font-semibold text-[var(--myshop-text-strong)]">
+            Ligação normal: sem criar chave nem editar ficheiros.
+          </strong>{" "}
+          Em clientes que suportam servidores MCP remotos, basta adicionar este
+          endereço, iniciar sessão no browser e aprovar as permissões. Se uma
+          ligação antiga só tiver acesso de leitura, revoga-a em{" "}
+          <button
+            type="button"
+            className="font-semibold text-[var(--fg-interactive)] underline"
+            onClick={() => navigateAdmin(MCP_AUTH_ROUTE)}
+          >
+            Autorizações MCP
+          </button>{" "}
+          e volta a ligar o MyShop no cliente; permissões concedidas antes não
+          são ampliadas sem novo consentimento.
+        </p>
+      </div>
+
       <ResourceCard
         title="Link MCP personalizado"
-        description="Como não precisas de publicar no catálogo público do ChatGPT ou Claude, basta colar este endereço remoto nas definições de conectores."
+        description="Este endereço é a única configuração necessária nos clientes com suporte a MCP remoto e OAuth. Não precisas de gerar/copiar uma chave."
         action={
           <StatusBadge tone={isFromBackend ? "green" : "neutral"}>
             {isFromBackend ? "URL do servidor" : "Derivado do host atual"}
@@ -563,7 +584,7 @@ const ConnectMcpPage = () => {
               <StepRow
                 step={4}
                 title="Aprova as lojas no ecrã de consentimento"
-                description="O browser vai abrir a tua sessão Admin para escolheres exatamente que lojas e permissões autorizas. Não precisas de estar listado no catálogo público do ChatGPT."
+                description="O browser abre o login normal do MyShop. Depois, confirma as lojas e as permissões pedidas; o cliente recebe e renova as credenciais automaticamente. Não precisas de criar uma chave nem editar JSON."
               />
             </div>
           )}
@@ -586,7 +607,7 @@ const ConnectMcpPage = () => {
                 <StepRow
                   step={2}
                   title="Claude Desktop (opcional, com chave PAT)"
-                  description="Se preferires ligar o Claude Desktop no teu PC, gera uma chave Bearer em Autorizações MCP → Clientes e Chaves e substitui o marcador abaixo."
+                  description="Este é um método técnico avançado para clientes sem suporte a OAuth remoto. Para clientes com OAuth, usa a ligação normal acima: não é necessário gerar uma chave nem editar configuração."
                 >
                   <CodeSnippet
                     title="claude_desktop_config.json"
@@ -601,7 +622,7 @@ const ConnectMcpPage = () => {
             <div className="divide-y divide-[var(--border-base)]">
               <StepRow
                 step={1}
-                title="Gera uma chave Bearer (PAT)"
+                title="Método técnico avançado: gera uma chave Bearer (PAT)"
                 description="Vai a Autorizações MCP → Clientes e Chaves, escolhe as lojas permitidas, a validade (30, 90 ou 365 dias) e os escopos. A chave msmcp_live_... aparece uma única vez."
               >
                 <Button

@@ -4,6 +4,7 @@ import { MCP_MODULE } from "../../modules/mcp"
 import McpModuleService from "../../modules/mcp/service"
 import {
   getMcpPublicUrls,
+  MCP_SCOPES,
   MCP_PAT_PREFIX,
   type McpScope,
   normalizeStringArray,
@@ -31,7 +32,7 @@ export function buildWwwAuthenticateHeader(
   const parts = [
     `Bearer realm="myshop-mcp"`,
     `resource_metadata="${protectedResourceMetadataUrl}"`,
-    `scope="mcp:read"`,
+    `scope="${MCP_SCOPES.join(" ")}"`,
   ]
   if (error && error !== "missing_token") {
     parts.push(`error="${error}"`)

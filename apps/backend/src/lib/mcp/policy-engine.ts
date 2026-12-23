@@ -63,7 +63,7 @@ export function evaluateMcpPolicy(input: {
     return {
       decision: "block",
       code: MCP_ERROR_CODES.SCOPE_DENIED,
-      message: `Esta ligacao MCP nao possui o escopo '${input.requiredScope}'.`,
+      message: `Esta ligacao MCP nao possui a permissao '${input.requiredScope}'. Revogue a ligacao antiga em Definicoes -> Autorizacoes MCP e volte a ligar o MyShop no cliente de IA para pedir as permissoes atualizadas. Os escopos de uma ligacao existente nao podem ser ampliados automaticamente.`,
     }
   }
 
