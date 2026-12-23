@@ -73,8 +73,9 @@ O servidor MCP funciona como um **Resource Server protegido** acoplado ao backen
   ```http
   WWW-Authenticate: Bearer realm="myshop-mcp",
     resource_metadata="https://<BACKEND_PUBLIC_URL>/.well-known/oauth-protected-resource",
-    scope="mcp:read"
+    scope="<escopos MCP suportados pelo servidor>"
   ```
+  O desafio inicial anuncia os escopos suportados para que clientes OAuth compatíveis os solicitem no consentimento. O lojista continua a aprovar explicitamente o acesso no browser; uma autorização existente nunca recebe escopos novos automaticamente.
 - **Contexto de loja ativa sem sessão em memória:** o contexto da loja ativa é **persistido por `(grant_id / token_id)` na base de dados** (`active_store_id`) — ou sobreposto explicitamente pelo parâmetro opcional `store_slug` em qualquer ferramenta. Assim, mesmo com transporte *stateless*, quando o lojista diz *"muda para a loja CapShop"*, a chamada `switch_active_store("capshop")` grava a nova loja ativa no registo do grant/token, e todas as chamadas seguintes no mesmo chat continuam automaticamente nessa loja!
 
 ---

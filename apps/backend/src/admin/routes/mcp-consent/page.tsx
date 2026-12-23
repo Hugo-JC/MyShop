@@ -40,6 +40,13 @@ type ConsentPayload = {
   }>
 }
 
+const PRODUCT_SCOPES = [
+  "mcp:read",
+  "stores:read",
+  "catalog:read",
+  "catalog:write",
+]
+
 function isSafeRedirect(target: string): boolean {
   try {
     const parsed = new URL(target)
@@ -122,6 +129,11 @@ const McpConsentPage = () => {
   }, [oauthParams])
 
   const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([])
+  const [selectedScopes, setSelectedScopes] = useState<string[]>([])
+  const [scopeProfile, setScopeProfile] = useState<"products" | "all" | "custom">(
+    "products"
+  )
+  const [scopeSelectionInitialized, setScopeSelectionInitialized] = useState(false)
   const [redirectState, setRedirectState] = useState<{
     url: string
     clientName: string
@@ -165,7 +177,29 @@ const McpConsentPage = () => {
     }
   }, [consentQuery.data?.stores, selectedStoreIds.length])
 
+  useEffect(() => {
+    const availableScopes = consentQuery.data?.scopes
+    if (!availableScopes || scopeSelectionInitialized) return
+    const productScopes = PRODUCT_SCOPES.filter((scope) =>
+      availableScopes.some((available) => available.key === scope)
+    )
+    setSelectedScopes(productScopes.length ? productScopes : availableScopes.map(({ key }) => key))
+    setScopeSelectionInitialized(true)
+  }, [consentQuery.data?.scopes, scopeSelectionInitialized])
+
   const activeOAuthParams = consentQuery.data?.oauth_params || oauthParams
+
+  const setProfile = (profile: "products" | "all") => {
+    const availableScopes = consentQuery.data?.scopes ?? []
+    setScopeProfile(profile)
+    setSelectedScopes(
+      profile === "all"
+        ? availableScopes.map(({ key }) => key)
+        : availableScopes
+            .filter(({ key }) => PRODUCT_SCOPES.includes(key))
+            .map(({ key }) => key)
+    )
+  }
 
   const decideMutation = useMutation({
     mutationFn: (decision: "approve" | "deny") =>
@@ -177,6 +211,7 @@ const McpConsentPage = () => {
             ...(activeOAuthParams || {}),
             decision,
             allowed_store_ids: decision === "approve" ? selectedStoreIds : [],
+            ...(decision === "approve" ? { allowed_scopes: selectedScopes } : {}),
           },
         }
       ),
@@ -336,21 +371,83 @@ const McpConsentPage = () => {
 
           <ResourceCard
             title="Permissões solicitadas"
-            description="Ações destrutivas, finanças e publicação de tema continuam a exigir a sua confirmação manual no painel Admin."
+            description="Escolhe o acesso necessário. O perfil de catálogo permite consultar e gerir produtos; ações sensíveis continuam protegidas por confirmação humana."
           >
+            <div className="mb-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={scopeProfile === "products"}
+                onClick={() => setProfile("products")}
+                className={`rounded-lg border px-3 py-2 text-left text-[12.5px] ${
+                  scopeProfile === "products"
+                    ? "border-[var(--fg-interactive)] bg-[var(--myshop-surface-tonal)] text-[var(--myshop-text-strong)]"
+                    : "border-[var(--border-base)] text-[var(--fg-subtle)]"
+                }`}
+              >
+                <span className="block font-semibold">Produtos e catálogo</span>
+                <span>Consultar loja, produtos e gerir o catálogo</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={scopeProfile === "all"}
+                onClick={() => setProfile("all")}
+                className={`rounded-lg border px-3 py-2 text-left text-[12.5px] ${
+                  scopeProfile === "all"
+                    ? "border-[var(--fg-interactive)] bg-[var(--myshop-surface-tonal)] text-[var(--myshop-text-strong)]"
+                    : "border-[var(--border-base)] text-[var(--fg-subtle)]"
+                }`}
+              >
+                <span className="block font-semibold">Todas as permissões pedidas</span>
+                <span>Inclui encomendas, temas e outras áreas disponíveis</span>
+              </button>
+            </div>
+            <p className="mb-3 text-[12px] leading-5 text-[var(--fg-muted)]">
+              Podes personalizar a seleção abaixo. Só serão concedidas permissões
+              pedidas pelo cliente; o MyShop nunca amplia uma autorização existente
+              sem novo consentimento.
+            </p>
             <ul className="space-y-2 text-[13px]">
-              {consentQuery.data.scopes.map((scope) => (
-                <li key={scope.key} className="flex items-start gap-2">
-                  <Check size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                  <div>
-                    <span className="text-[var(--fg-base)]">{scope.label}</span>{" "}
-                    <code className="font-mono text-[11px] text-[var(--fg-muted)]">
-                      ({scope.key})
-                    </code>
-                  </div>
-                </li>
-              ))}
+              {consentQuery.data.scopes.map((scope) => {
+                const checked = selectedScopes.includes(scope.key)
+                return (
+                  <li key={scope.key}>
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setScopeProfile("custom")
+                          setSelectedScopes((previous) =>
+                            checked
+                              ? previous.filter((key) => key !== scope.key)
+                              : [...previous, scope.key]
+                          )
+                        }}
+                      />
+                      <span>
+                        <span className="text-[var(--fg-base)]">{scope.label}</span>{" "}
+                        <code className="font-mono text-[11px] text-[var(--fg-muted)]">
+                          ({scope.key})
+                        </code>
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
             </ul>
+            {!PRODUCT_SCOPES.every((required) =>
+              consentQuery.data.scopes.some(({ key }) => key === required)
+            ) && (
+              <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-5 text-amber-900">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                <p>
+                  Este cliente não pediu todas as permissões para gerir produtos.
+                  O MyShop não pode acrescentá-las por conta própria. Cancela e
+                  inicia novamente a ligação no cliente para pedir permissões
+                  atualizadas.
+                </p>
+              </div>
+            )}
           </ResourceCard>
 
           <div className="flex items-center justify-end gap-3">
@@ -364,7 +461,7 @@ const McpConsentPage = () => {
             </Button>
             <Button
               loading={decideMutation.isPending}
-              disabled={selectedStoreIds.length === 0}
+              disabled={selectedStoreIds.length === 0 || selectedScopes.length === 0}
               onClick={() => decideMutation.mutate("approve")}
             >
               <Check size={14} />

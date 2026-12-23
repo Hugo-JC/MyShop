@@ -24,7 +24,12 @@ import {
   buildWwwAuthenticateHeader,
   type AuthenticatedMcpPrincipal,
 } from "../auth"
-import { normalizeMcpIssuerUrl, normalizeMcpResourceUrl } from "../constants"
+import {
+  parseScopeString,
+  normalizeMcpIssuerUrl,
+  normalizeMcpResourceUrl,
+  selectMcpScopes,
+} from "../constants"
 import { signOAuthTxToken, verifyOAuthTxToken } from "../oauth-tx"
 import {
   buildOAuthCompletionPayload,
@@ -369,14 +374,36 @@ describe("Media & theme guardrails", () => {
 })
 
 describe("MCP HTTP discovery & RFC 6750 compliance", () => {
+  it("uses the standard catalog permissions when an OAuth client omits scope", () => {
+    expect(parseScopeString()).toEqual([
+      "mcp:read",
+      "stores:read",
+      "catalog:read",
+      "catalog:write",
+    ])
+  })
+
   it("omits error attribute on missing_token challenges and includes it on invalid_token", () => {
     const missing = buildWwwAuthenticateHeader("missing_token", "Token Bearer obrigatorio.")
     expect(missing).toContain('resource_metadata="')
+    expect(missing).toContain(
+      'scope="mcp:read stores:read stores:write catalog:read catalog:write'
+    )
     expect(missing).not.toContain("error=")
 
     const invalid = buildWwwAuthenticateHeader("invalid_token", "Chave MCP invalida.")
     expect(invalid).toContain('error="invalid_token"')
     expect(invalid).toContain('error_description="Chave MCP invalida."')
+  })
+
+  it("only grants requested scopes selected by the merchant", () => {
+    const requested = ["mcp:read", "stores:read", "catalog:read", "catalog:write"] as const
+    expect(
+      selectMcpScopes([...requested], ["mcp:read", "catalog:write"])
+    ).toEqual(["mcp:read", "catalog:write"])
+    expect(selectMcpScopes([...requested], ["orders:read"])).toBeNull()
+    expect(selectMcpScopes([...requested], [])).toBeNull()
+    expect(selectMcpScopes([...requested])).toEqual([...requested])
   })
 
   it("appends /mcp when MCP_PUBLIC_URL mistakenly points to the backend root and strips /mcp from MCP_OAUTH_ISSUER", () => {

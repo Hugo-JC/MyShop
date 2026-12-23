@@ -4,6 +4,7 @@ import { recordMcpAudit } from "../audit"
 import type { AuthenticatedMcpPrincipal } from "../auth"
 import {
   MCP_ERROR_CODES,
+  MCP_SCOPE_LABELS_PT,
   type McpDomain,
   type McpErrorCode,
   type McpRiskCategory,
@@ -157,6 +158,13 @@ export async function runGuardedTool(
     })
     return mcpErr(prePolicy.code, prePolicy.message, {
       correlation_id: correlationId,
+      ...(prePolicy.code === MCP_ERROR_CODES.SCOPE_DENIED
+        ? {
+            required_scope: config.requiredScope,
+            required_permission: MCP_SCOPE_LABELS_PT[config.requiredScope],
+            reauthorization_required: true,
+          }
+        : {}),
     })
   }
 
