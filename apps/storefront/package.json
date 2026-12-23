@@ -17,6 +17,7 @@
   "dependencies": {
     "@adyen/adyen-web": "^6.51.0",
     "@headlessui/react": "^2.2.10",
+    "@lobehub/icons": "^6.21.0",
     "@medusajs/icons": "2.24.2",
     "@medusajs/instantsearch-adapter": "2.24.2",
     "@medusajs/js-sdk": "2.24.2",

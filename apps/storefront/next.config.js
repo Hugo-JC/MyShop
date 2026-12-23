@@ -16,6 +16,22 @@ const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
   transpilePackages: ["@myshop/landing"],
+  // O Turbopack não resolve os padrões exportados por @lobehub/icons/es/*/Mono|Color,
+  // por isso apontamos os ícones usados no Estúdio de Temas para os ficheiros reais.
+  turbopack: {
+    resolveAlias: {
+      "@lobehub/icons/es/Claude/Color":
+        "./node_modules/@lobehub/icons/es/Claude/components/Color.mjs",
+      "@lobehub/icons/es/Cursor/Mono":
+        "./node_modules/@lobehub/icons/es/Cursor/components/Mono.mjs",
+      "@lobehub/icons/es/MCP/Mono":
+        "./node_modules/@lobehub/icons/es/MCP/components/Mono.mjs",
+      "@lobehub/icons/es/N8n/Color":
+        "./node_modules/@lobehub/icons/es/N8n/components/Color.mjs",
+      "@lobehub/icons/es/OpenAI/Mono":
+        "./node_modules/@lobehub/icons/es/OpenAI/components/Mono.mjs",
+    },
+  },
   async headers() {
     return [
       {
