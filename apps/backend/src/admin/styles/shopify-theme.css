@@ -3189,6 +3189,41 @@ body:has([data-theme-editor-shell]) #myshop-quick-bar {
   }
 }
 
+@keyframes myshop-mcp-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes myshop-mcp-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.myshop-mcp-overlay {
+  animation: myshop-mcp-overlay-in 140ms ease-out;
+}
+
+.myshop-mcp-sheet {
+  animation: myshop-mcp-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .myshop-mcp-overlay,
+  .myshop-mcp-sheet {
+    animation: none;
+  }
+}
+
 /* Auth chrome hosts are layout-neutral wrappers */
 #myshop-auth-brand,
 #myshop-auth-footer {

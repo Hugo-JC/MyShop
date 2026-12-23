@@ -187,6 +187,7 @@ const ConnectMcpPage = () => {
           statusError={statusQuery.isError}
           connectedApps={connectedApps}
           stores={stores}
+          storesError={storesQuery.isError}
           updatingStoreId={
             storeAuthMutation.isPending
               ? (storeAuthMutation.variables?.storeId ?? null)

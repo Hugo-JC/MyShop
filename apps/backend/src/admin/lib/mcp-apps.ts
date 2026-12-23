@@ -23,9 +23,8 @@ export const MCP_APPS: McpAppDefinition[] = [
     blurb: "Conectores personalizados para gerir produtos, encomendas e temas.",
     where: "Definições → Conectores → Adicionar conector personalizado",
     steps: [
-      "Ative as lojas permitidas em Autorizações MCP.",
       "No ChatGPT, abra Definições → Conectores e escolha Adicionar conector personalizado.",
-      "Cole o endereço MCP da loja e confirme a ligação.",
+      "Cole o endereço MCP e confirme a ligação.",
       "Aprove no browser as lojas e permissões que quer autorizar.",
     ],
   },
@@ -36,9 +35,8 @@ export const MCP_APPS: McpAppDefinition[] = [
     blurb: "Ligue o Claude à loja para consultar catálogo e preparar encomendas.",
     where: "Definições → Conectores → Adicionar conector personalizado",
     steps: [
-      "Ative as lojas permitidas em Autorizações MCP.",
       "No Claude, abra Definições → Conectores e escolha Adicionar conector personalizado.",
-      "Cole o endereço MCP da loja e guarde o conector.",
+      "Cole o endereço MCP e guarde o conector.",
       "Conclua o login OAuth para escolher as lojas autorizadas.",
     ],
   },
@@ -51,7 +49,7 @@ export const MCP_APPS: McpAppDefinition[] = [
     steps: [
       "Abra Settings → MCP no Cursor.",
       "Escolha Add new MCP server e selecione o tipo HTTP.",
-      "Cole o endereço MCP da loja e confirme.",
+      "Cole o endereço MCP e confirme.",
     ],
   },
   {
@@ -63,7 +61,7 @@ export const MCP_APPS: McpAppDefinition[] = [
     steps: [
       "Abra a paleta de comandos e escolha MCP: Add Server.",
       "Selecione HTTP como transporte.",
-      "Cole o endereço MCP da loja e confirme.",
+      "Cole o endereço MCP e confirme.",
     ],
   },
   {
@@ -74,7 +72,7 @@ export const MCP_APPS: McpAppDefinition[] = [
     where: "Editor de fluxos → nó MCP Client Tool",
     steps: [
       "Adicione o nó MCP Client Tool ao fluxo.",
-      "Em Endpoint, cole o endereço MCP da loja.",
+      "Em Endpoint, cole o endereço MCP.",
       "Guarde o nó e execute o fluxo para testar.",
     ],
   },
@@ -87,7 +85,7 @@ export const MCP_APPS: McpAppDefinition[] = [
     steps: [
       "Abra a configuração de servidores MCP do seu cliente.",
       "Adicione um servidor remoto por HTTP.",
-      "Cole o endereço MCP da loja e ative o servidor.",
+      "Cole o endereço MCP e ative o servidor.",
     ],
   },
 ]

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import {
   getMcpApp,
   MCP_APPS,
@@ -7,7 +7,7 @@ import {
   type McpServerStatus,
   type McpStoreRow,
 } from "../../lib/mcp-apps"
-import { Check, ChevronRight, X } from "../icons"
+import { AlertTriangle, Check, ChevronRight, X } from "../icons"
 import CopyButton from "./copy-button"
 import McpAppLogo from "./mcp-app-logo"
 import StoreAuthList from "./store-auth-list"
@@ -19,12 +19,16 @@ type ConnectMcpSheetProps = {
   statusError: boolean
   connectedApps: ConnectedMcpApp[]
   stores: McpStoreRow[]
+  storesError?: boolean
   updatingStoreId: string | null
   initialAppId?: McpAppId | null
   onClose: () => void
   onRefreshStatus: () => void
   onToggleStore: (storeId: string, enabled: boolean) => void
 }
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
 
 function firstOpenApp(connectedApps: ConnectedMcpApp[]): McpAppId {
   return (
@@ -41,6 +45,7 @@ export default function ConnectMcpSheet({
   statusError,
   connectedApps,
   stores,
+  storesError = false,
   updatingStoreId,
   initialAppId = null,
   onClose,
@@ -66,16 +71,44 @@ export default function ConnectMcpSheet({
   }, [])
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [onClose])
 
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [])
+
+  const trapFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []
+    ).filter((node) => node.getClientRects().length > 0)
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey) {
+      if (active === first || active === dialogRef.current) {
+        event.preventDefault()
+        last.focus()
+      }
+    } else if (active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   return (
     <div
-      className="fixed inset-0 z-[330] flex items-center justify-center bg-black/[0.45] p-3 backdrop-blur-[3px] sm:p-6"
+      className="myshop-mcp-overlay fixed inset-0 z-[330] flex items-center justify-center bg-black/[0.45] p-3 backdrop-blur-[3px] sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -87,7 +120,9 @@ export default function ConnectMcpSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-mcp-title"
-        className="flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[22px] border border-[var(--border-base)] bg-[var(--bg-base)] shadow-[var(--elevation-modal)] outline-none"
+        aria-describedby="connect-mcp-desc"
+        onKeyDown={trapFocus}
+        className="myshop-mcp-sheet flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[22px] border border-[var(--border-base)] bg-[var(--bg-base)] shadow-[var(--elevation-modal)] outline-none"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-1 pt-5 sm:px-6">
           <div className="min-w-0">
@@ -97,8 +132,11 @@ export default function ConnectMcpSheet({
             >
               Ligar aplicativo
             </h2>
-            <p className="mt-0.5 text-[12px] text-[var(--fg-subtle)]">
-              Escolha onde quer usar as suas lojas.
+            <p
+              id="connect-mcp-desc"
+              className="mt-0.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]"
+            >
+              Escolha o aplicativo e as lojas que a IA pode usar.
             </p>
           </div>
           <button
@@ -132,26 +170,38 @@ export default function ConnectMcpSheet({
                       : "border-[var(--border-base)] bg-[var(--bg-base)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--myshop-text-strong)]">
+                  <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--myshop-text-strong)]">
                     <McpAppLogo appId={option.id} size={17} />
+                    {linked && (
+                      <span
+                        aria-hidden="true"
+                        title="Já ligado"
+                        className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--bg-base)] bg-[var(--tag-green-bg)] text-[var(--tag-green-text)]"
+                      >
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                    )}
                   </span>
-                  <span className="min-w-0 truncate text-[13px] font-medium text-[var(--myshop-text-strong)]">
+                  <span className="min-w-0 text-[13px] font-medium leading-snug text-[var(--myshop-text-strong)]">
                     {option.name}
                   </span>
-                  {linked && (
-                    <span
-                      aria-hidden="true"
-                      title="Já ligado"
-                      className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--tag-green-icon)]"
-                    />
-                  )}
                   {linked && <span className="sr-only">Já ligado</span>}
                 </button>
               )
             })}
           </div>
 
+          {alreadyLinked && (
+            <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-[var(--tag-green-text)]">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+              {app.name} já está ligado às lojas.
+            </p>
+          )}
+
           <div className="mt-4 flex flex-col gap-3 rounded-[16px] bg-[var(--bg-subtle)] p-4">
+            <p className="text-[12px] leading-relaxed text-[var(--fg-subtle)]">
+              {app.blurb}
+            </p>
             <p className="text-[13px] leading-relaxed text-[var(--fg-base)]">
               Abra{" "}
               <span className="font-medium text-[var(--myshop-text-strong)]">
@@ -189,34 +239,52 @@ export default function ConnectMcpSheet({
             </details>
           </div>
 
-          {alreadyLinked && (
-            <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-[var(--tag-green-text)]">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-              {app.name} já está ligado às lojas.
-            </p>
-          )}
-
-          {!isChecking && activeStores === 0 && (
-            <div className="mt-4 border-t border-[var(--border-base)] pt-4">
-              <p className="text-[13px] font-medium text-[var(--myshop-text-strong)]">
-                {hasStores ? "Ligue uma loja para começar" : "Ainda não há lojas"}
-              </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]">
-                {hasStores
-                  ? "Sem nenhuma loja ligada, as IAs não conseguem entrar em lado nenhum."
-                  : "Crie uma loja antes de ligar aplicativos."}
-              </p>
+          <section
+            aria-labelledby="sheet-stores-title"
+            className="mt-4 border-t border-[var(--border-base)] pt-4"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <h3
+                id="sheet-stores-title"
+                className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--myshop-text-strong)]"
+              >
+                Lojas com acesso
+              </h3>
               {hasStores && (
-                <div className="mt-2">
-                  <StoreAuthList
-                    stores={stores}
-                    updatingStoreId={updatingStoreId}
-                    onToggle={onToggleStore}
-                  />
-                </div>
+                <span className="text-[12px] tabular-nums text-[var(--fg-muted)]">
+                  {activeStores} de {stores.length}{" "}
+                  {stores.length === 1 ? "ligada" : "ligadas"}
+                </span>
               )}
             </div>
-          )}
+            {hasStores && activeStores === 0 && (
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--tag-orange-text)]">
+                Ligue pelo menos uma loja — sem isso as IAs não conseguem entrar em
+                lado nenhum.
+              </p>
+            )}
+            <div className="mt-1">
+              {!hasStores ? (
+                <p className="py-1.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]">
+                  <span className="font-medium text-[var(--myshop-text-strong)]">
+                    Ainda não há lojas.
+                  </span>{" "}
+                  Crie uma loja antes de ligar aplicativos.
+                </p>
+              ) : storesError ? (
+                <p className="flex items-start gap-2 py-1.5 text-[12px] leading-relaxed text-[var(--tag-orange-text)]">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  Não foi possível carregar as lojas.
+                </p>
+              ) : (
+                <StoreAuthList
+                  stores={stores}
+                  updatingStoreId={updatingStoreId}
+                  onToggle={onToggleStore}
+                />
+              )}
+            </div>
+          </section>
         </div>
 
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border-base)] bg-[var(--bg-subtle)] px-5 py-3 sm:px-6">
