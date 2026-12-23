@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from "../../../components/icons"
+import McpAppLogo from "../../../components/apps/mcp-app-logo"
 import { PageHeader } from "../../../components/shared/page-header"
 import { ResourceCard } from "../../../components/shared/resource-card"
 import { StatusBadge } from "../../../components/shared/status-badge"
@@ -31,7 +32,9 @@ import {
 } from "../../../components/ui/dialog"
 import { Input } from "../../../components/ui/input"
 import { Label } from "../../../components/ui/label"
+import { navigateAdmin } from "../../../lib/active-store"
 import { sdk } from "../../../lib/client"
+import { resolveMcpAppId } from "../../../lib/mcp-apps"
 
 type TabKey = "stores" | "grants" | "approvals" | "audit"
 
@@ -171,6 +174,26 @@ function statusTone(status: string): "green" | "orange" | "red" | "blue" | "neut
   if (status === "rejected" || status === "failed") return "red"
   if (status === "expired") return "neutral"
   return "blue"
+}
+
+function RowsSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div role="status" aria-live="polite" aria-label={label}>
+      <div aria-hidden="true" className="divide-y divide-[var(--border-base)]">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div key={index} className="flex items-center gap-3 px-4 py-3.5">
+            <span className="h-9 w-9 shrink-0 animate-pulse rounded-[11px] bg-[var(--bg-subtle-hover)]" />
+            <div className="flex-1 space-y-2">
+              <span className="block h-3 w-40 max-w-[45%] animate-pulse rounded bg-[var(--bg-subtle-hover)]" />
+              <span className="block h-2.5 w-24 animate-pulse rounded bg-[var(--bg-subtle-hover)]" />
+            </div>
+            <span className="h-6 w-20 animate-pulse rounded-full bg-[var(--bg-subtle-hover)]" />
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">{label}…</span>
+    </div>
+  )
 }
 
 const McpAuthorizationsPage = () => {
@@ -387,16 +410,26 @@ const McpAuthorizationsPage = () => {
           </StatusBadge>
         }
         secondaryActions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              queryClient.invalidateQueries({ queryKey: ["mcp"] })
-            }}
-          >
-            <RefreshCw size={14} />
-            Atualizar
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigateAdmin("/app/apps/mcp")}
+            >
+              <Link2 size={14} />
+              Aplicativos
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                queryClient.invalidateQueries({ queryKey: ["mcp"] })
+              }}
+            >
+              <RefreshCw size={14} />
+              Atualizar
+            </Button>
+          </>
         }
         primaryAction={
           storesQuery.data?.mcp_url ? (
@@ -426,7 +459,11 @@ const McpAuthorizationsPage = () => {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 border-b border-[var(--border-base)]">
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="tablist"
+        aria-label="Secções de autorizações MCP"
+      >
         {[
           { key: "stores" as TabKey, label: "Lojas Autorizadas" },
           { key: "grants" as TabKey, label: "Clientes e Chaves" },
@@ -442,11 +479,13 @@ const McpAuthorizationsPage = () => {
             <button
               key={tab.key}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-[13.5px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] ${
                 isActive
-                  ? "border-[var(--fg-base)] text-[var(--fg-base)]"
-                  : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg-base)]"
+                  ? "bg-[var(--button-inverted)] text-[var(--button-inverted-fg)] shadow-[var(--buttons-inverted)]"
+                  : "text-[var(--fg-subtle)] hover:bg-[var(--bg-subtle)] hover:text-[var(--fg-base)]"
               }`}
             >
               {tab.label}
@@ -467,9 +506,7 @@ const McpAuthorizationsPage = () => {
           noPadding
         >
           {storesQuery.isLoading ? (
-            <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
-              A carregar lojas...
-            </div>
+            <RowsSkeleton label="A carregar lojas" rows={3} />
           ) : storesQuery.isError ? (
             <div className="p-6 text-[13.5px] text-red-600">
               Erro ao carregar autorizações MCP. Confirme que as migrações da base de dados foram aplicadas.
@@ -577,9 +614,7 @@ const McpAuthorizationsPage = () => {
           noPadding
         >
           {grantsQuery.isLoading ? (
-            <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
-              A carregar sessões...
-            </div>
+            <RowsSkeleton label="A carregar sessões" />
           ) : (grantsQuery.data?.grants ?? []).length === 0 ? (
             <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
               Nenhuma sessão OAuth ou chave Bearer criada ainda.
@@ -607,11 +642,21 @@ const McpAuthorizationsPage = () => {
                     return (
                       <tr key={grant.id}>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-[var(--fg-base)]">
-                            {grant.client_name}
-                          </div>
-                          <div className="font-mono text-[11.5px] text-[var(--fg-muted)]">
-                            {grant.token_prefix ? `${grant.token_prefix}...` : grant.client_id}
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--border-base)] bg-[var(--bg-subtle)] text-[var(--myshop-text-strong)]">
+                              <McpAppLogo
+                                appId={resolveMcpAppId(grant.client_name)}
+                                size={18}
+                              />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-medium text-[var(--fg-base)]">
+                                {grant.client_name}
+                              </div>
+                              <div className="font-mono text-[11.5px] text-[var(--fg-muted)]">
+                                {grant.token_prefix ? `${grant.token_prefix}...` : grant.client_id}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -683,9 +728,7 @@ const McpAuthorizationsPage = () => {
           noPadding
         >
           {approvalsQuery.isLoading ? (
-            <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
-              A carregar aprovações...
-            </div>
+            <RowsSkeleton label="A carregar aprovações" rows={3} />
           ) : (approvalsQuery.data?.actions ?? []).length === 0 ? (
             <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
               Nenhum pedido de aprovação encontrado.
@@ -794,9 +837,7 @@ const McpAuthorizationsPage = () => {
           noPadding
         >
           {auditQuery.isLoading ? (
-            <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
-              A carregar auditoria...
-            </div>
+            <RowsSkeleton label="A carregar auditoria" rows={5} />
           ) : (auditQuery.data?.logs ?? []).length === 0 ? (
             <div className="p-6 text-[13.5px] text-[var(--fg-muted)]">
               Sem registos para os filtros selecionados.
