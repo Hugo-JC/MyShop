@@ -23,6 +23,9 @@ importers:
       '@hugeicons/react':
         specifier: ^1.1.11
         version: 1.1.11(react@19.3.1)
+      '@lobehub/icons':
+        specifier: ^6.21.0
+        version: 6.21.0(@lobehub/ui@6.32.2)(lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@medusajs/admin-sdk':
         specifier: 2.24.2
         version: 2.24.2
@@ -11010,6 +11013,19 @@ snapshots:
       '@types/react': 19.0.5
       date-fns: 4.4.0
 
+  '@base-ui/react@1.9.0(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 8.1.8
+      '@base-ui/utils': 0.5.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/utils': 0.2.12
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.4
+      date-fns: 4.4.0
+
   '@base-ui/utils@0.5.0(@types/react@19.0.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
     dependencies:
       '@babel/runtime': 8.1.8
@@ -11020,6 +11036,17 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.0.5)
     optionalDependencies:
       '@types/react': 19.0.5
+
+  '@base-ui/utils@0.5.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 8.1.8
+      '@floating-ui/utils': 0.2.12
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      reselect: 5.4.0
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   '@bcoe/v8-coverage@0.2.3': {}
 
@@ -11124,6 +11151,13 @@ snapshots:
       react: 19.0.5
       tslib: 2.9.1
 
+  '@dnd-kit/modifiers@9.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
+      react: 19.3.1
+      tslib: 2.9.1
+
   '@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.0.5(react@19.0.5))(react@19.0.5))(react@19.0.5)':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
@@ -11166,6 +11200,11 @@ snapshots:
     dependencies:
       emoji-mart: 5.6.0
       react: 19.0.5
+
+  '@emoji-mart/react@1.1.1(emoji-mart@5.6.0)(react@19.3.1)':
+    dependencies:
+      emoji-mart: 5.6.0
+      react: 19.3.1
 
   '@emotion/babel-plugin@11.13.5':
     dependencies:
@@ -11422,6 +11461,12 @@ snapshots:
       giscus: 1.6.0
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+
+  '@giscus/react@3.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      giscus: 1.6.0
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@graphql-codegen/core@7.0.0(graphql@17.1.0)':
     dependencies:
@@ -12191,6 +12236,14 @@ snapshots:
       react-dom: 19.0.5(react@19.0.5)
       url-join: 5.2.0
 
+  '@lobehub/fluent-emoji@5.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@lobehub/emojilib': 1.0.0
+      emoji-regex: 10.6.0
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      url-join: 5.2.0
+
   '@lobehub/icons@6.21.0(@lobehub/ui@6.32.2)(lucide-react@0.511.0(react@19.0.5))(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
     dependencies:
       '@lobehub/ui': 6.32.2(@lobehub/fluent-emoji@5.0.1(react-dom@19.0.5(react@19.0.5))(react@19.0.5))(@lobehub/icons@6.21.0)(@shikijs/themes@4.8.2)(@types/mdast@4.0.4)(@types/react-dom@19.0.5(@types/react@19.0.5))(@types/react@19.0.5)(date-fns@4.4.0)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(motion@14.14.0(react-dom@19.0.5(react@19.0.5))(react@19.0.5))(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
@@ -12199,6 +12252,15 @@ snapshots:
       polished: 4.3.1
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+
+  '@lobehub/icons@6.21.0(@lobehub/ui@6.32.2)(lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@lobehub/ui': 6.32.2(@lobehub/fluent-emoji@5.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lobehub/icons@6.21.0)(@shikijs/themes@4.8.2)(@types/mdast@4.0.4)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(date-fns@4.4.0)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(motion@14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      es-toolkit: 1.54.0
+      lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+      polished: 4.3.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@lobehub/streamdown@1.4.8(@types/react@19.0.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
     dependencies:
@@ -12210,6 +12272,26 @@ snapshots:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
       react-markdown: 10.1.0(@types/react@19.0.5)(react@19.0.5)
+      remark-parse: 11.0.0
+      remark-rehype: 11.1.2
+      remend: 1.5.3
+      unified: 11.0.5
+      unist-util-visit: 5.2.0
+      vfile: 6.0.3
+    transitivePeerDependencies:
+      - '@types/react'
+      - supports-color
+
+  '@lobehub/streamdown@1.4.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@types/hast': 3.0.5
+      hast-util-to-jsx-runtime: 2.3.7
+      html-url-attributes: 3.0.1
+      katex: 0.18.10
+      marked: 18.4.4
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-markdown: 10.1.0(@types/react@19.3.4)(react@19.3.1)
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       remend: 1.5.3
@@ -12282,6 +12364,85 @@ snapshots:
       uqr: 0.1.3
       vfile: 6.0.3
       virtua: 0.55.0(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
+    transitivePeerDependencies:
+      - '@angular/common'
+      - '@angular/core'
+      - '@date-fns/tz'
+      - '@shikijs/themes'
+      - '@types/mdast'
+      - '@types/react'
+      - '@types/react-dom'
+      - date-fns
+      - mdast-util-to-markdown
+      - micromark
+      - micromark-util-types
+      - solid-js
+      - supports-color
+      - svelte
+      - vue
+
+  '@lobehub/ui@6.32.2(@lobehub/fluent-emoji@5.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lobehub/icons@6.21.0)(@shikijs/themes@4.8.2)(@types/mdast@4.0.4)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(date-fns@4.4.0)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(motion@14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@base-ui/react': 1.9.0(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/modifiers': 9.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/sortable': 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
+      '@emoji-mart/data': 1.2.1
+      '@emoji-mart/react': 1.1.1(emoji-mart@5.6.0)(react@19.3.1)
+      '@emotion/css': 11.13.5
+      '@emotion/serialize': 1.3.3
+      '@giscus/react': 3.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@lobehub/fluent-emoji': 5.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@lobehub/icons': 6.21.0(@lobehub/ui@6.32.2)(lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@lobehub/streamdown': 1.4.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mdx-js/mdx': 3.1.1
+      '@pierre/diffs': 1.7.1(@shikijs/themes@4.8.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@pierre/highlights': 0.5.2
+      '@ramka/react': 0.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@stylexjs/stylex': 0.19.2
+      '@tanstack/form-core': 1.33.6
+      '@tanstack/react-table': 9.3.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-virtual': 3.15.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      boring-avatars: 2.0.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      chroma-js: 3.3.0
+      clsx: 2.1.1
+      dayjs: 1.11.23
+      emoji-mart: 5.6.0
+      es-toolkit: 1.54.0
+      hast-util-from-html-isomorphic: 2.0.0
+      hast-util-to-jsx-runtime: 2.3.7
+      hast-util-to-text: 4.0.5
+      html-url-attributes: 3.0.1
+      katex: 0.19.1
+      leva: 0.10.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+      mdast-util-gfm-autolink-literal: 2.1.2
+      motion: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      open-bot-avatar: 0.3.0
+      pele: 1.13.0
+      re-resizable: 6.11.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-avatar-editor: 16.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
+      react-error-boundary: 6.1.7(@types/react@19.3.4)(react@19.3.1)
+      react-hotkeys-hook: 5.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-markdown: 10.1.0(@types/react@19.3.4)(react@19.3.1)
+      rehype-github-alerts: 4.2.0
+      rehype-raw: 7.0.0
+      rehype-sanitize: 6.0.0
+      remark-breaks: 4.0.0
+      remark-cjk-friendly: 2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(unified@11.0.5)
+      remark-gfm: 4.0.1
+      remark-math: 6.0.0
+      remark-parse: 11.0.0
+      remark-rehype: 11.1.2
+      unified: 11.0.5
+      unist-util-visit: 5.2.0
+      unist-util-visit-parents: 6.1.0
+      uqr: 0.1.3
+      vfile: 6.0.3
+      virtua: 0.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - '@angular/common'
       - '@angular/core'
@@ -13841,6 +14002,22 @@ snapshots:
     transitivePeerDependencies:
       - '@shikijs/themes'
 
+  '@pierre/diffs@1.7.1(@shikijs/themes@4.8.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@pierre/highlights': 0.5.2
+      '@pierre/patches': 0.0.1
+      '@pierre/theme': 2.1.0
+      '@pierre/theming': 1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.8.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)
+      diff: 9.0.0
+      hast-util-to-html: 9.0.5
+      lru_map: 0.4.1
+      shiki: 4.8.2
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    transitivePeerDependencies:
+      - '@shikijs/themes'
+
   '@pierre/highlights@0.5.2': {}
 
   '@pierre/patches@0.0.1': {}
@@ -13853,6 +14030,14 @@ snapshots:
       '@shikijs/themes': 4.8.2
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+      shiki: 4.8.2
+
+  '@pierre/theming@1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.8.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)':
+    optionalDependencies:
+      '@pierre/theme': 2.1.0
+      '@shikijs/themes': 4.8.2
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
       shiki: 4.8.2
 
   '@poppinss/colors@4.1.6':
@@ -15781,6 +15966,11 @@ snapshots:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
 
+  '@ramka/react@0.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   '@react-aria/focus@3.22.1(@types/react@19.0.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
     dependencies:
       '@swc/helpers': 0.5.24
@@ -16065,6 +16255,10 @@ snapshots:
   '@stitches/react@1.2.8(react@19.0.5)':
     dependencies:
       react: 19.0.5
+
+  '@stitches/react@1.2.8(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
 
   '@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)':
     dependencies:
@@ -16793,6 +16987,11 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.0.5
 
+  '@use-gesture/react@10.3.1(react@19.3.1)':
+    dependencies:
+      '@use-gesture/core': 10.3.1
+      react: 19.3.1
+
   '@vercel/nft@1.11.23':
     dependencies:
       '@mapbox/node-pre-gyp': 2.0.3
@@ -17309,6 +17508,11 @@ snapshots:
     dependencies:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+
+  boring-avatars@2.0.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   bowser@2.15.1: {}
 
@@ -20026,6 +20230,25 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
+  leva@0.10.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      '@radix-ui/react-portal': 1.2.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@stitches/react': 1.2.8(react@19.3.1)
+      '@use-gesture/react': 10.3.1(react@19.3.1)
+      colord: 2.14.1
+      dequal: 2.0.3
+      merge-value: 1.0.0
+      react: 19.3.1
+      react-colorful: 5.9.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
+      react-dropzone: 12.1.0(react@19.3.1)
+      v8n: 1.5.1
+      zustand: 3.7.2(react@19.3.1)
+    transitivePeerDependencies:
+      - '@types/react'
+      - '@types/react-dom'
+
   leven@3.1.0: {}
 
   levn@0.4.1:
@@ -21599,6 +21822,11 @@ snapshots:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
 
+  re-resizable@6.11.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   react-aria@3.54.0(@types/react@19.0.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5):
     dependencies:
       '@internationalized/date': 3.12.4
@@ -21652,10 +21880,20 @@ snapshots:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
 
+  react-avatar-editor@16.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   react-colorful@5.9.0(react-dom@19.0.5(react@19.0.5))(react@19.0.5):
     dependencies:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+
+  react-colorful@5.9.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   react-country-flag@3.1.0(react@19.0.5):
     dependencies:
@@ -21695,11 +21933,24 @@ snapshots:
       prop-types: 15.8.1
       react: 19.0.5
 
+  react-dropzone@12.1.0(react@19.3.1):
+    dependencies:
+      attr-accept: 2.2.5
+      file-selector: 0.5.0
+      prop-types: 15.8.1
+      react: 19.3.1
+
   react-error-boundary@6.1.7(@types/react@19.0.5)(react@19.0.5):
     dependencies:
       react: 19.0.5
     optionalDependencies:
       '@types/react': 19.0.5
+
+  react-error-boundary@6.1.7(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   react-fast-compare@3.2.4: {}
 
@@ -21718,6 +21969,11 @@ snapshots:
     dependencies:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
+
+  react-hotkeys-hook@5.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   react-i18next@18.0.1(@types/react@19.3.4)(i18next@27.1.1(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3):
     dependencies:
@@ -21771,6 +22027,24 @@ snapshots:
       html-url-attributes: 3.0.1
       mdast-util-to-hast: 13.2.2
       react: 19.0.5
+      remark-parse: 11.0.0
+      remark-rehype: 11.1.2
+      unified: 11.0.5
+      unist-util-visit: 5.2.0
+      vfile: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
+  react-markdown@10.1.0(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      '@types/react': 19.3.4
+      devlop: 1.1.0
+      hast-util-to-jsx-runtime: 2.3.7
+      html-url-attributes: 3.0.1
+      mdast-util-to-hast: 13.2.2
+      react: 19.3.1
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       unified: 11.0.5
@@ -23141,6 +23415,11 @@ snapshots:
       react: 19.0.5
       react-dom: 19.0.5(react@19.0.5)
 
+  virtua@0.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   vite@8.4.4(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
@@ -23507,5 +23786,9 @@ snapshots:
   zustand@3.7.2(react@19.0.5):
     optionalDependencies:
       react: 19.0.5
+
+  zustand@3.7.2(react@19.3.1):
+    optionalDependencies:
+      react: 19.3.1
 
   zwitch@2.0.4: {}

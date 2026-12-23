@@ -32,6 +32,30 @@ const adminPublicDir =
     path.resolve(process.cwd(), "apps/backend/public"),
   ].find((dir) => existsSync(dir)) ?? path.resolve(process.cwd(), "public")
 
+// O mapa de exports do @lobehub/icons aponta para ficheiros que não existem no
+// pacote (`es/<Icon>/Color.mjs`); os ícones reais vivem em `es/<Icon>/components/`.
+// Apontamos os usados no painel Apps/MCP para os ficheiros reais.
+const lobehubIconsDir =
+  [
+    path.resolve(process.cwd(), "node_modules", "@lobehub", "icons"),
+    path.resolve(process.cwd(), "apps", "backend", "node_modules", "@lobehub", "icons"),
+  ].find((dir) => existsSync(dir)) ?? ""
+
+const lobehubIconAliases: Record<string, string> = lobehubIconsDir
+  ? Object.fromEntries(
+      [
+        ["Claude/Color", "Claude", "Color"],
+        ["Cursor/Mono", "Cursor", "Mono"],
+        ["MCP/Mono", "MCP", "Mono"],
+        ["N8n/Color", "N8n", "Color"],
+        ["OpenAI/Mono", "OpenAI", "Mono"],
+      ].map(([specifier, folder, variant]) => [
+        `@lobehub/icons/es/${specifier}`,
+        path.join(lobehubIconsDir, "es", folder, "components", `${variant}.mjs`),
+      ])
+    )
+  : {}
+
 const dynamicModules: InputConfigModules = [
   {
     resolve: "./src/modules/myshop",
@@ -213,6 +237,9 @@ module.exports = defineConfig({
   admin: {
     vite: () => ({
       publicDir: adminPublicDir,
+      resolve: {
+        alias: lobehubIconAliases,
+      },
       plugins: [
         {
           name: "myshop-admin-design-system",

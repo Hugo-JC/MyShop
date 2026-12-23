@@ -28,6 +28,7 @@
     "@hookform/resolvers": "6.0.0",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@hugeicons/react": "^1.1.11",
+    "@lobehub/icons": "^6.21.0",
     "@medusajs/admin-sdk": "2.24.2",
     "@medusajs/admin-shared": "2.24.2",
     "@medusajs/caching": "2.24.2",

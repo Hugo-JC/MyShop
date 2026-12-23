@@ -25,6 +25,7 @@ import {
   ArrowUpDownIcon,
   ArrowUpRight01Icon,
   BankIcon,
+  CableIcon,
   Calendar03Icon,
   Cancel01Icon,
   ChartDecreaseIcon,
@@ -80,6 +81,7 @@ import {
   PaintBrush01Icon,
   PencilEdit01Icon,
   PencilEdit02Icon,
+  Plug02Icon,
   Redo02Icon,
   RefreshIcon,
   Rocket01Icon,
@@ -105,6 +107,7 @@ import {
   TextItalicIcon,
   Tick02Icon,
   Undo02Icon,
+  UnplugIcon,
   Upload04Icon,
   UserMultiple02Icon,
   ViewIcon,
@@ -271,3 +274,6 @@ export const DragHandle = make(DragDropVerticalIcon, "DragHandle")
 export const TextFont = make(TextFontIcon, "TextFont")
 export const LayoutSection = make(Layout01Icon, "LayoutSection")
 export const UserCircle = make(UserCircleIcon, "UserCircle")
+export const Cable = make(CableIcon, "Cable")
+export const Plug = make(Plug02Icon, "Plug")
+export const Unplug = make(UnplugIcon, "Unplug")
