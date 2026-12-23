@@ -9,9 +9,11 @@ import { isMcpBearerRequest } from "../../../../../../lib/mcp/auth"
 import {
   getMcpPublicUrls,
   MCP_AUTH_CODE_TTL_SECONDS,
+  MCP_SCOPES,
   MCP_SCOPE_LABELS_PT,
   type McpScope,
   parseScopeString,
+  selectMcpScopes,
 } from "../../../../../../lib/mcp/constants"
 import { generateOpaqueToken, hashSha256 } from "../../../../../../lib/mcp/crypto"
 import { isRedirectUriAuthorized, isValidRedirectUri } from "../../../../../../lib/mcp/cimd"
@@ -39,6 +41,7 @@ const ConsentQuerySchema = z.object({
 const ConsentDecisionSchema = z.object({
   decision: z.enum(["approve", "deny"]),
   allowed_store_ids: z.array(z.string().trim().min(1)).default([]),
+  allowed_scopes: z.array(z.enum(MCP_SCOPES)).min(1).optional(),
   client_id: z.string().trim().min(1).max(300).optional(),
   redirect_uri: z.string().trim().min(1).max(500).optional(),
   code_challenge: z.string().trim().min(43).max(128).optional(),
@@ -310,7 +313,17 @@ export async function POST(
     )
   }
 
-  const scopes = parseScopeString(oauthParams.scope)
+  const requestedScopes = parseScopeString(oauthParams.scope)
+  const scopes = selectMcpScopes(
+    requestedScopes,
+    decisionParsed.data.allowed_scopes
+  )
+  if (!scopes) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Selecione pelo menos uma permissao pedida pelo cliente. O MyShop nao pode conceder escopos que o cliente nao solicitou."
+    )
+  }
   const rawCode = generateOpaqueToken("mcac_", 32)
   const codeHash = hashSha256(rawCode)
   const expiresAt = new Date(Date.now() + MCP_AUTH_CODE_TTL_SECONDS * 1000)

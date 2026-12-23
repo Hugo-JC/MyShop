@@ -71,6 +71,9 @@ Quando o lojista liga o ChatGPT ou o Claude ao URL do MCP:
    - Checkboxes das lojas que estão **ativas** na aba **Autorizações MCP** (se nenhuma estiver ativa, mostra aviso com botão para ativar uma loja primeiro).
    - Botões **Autorizar** e **Cancelar**.
 4. Ao autorizar, o browser redireciona de volta ao ChatGPT/Claude com `code` (PKCE `S256`, TTL 60s) e a ligação fica concluída.
+5. O desafio OAuth inicial anuncia os escopos MCP suportados para o cliente os poder solicitar no consentimento. Ligações antigas mantêm as permissões originais: para as atualizar, revoga a sessão em **Autorizações MCP** e volta a ligar o MyShop no cliente de IA.
+
+> **Sem configuração manual:** em clientes com suporte a MCP remoto e OAuth, o MyShop gere as credenciais automaticamente após o login e o consentimento. PAT e ficheiros JSON são apenas para clientes técnicos que não suportam este fluxo; não há instalação automática universal em aplicações móveis, pois cada cliente controla o seu próprio processo para adicionar conectores.
 
 ---
 
