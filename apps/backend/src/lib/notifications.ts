@@ -282,6 +282,7 @@ export async function sendWhatsAppCloudMessage(input: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
   })
 
   if (!response.ok) {
@@ -340,6 +341,7 @@ export async function sendResendEmail(input: {
       html: rendered.html,
       text: rendered.text,
     }),
+    signal: AbortSignal.timeout(15_000),
   })
 
   if (!response.ok) {

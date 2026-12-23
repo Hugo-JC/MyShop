@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "fs/promises"
 import path from "path"
 import {
@@ -5,18 +6,15 @@ import {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
-import { getStorageConfig } from "../../../../lib/env"
+import { getBackendEnv, getStorageConfig } from "../../../../lib/env"
+import {
+  MAX_BANNER_UPLOAD_BYTES,
+  MAX_PRODUCT_UPLOAD_BYTES,
+  validateRasterImageUpload,
+} from "../../../../lib/media-validation"
+import { MYSHOP_MODULE } from "../../../../modules/myshop"
+import MyshopModuleService from "../../../../modules/myshop/service"
 import type { UploadMediaSchema } from "../middlewares"
-
-const ALLOWED_MIME_EXTENSIONS: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/webp": "webp",
-  "image/svg+xml": "svg",
-}
-
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 
 function sanitizeSegment(raw: string): string {
   return raw
@@ -39,6 +37,10 @@ export async function GET(
     endpoint: storage.endpoint ?? null,
     file_url: storage.fileUrl ?? null,
     force_path_style: storage.forcePathStyle,
+    limits: {
+      products_max_bytes: MAX_PRODUCT_UPLOAD_BYTES,
+      banners_max_bytes: MAX_BANNER_UPLOAD_BYTES,
+    },
   })
 }
 
@@ -46,86 +48,131 @@ export async function POST(
   req: AuthenticatedMedusaRequest<UploadMediaSchema>,
   res: MedusaResponse
 ) {
-  const { filename, mime_type: mimeType, content_base64: contentBase64, store_slug: storeSlug, folder } =
-    req.validatedBody
+  const {
+    filename,
+    mime_type: mimeType,
+    content_base64: contentBase64,
+    store_slug: storeSlug,
+    folder,
+  } = req.validatedBody
 
-  const normalizedMime = mimeType.toLowerCase()
-  const ext = ALLOWED_MIME_EXTENSIONS[normalizedMime]
-  if (!ext) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      "Tipo de ficheiro não suportado. Utilize PNG, JPG, WebP ou SVG."
-    )
-  }
-
-  const base64Clean = contentBase64.replace(/^data:[^;]+;base64,/, "").trim()
-  const buffer = Buffer.from(base64Clean, "base64")
-  if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      "O ficheiro excede o limite de 4 MB ou está vazio."
-    )
-  }
-
-  const safeTenant = sanitizeSegment(storeSlug || "shared") || "shared"
   const safeFolder = sanitizeSegment(folder || "brand") || "brand"
-  const safeBaseName =
-    sanitizeSegment(filename.replace(/\.[^.]+$/, "")) || "asset"
-  const objectKey = `myshop/${safeTenant}/${safeFolder}/${Date.now()}-${safeBaseName}.${ext}`
-
-  const storage = getStorageConfig()
-
-  // Prefer Medusa File Service (backed by Backblaze B2 when configured)
-  try {
-    const fileModule = req.scope.resolve(Modules.FILE) as {
-      createFiles: (
-        data:
-          | { filename: string; mimeType: string; content: string }
-          | Array<{ filename: string; mimeType: string; content: string }>
-      ) => Promise<Array<{ id: string; url: string }> | { id: string; url: string }>
-    }
-
-    const result = await fileModule.createFiles({
-      filename: objectKey,
-      mimeType: normalizedMime,
-      content: buffer.toString("binary"),
-    })
-    const uploaded = Array.isArray(result) ? result[0] : result
-    if (uploaded?.url) {
-      return res.status(201).json({
-        ok: true,
-        id: uploaded.id,
-        url: uploaded.url,
-        key: objectKey,
-        provider: storage.provider,
-        bytes: buffer.length,
+  const validated = validateRasterImageUpload({
+    mimeType,
+    contentBase64,
+    folder: safeFolder,
+  })
+  if (!validated.ok) {
+    if (validated.errorCode === "FILE_TOO_LARGE") {
+      return res.status(413).json({
+        type: "payload_too_large",
+        code: "FILE_TOO_LARGE",
+        message: validated.message,
       })
     }
-  } catch {
-    // Fall back to static/local upload directory when file module is unavailable
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, validated.message)
   }
 
-  const staticDir = path.resolve(
-    process.cwd(),
-    "static",
-    "uploads",
-    safeTenant,
-    safeFolder
-  )
-  await fs.mkdir(staticDir, { recursive: true })
-  const localFileName = `${Date.now()}-${safeBaseName}.${ext}`
-  const localFilePath = path.join(staticDir, localFileName)
-  await fs.writeFile(localFilePath, buffer)
+  let safeTenant = "shared"
+  if (storeSlug && storeSlug.trim()) {
+    const normalizedSlug = sanitizeSegment(storeSlug.trim())
+    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+    const stores = await myshopService.listMyshopStores(
+      { slug: normalizedSlug },
+      { take: 1 }
+    )
+    if (stores.length === 0) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Loja '${normalizedSlug}' nao encontrada.`
+      )
+    }
+    safeTenant = normalizedSlug
+  }
 
-  const baseUrl = `${req.protocol}://${req.get("host")}`
-  const url = `${baseUrl}/static/uploads/${safeTenant}/${safeFolder}/${localFileName}`
+  const safeBaseName =
+    sanitizeSegment(filename.replace(/\.[^.]+$/, "")) || "asset"
+  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBaseName}.${validated.ext}`
+  const objectKey = `myshop/${safeTenant}/${safeFolder}/${uniqueName}`
+
+  const env = getBackendEnv()
+  const storage = getStorageConfig()
+
+  if (storage.configured) {
+    try {
+      const fileModule = req.scope.resolve(Modules.FILE) as {
+        createFiles: (
+          data:
+            | { filename: string; mimeType: string; content: string }
+            | Array<{ filename: string; mimeType: string; content: string }>
+        ) => Promise<Array<{ id: string; url: string }> | { id: string; url: string }>
+      }
+
+      const result = await fileModule.createFiles({
+        filename: objectKey,
+        mimeType: validated.mimeType,
+        content: validated.buffer.toString("binary"),
+      })
+      const uploaded = Array.isArray(result) ? result[0] : result
+      if (uploaded?.url) {
+        return res.status(201).json({
+          ok: true,
+          id: uploaded.id,
+          url: uploaded.url,
+          key: objectKey,
+          provider: storage.provider,
+          bytes: validated.buffer.length,
+        })
+      }
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "Servico de armazenamento nao devolveu URL publica."
+      )
+    } catch (error) {
+      if (env.NODE_ENV === "production") {
+        throw new MedusaError(
+          MedusaError.Types.UNEXPECTED_STATE,
+          `Falha ao guardar imagem no armazenamento externo: ${error instanceof Error ? error.message : "erro desconhecido"}`
+        )
+      }
+    }
+  } else if (env.NODE_ENV === "production") {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "Armazenamento externo (B2/S3) nao configurado em producao."
+    )
+  }
+
+  const staticBaseDir = path.resolve(process.cwd(), "static", "uploads")
+  const staticDir = path.resolve(staticBaseDir, safeTenant, safeFolder)
+  if (!staticDir.startsWith(staticBaseDir + path.sep)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Caminho de upload invalido."
+    )
+  }
+
+  await fs.mkdir(staticDir, { recursive: true })
+  const localFilePath = path.resolve(staticDir, uniqueName)
+  if (!localFilePath.startsWith(staticDir + path.sep)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Nome de ficheiro de upload invalido."
+    )
+  }
+
+  await fs.writeFile(localFilePath, validated.buffer)
+
+  const configuredBase = env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "")
+  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${uniqueName}`
+  const url = configuredBase ? `${configuredBase}${relativePath}` : relativePath
 
   return res.status(201).json({
     ok: true,
-    id: localFileName,
+    id: uniqueName,
     url,
-    key: `uploads/${safeTenant}/${safeFolder}/${localFileName}`,
+    key: `uploads/${safeTenant}/${safeFolder}/${uniqueName}`,
     provider: "local",
-    bytes: buffer.length,
+    bytes: validated.buffer.length,
   })
 }

@@ -115,13 +115,13 @@ const MarketsPage = () => {
         ),
       },
       {
-        accessorKey: "tax_rate",
-        header: "IVA / Tributos",
+        accessorKey: "automatic_taxes",
+        header: "Tributos",
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-[var(--fg-base)]">
-            {row.original.tax_rate}%
-          </span>
+          <StatusBadge tone={row.original.automatic_taxes ? "green" : "neutral"}>
+            {row.original.automatic_taxes ? "Automático" : "Manual"}
+          </StatusBadge>
         ),
       },
       {
@@ -193,31 +193,37 @@ const MarketsPage = () => {
           description="Montras e aplicações ligadas ao catálogo"
           noPadding
         >
-          <div className="divide-y divide-[var(--border-base)]">
-            {salesChannels.map((channel) => (
-              <div
-                key={channel.id}
-                className="flex items-center justify-between gap-3 px-5 py-3.5"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
-                    <Store className="h-4 w-4" />
+          {salesChannels.length === 0 ? (
+            <p className="px-5 py-6 text-[13px] text-[var(--fg-subtle)]">
+              Nenhum canal de vendas registado na base de dados.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border-base)]">
+              {salesChannels.map((channel) => (
+                <div
+                  key={channel.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
+                      <Store className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
+                        {channel.name}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--fg-subtle)]">
+                        {channel.description || "Sem descrição"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
-                      {channel.name}
-                    </p>
-                    <p className="truncate text-[12px] text-[var(--fg-subtle)]">
-                      {channel.description}
-                    </p>
-                  </div>
+                  <StatusBadge tone={channel.is_disabled ? "neutral" : "green"}>
+                    {channel.is_disabled ? "Pausado" : "Ativo"}
+                  </StatusBadge>
                 </div>
-                <StatusBadge tone={channel.is_disabled ? "neutral" : "green"}>
-                  {channel.is_disabled ? "Pausado" : "Ativo"}
-                </StatusBadge>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </ResourceCard>
 
         <ResourceCard
@@ -225,31 +231,37 @@ const MarketsPage = () => {
           description="Regras de preço promocionais e B2B por mercado"
           noPadding
         >
-          <div className="divide-y divide-[var(--border-base)]">
-            {priceLists.map((pl) => (
-              <div
-                key={pl.id}
-                className="flex items-center justify-between gap-3 px-5 py-3.5"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
-                    <Tag className="h-4 w-4" />
+          {priceLists.length === 0 ? (
+            <p className="px-5 py-6 text-[13px] text-[var(--fg-subtle)]">
+              Nenhuma lista de preços registada na base de dados.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border-base)]">
+              {priceLists.map((pl) => (
+                <div
+                  key={pl.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-subtle)]">
+                      <Tag className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
+                        {pl.title}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--fg-subtle)]">
+                        {pl.prices_count} preço(s) em {pl.currency_code}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
-                      {pl.title}
-                    </p>
-                    <p className="truncate text-[12px] text-[var(--fg-subtle)]">
-                      {pl.prices_count} preço(s) em {pl.currency_code}
-                    </p>
-                  </div>
+                  <StatusBadge tone={pl.status === "active" ? "green" : "neutral"}>
+                    {pl.status === "active" ? "Ativa" : "Rascunho"}
+                  </StatusBadge>
                 </div>
-                <StatusBadge tone={pl.status === "active" ? "green" : "neutral"}>
-                  {pl.status === "active" ? "Ativa" : "Rascunho"}
-                </StatusBadge>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </ResourceCard>
       </div>
 

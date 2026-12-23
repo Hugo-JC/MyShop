@@ -17,12 +17,12 @@
 
 ## Arquitetura e Rotas Principais
 
-| Rota | Função |
-| :--- | :--- |
-| `/` e `/lndpage` | Landing Page oficial da MyShop Angola (vantagens, simulador de impacto em Kz, planos, FAQ e formulário de adesão). |
-| `/{slug-da-loja}/{país}` | Storefront público da loja do comerciante (ex: `/flagship-store/dk`, `/aurora-cove/dk`, `/atelier-nord/dk` ou qualquer loja criada no Admin). |
-| `/{slug-inexistente}` ou `/myshop` | Página dedicada **"Esta loja não existe"** (`HTTP 404`) com explicação clara e CTA para regressar à Landing Page (`/`). |
-| `http://localhost:9000/app` | Painel Administrativo Medusa com módulo de gestão de lojas, criação/edição de slugs, sincronização e Estúdio de Temas. |
+| Rota                               | Função                                                                                                                                        |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/` e `/lndpage`                   | Landing Page oficial da MyShop Angola (vantagens, simulador de impacto em Kz, planos, FAQ e formulário de adesão).                            |
+| `/{slug-da-loja}/{país}`           | Storefront público da loja do comerciante (ex: `/flagship-store/dk`, `/aurora-cove/dk`, `/atelier-nord/dk` ou qualquer loja criada no Admin). |
+| `/{slug-inexistente}` ou `/myshop` | Página dedicada **"Esta loja não existe"** (`HTTP 404`) com explicação clara e CTA para regressar à Landing Page (`/`).                       |
+| `http://localhost:9000/app`        | Painel Administrativo Medusa com módulo de gestão de lojas, criação/edição de slugs, sincronização e Estúdio de Temas.                        |
 
 ### Regras de Tenancy, Slugs e Isolamento
 

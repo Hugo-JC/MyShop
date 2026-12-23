@@ -19,7 +19,7 @@ export async function POST(
     gpoPaymentMethod: env.APPYPAY_GPO_PAYMENT_METHOD,
     refPaymentMethod: env.APPYPAY_REF_PAYMENT_METHOD,
     entity: env.APPYPAY_ENTITY,
-    allowSimulation: true,
+    allowSimulation: env.NODE_ENV !== "production",
   })
 
   try {

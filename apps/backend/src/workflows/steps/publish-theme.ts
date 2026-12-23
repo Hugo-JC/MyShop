@@ -13,6 +13,7 @@ import MyshopModuleService from "../../modules/myshop/service"
 type PublishThemeInput = {
   store_id: string
   published_by: string
+  expected_revision?: number
 }
 
 export const publishThemeStep = createStep(
@@ -48,6 +49,15 @@ export const publishThemeStep = createStep(
     }
 
     const current = installations[0]
+    if (
+      typeof input.expected_revision === "number" &&
+      (current.published_revision || 0) !== input.expected_revision
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.CONFLICT,
+        `Conflito de revisao: esperado ${input.expected_revision}, mas a revisao atual e ${current.published_revision || 0}.`
+      )
+    }
     const validation = validateMindshopTheme(
       current.draft_settings_json,
       current.draft_sections_json

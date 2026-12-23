@@ -162,6 +162,20 @@ export async function GET(
     )
   }
 
+  if (publishableChannelId && publishableChannelId !== salesChannelId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Chave publica nao pertence ao canal de vendas desta loja."
+    )
+  }
+
+  const tenantFromHeader = Boolean(
+    req.headers["x-myshop-tenant"] || req.headers["x-mystore-tenant"]
+  )
+  const cacheControl = tenantFromHeader
+    ? "private, max-age=30"
+    : "public, max-age=30, stale-while-revalidate=60"
+
   let currencyCode = validated.currency_code
     ? validated.currency_code.toLowerCase()
     : null
@@ -194,10 +208,8 @@ export async function GET(
   }>(cacheKey)
 
   if (cached) {
-    res.setHeader(
-      "Cache-Control",
-      "public, max-age=30, stale-while-revalidate=60"
-    )
+    res.setHeader("Vary", "Host, x-myshop-tenant, x-mystore-tenant")
+    res.setHeader("Cache-Control", cacheControl)
     res.setHeader("X-Cache", "HIT")
     return res.status(200).json(cached)
   }
@@ -206,7 +218,8 @@ export async function GET(
     status: "published",
   }
   if (validated.q) {
-    filters.title = { $ilike: `%${validated.q}%` }
+    const escapedQuery = validated.q.replace(/[\\%_]/g, "\\$&")
+    filters.title = { $ilike: `%${escapedQuery}%` }
   }
   if (salesChannelId) {
     filters.sales_channels = { id: salesChannelId }
@@ -296,10 +309,8 @@ export async function GET(
   }
 
   await setCachedJson(cacheKey, payload, CATALOG_CACHE_TTL_SECONDS)
-  res.setHeader(
-    "Cache-Control",
-    "public, max-age=30, stale-while-revalidate=60"
-  )
+  res.setHeader("Vary", "Host, x-myshop-tenant, x-mystore-tenant")
+  res.setHeader("Cache-Control", cacheControl)
   res.setHeader("X-Cache", "MISS")
   return res.status(200).json(payload)
 }

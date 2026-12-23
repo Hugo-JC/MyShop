@@ -26,7 +26,7 @@ export async function POST(
       theme_id: themeId,
       release_status: "published",
     },
-    { order: { version: "DESC" }, take: 5 }
+    { order: { version: "DESC" }, take: 25 }
   )
 
   if (releases.length === 0) {
@@ -36,7 +36,17 @@ export async function POST(
     )
   }
 
-  const chosenVersion = requestedVersion || releases[0].version
+  let chosenVersion = releases[0].version
+  if (requestedVersion) {
+    const matched = releases.find((r) => r.version === requestedVersion)
+    if (!matched) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Versao '${requestedVersion}' do tema '${themeId}' nao esta publicada.`
+      )
+    }
+    chosenVersion = matched.version
+  }
   const actorId = req.auth_context?.actor_id || "admin"
   const catalogEntry = getMarketplaceEntry(themeId)
 

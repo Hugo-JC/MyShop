@@ -9,6 +9,7 @@ export type OverviewMetrics = {
   orders_total: number
   gross_revenue_aoa: number
   products_total: number
+  published_products_total?: number
 }
 
 export type OverviewOrderRow = {
@@ -37,6 +38,7 @@ export type OverviewChecklistItem = {
 }
 
 export type OverviewResponse = {
+  active_store_id?: string | null
   metrics: OverviewMetrics
   stores: {
     id: string
@@ -44,6 +46,7 @@ export type OverviewResponse = {
     slug: string
     status: "active" | "suspended"
     primary_domain: string
+    sales_channel_id?: string | null
     default_country_code: string
     theme_id: string | null
     theme_version: string | null
@@ -74,6 +77,8 @@ export type ProductItem = {
   description: string
   status: "published" | "draft" | "proposed" | "rejected"
   thumbnail: string | null
+  images?: string[]
+  video_urls?: string[]
   vendor: string
   product_type: string
   collection_id?: string | null
@@ -103,6 +108,7 @@ export type CollectionItem = {
 
 export type InventoryRow = {
   id: string
+  location_id?: string | null
   sku: string
   product_title: string
   variant_title: string
@@ -112,6 +118,82 @@ export type InventoryRow = {
   incoming: number
   on_hand: number
   updated_at: string
+}
+
+export type AnalyticsRangeKey = "today" | "7d" | "30d"
+
+export type AnalyticsResponse = {
+  store: {
+    id: string
+    name: string
+    slug: string
+    status: "active" | "suspended"
+    primary_domain: string
+    sales_channel_id: string | null
+  } | null
+  scope: "store" | "all"
+  truncated?: boolean
+  range: AnalyticsRangeKey
+  currency: string
+  has_data: boolean
+  available_currencies: string[]
+  summary: {
+    gross_sales: number
+    discounts: number
+    refunds: number
+    net_sales: number
+    shipping: number
+    taxes: number
+    total_sales: number
+    avg_order_value: number
+    orders_count: number
+    valid_orders_count: number
+    canceled_orders_count: number
+    paid_orders_count: number
+    payment_rate: number
+  }
+  previous_summary: {
+    gross_sales: number
+    discounts: number
+    refunds: number
+    net_sales: number
+    shipping: number
+    taxes: number
+    total_sales: number
+    avg_order_value: number
+    orders_count: number
+    valid_orders_count: number
+    canceled_orders_count: number
+    paid_orders_count: number
+    payment_rate: number
+  }
+  deltas: {
+    gross_sales_pct: number | null
+    avg_order_value_pct: number | null
+    orders_count_pct: number | null
+    payment_rate_pts: number | null
+  }
+  series: Array<{
+    key: string
+    label: string
+    atual: number
+    anterior: number
+    orders_atual: number
+    orders_anterior: number
+  }>
+  channels: Array<{
+    id: string
+    label: string
+    detail: string
+    orders_count: number
+    total: number
+  }>
+  top_products: Array<{
+    id: string
+    title: string
+    units: number
+    revenue: number
+  }>
 }
 
 export type DraftOrderItem = {

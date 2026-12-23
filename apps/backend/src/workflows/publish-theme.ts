@@ -4,6 +4,7 @@ import { publishThemeStep } from "./steps/publish-theme"
 export type PublishThemeInput = {
   store_id: string
   published_by: string
+  expected_revision?: number
 }
 
 export const publishThemeWorkflow = createWorkflow(

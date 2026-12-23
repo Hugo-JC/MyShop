@@ -4,7 +4,8 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import type { OrderNotificationData } from "../lib/notifications"
-import { enqueueBackgroundJob } from "../lib/queue"
+import { MYSHOP_MODULE } from "../modules/myshop"
+import MyshopModuleService from "../modules/myshop/service"
 
 type OrderEventPayload = {
   id?: string
@@ -49,6 +50,7 @@ export default async function orderNotificationsHandler({
           email?: string | null
           total?: number
           currency_code?: string
+          sales_channel_id?: string | null
           shipping_address?: {
             first_name?: string | null
             last_name?: string | null
@@ -87,10 +89,22 @@ export default async function orderNotificationsHandler({
           ? "payment-reference"
           : "order-confirmation"
 
+    let storeName = "MyShop"
+    if (order.sales_channel_id) {
+      const myshopService = container.resolve<MyshopModuleService>(MYSHOP_MODULE)
+      const stores = await myshopService.listMyshopStores(
+        { sales_channel_id: order.sales_channel_id },
+        { take: 1 }
+      )
+      if (stores[0]?.name) {
+        storeName = stores[0].name
+      }
+    }
+
     const payloadData: OrderNotificationData = {
       orderId: order.id,
       displayId: order.display_id,
-      storeName: "MyShop",
+      storeName,
       customerName: customerName || "Cliente",
       totalAmount: Number(order.total ?? 0),
       currencyCode: order.currency_code || "aoa",
@@ -130,12 +144,6 @@ export default async function orderNotificationsHandler({
         })
     }
 
-    await enqueueBackgroundJob("cart-recovery", `notify:${template}`, {
-      orderId: order.id,
-      event: name,
-      whatsappSent: Boolean(phone),
-      emailSent: Boolean(order.email),
-    })
   } catch (error) {
     logger.warn(
       `Order notifications subscriber skipped for ${orderId}: ${error instanceof Error ? error.message : String(error)}`
@@ -144,5 +152,10 @@ export default async function orderNotificationsHandler({
 }
 
 export const config: SubscriberConfig = {
-  event: ["order.placed", "order.fulfillment_created", "payment.captured"],
+  event: [
+    "order.placed",
+    "order.fulfillment_created",
+    "shipment.created",
+    "payment.captured",
+  ],
 }

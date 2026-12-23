@@ -268,6 +268,7 @@ export class AppyPayClient {
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: form.toString(),
+      signal: AbortSignal.timeout(15_000),
     })
 
     if (!response.ok) {
@@ -350,7 +351,7 @@ export class AppyPayClient {
 
       return {
         id: simId,
-        status: input.method === "GPO" ? "Pending" : "Pending",
+        status: "Pending",
         amount,
         currency: normalizedCurrency,
         merchantTransactionId,
@@ -398,6 +399,7 @@ export class AppyPayClient {
         Accept: "application/json",
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
     })
 
     if (!response.ok) {
@@ -421,6 +423,12 @@ export class AppyPayClient {
       }
     } | undefined)?.reference
 
+    if (input.method === "REF" && !refData?.referenceNumber) {
+      throw new Error(
+        "AppyPay nao devolveu referenceNumber valido para o Pagamento por Referencia."
+      )
+    }
+
     return {
       id: String(json.id || merchantTransactionId),
       status: responseStatus,
@@ -431,14 +439,12 @@ export class AppyPayClient {
       mode: "live",
       phoneMasked,
       reference:
-        input.method === "REF"
+        input.method === "REF" && refData?.referenceNumber
           ? {
-              entity: refData?.entity || entity,
-              referenceNumber:
-                refData?.referenceNumber ||
-                generateDeterministicAppyPayReference(input.sessionId),
+              entity: refData.entity || entity,
+              referenceNumber: refData.referenceNumber,
               expiresAt:
-                refData?.dueDate ||
+                refData.dueDate ||
                 new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
             }
           : undefined,
@@ -459,6 +465,7 @@ export class AppyPayClient {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
     })
 
     if (!response.ok) {

@@ -4,7 +4,7 @@ import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
 import { AlertCircle, AlertTriangle, Boxes, Check, PackagePlus } from "../../components/icons"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { DataTable } from "../../components/shared/data-table"
@@ -32,7 +32,13 @@ import {
 } from "../../components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs"
 import { Textarea } from "../../components/ui/textarea"
+import {
+  readActiveStoreId,
+  subscribeActiveStoreChange,
+} from "../../lib/active-store"
 import { adminApi } from "../../lib/admin-api"
+import { sdk } from "../../lib/client"
+import type { AdminMystoreStore } from "../../lib/design-tokens"
 import {
   LOW_STOCK_THRESHOLD,
   getStockLevel,
@@ -65,10 +71,50 @@ const CatalogStudioPage = () => {
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState<"product" | "inventory">("product")
   const [images, setImages] = useState<string[]>([])
-  const [channels, setChannels] = useState<string[]>(["Loja Virtual"])
+  const [videoUrls, setVideoUrls] = useState<string[]>([])
+  const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
+    readActiveStoreId()
+  )
+  const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([])
   const [invSearch, setInvSearch] = useState("")
   const [invStockFilter, setInvStockFilter] = useState<"all" | "low" | "ok">("all")
   const [draftOnHand, setDraftOnHand] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    return subscribeActiveStoreChange((nextStoreId) => {
+      setActiveStoreIdState(nextStoreId)
+    })
+  }, [])
+
+  const { data: storesData } = useQuery({
+    queryKey: ["mystore-stores"],
+    queryFn: () =>
+      sdk.client.fetch<{ stores: AdminMystoreStore[] }>("/admin/mystore/stores"),
+  })
+
+  const { data: marketsData } = useQuery({
+    queryKey: ["polaris-markets"],
+    queryFn: () => adminApi.getMarketsData(),
+  })
+
+  const activeStore = useMemo(() => {
+    const stores = storesData?.stores ?? []
+    return stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
+  }, [storesData?.stores, activeStoreId])
+
+  const salesChannels = useMemo(
+    () => (marketsData?.salesChannels ?? []).filter((sc) => !sc.is_disabled),
+    [marketsData?.salesChannels]
+  )
+
+  useEffect(() => {
+    if (selectedChannelIds.length > 0) return
+    if (activeStore?.sales_channel_id) {
+      setSelectedChannelIds([activeStore.sales_channel_id])
+    } else if (salesChannels[0]?.id) {
+      setSelectedChannelIds([salesChannels[0].id])
+    }
+  }, [activeStore?.sales_channel_id, salesChannels, selectedChannelIds.length])
 
   const {
     register,
@@ -83,16 +129,16 @@ const CatalogStudioPage = () => {
       title: "",
       description: "",
       status: "published",
-      vendor: "Atelier Luanda",
-      product_type: "Vestuário",
-      collection_title: "Coleção Luanda",
-      tagsRaw: "angola, premium",
-      price_aoa: 24500,
-      compare_at_aoa: 29000,
-      cost_aoa: 13000,
-      sku: "LU-NEW-001",
-      inventory_quantity: 25,
-      weight_grams: 350,
+      vendor: "",
+      product_type: "",
+      collection_title: "",
+      tagsRaw: "",
+      price_aoa: 0,
+      compare_at_aoa: 0,
+      cost_aoa: 0,
+      sku: "",
+      inventory_quantity: 0,
+      weight_grams: 0,
       seo_title: "",
       seo_description: "",
     },
@@ -109,14 +155,19 @@ const CatalogStudioPage = () => {
   })
 
   const createProductMutation = useMutation({
-    mutationFn: (values: ProductFormValues) =>
-      adminApi.createProduct({
+    mutationFn: (values: ProductFormValues) => {
+      const selectedChannelNames = salesChannels
+        .filter((sc) => selectedChannelIds.includes(sc.id))
+        .map((sc) => sc.name)
+      return adminApi.createProduct({
         title: values.title,
         description: values.description || "",
         status: values.status,
         thumbnail: images[0] ?? null,
-        vendor: values.vendor || "Atelier Luanda",
-        product_type: values.product_type || "Geral",
+        images,
+        video_urls: videoUrls,
+        vendor: values.vendor || "",
+        product_type: values.product_type || "",
         collection_title: values.collection_title || null,
         tags: (values.tagsRaw || "")
           .split(",")
@@ -128,35 +179,42 @@ const CatalogStudioPage = () => {
         sku: values.sku,
         inventory_quantity: values.inventory_quantity,
         weight_grams: values.weight_grams,
-        sales_channels: channels,
+        sales_channels: selectedChannelNames,
+        sales_channel_ids: selectedChannelIds,
         seo_title: values.seo_title || values.title,
         seo_description: values.seo_description || values.description || "",
-      }),
+      })
+    },
     onSuccess: (created) => {
       toast.success(`Produto "${created.title}" guardado com sucesso.`)
       reset()
       setImages([])
+      setVideoUrls([])
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+      queryClient.invalidateQueries({ queryKey: ["mystore-admin-analytics"] })
     },
-    onError: () => {
-      toast.error("Não foi possível guardar o produto.")
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível guardar o produto.")
     },
   })
 
   const updateInventoryMutation = useMutation({
     mutationFn: ({
       id,
+      locationId,
       onHand,
     }: {
       id: string
+      locationId?: string | null
       onHand: number
       committed: number
       productTitle: string
-    }) => adminApi.updateInventoryOnHand(id, onHand),
+    }) => adminApi.updateInventoryOnHand(id, onHand, locationId),
     onSuccess: (_data, vars) => {
+      const rowKey = `${vars.id}:${vars.locationId ?? "default"}`
       setDraftOnHand((prev) => {
         const next = { ...prev }
-        delete next[vars.id]
+        delete next[rowKey]
         return next
       })
       const nextAvailable = Math.max(0, vars.onHand - vars.committed)
@@ -172,6 +230,9 @@ const CatalogStudioPage = () => {
         toast.success("Estoque atualizado.")
       }
       queryClient.invalidateQueries({ queryKey: ["polaris-inventory"] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível atualizar o estoque.")
     },
   })
 
@@ -286,7 +347,8 @@ const CatalogStudioPage = () => {
         header: "Em estoque",
         meta: { align: "right" },
         cell: ({ row }) => {
-          const val = draftOnHand[row.original.id] ?? row.original.on_hand
+          const rowKey = `${row.original.id}:${row.original.location_id ?? "default"}`
+          const val = draftOnHand[rowKey] ?? row.original.on_hand
           const changed = val !== row.original.on_hand
           const previewAvailable = Math.max(0, val - row.original.committed)
           const previewLevel = getStockLevel(previewAvailable, LOW_STOCK_THRESHOLD)
@@ -300,7 +362,7 @@ const CatalogStudioPage = () => {
                 onChange={(e) =>
                   setDraftOnHand((prev) => ({
                     ...prev,
-                    [row.original.id]: Number(e.target.value),
+                    [rowKey]: Number(e.target.value),
                   }))
                 }
                 className={cn(
@@ -318,6 +380,7 @@ const CatalogStudioPage = () => {
                   onClick={() =>
                     updateInventoryMutation.mutate({
                       id: row.original.id,
+                      locationId: row.original.location_id,
                       onHand: val,
                       committed: row.original.committed,
                       productTitle: row.original.product_title,
@@ -336,9 +399,11 @@ const CatalogStudioPage = () => {
     [draftOnHand, updateInventoryMutation]
   )
 
-  const toggleChannel = (name: string) => {
-    setChannels((prev) =>
-      prev.includes(name) ? prev.filter((c) => c !== name) : [...prev, name]
+  const toggleChannel = (channelId: string) => {
+    setSelectedChannelIds((prev) =>
+      prev.includes(channelId)
+        ? prev.filter((c) => c !== channelId)
+        : [...prev, channelId]
     )
   }
 
@@ -430,7 +495,15 @@ const CatalogStudioPage = () => {
               </ResourceCard>
 
               <ResourceCard title="Mídia">
-                <MediaDropzone images={images} onChange={setImages} />
+                <MediaDropzone
+                  images={images}
+                  onChange={setImages}
+                  storeSlug={activeStore?.slug}
+                  folder="products"
+                  preset="product"
+                  videoUrls={videoUrls}
+                  onVideoUrlsChange={setVideoUrls}
+                />
               </ResourceCard>
 
               <ResourceCard title="Preços (AOA)">
@@ -528,7 +601,7 @@ const CatalogStudioPage = () => {
                 <div className="flex flex-col gap-4">
                   <div className="rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] p-3.5">
                     <p className="text-[12px] text-[var(--myshop-success)]">
-                      myshop.ao &gt; products &gt;{" "}
+                      {activeStore?.primary_domain || "a-sua-loja.ao"} &gt; products &gt;{" "}
                       {(watched.title || "novo-produto")
                         .toLowerCase()
                         .replace(/[^a-z0-9]+/g, "-")}
@@ -590,20 +663,26 @@ const CatalogStudioPage = () => {
               </ResourceCard>
 
               <ResourceCard title="Publicação (Canais de vendas)">
-                <div className="flex flex-col gap-2.5">
-                  {["Loja Virtual", "Catálogo WhatsApp", "App Mobile"].map((ch) => (
-                    <label
-                      key={ch}
-                      className="flex items-center gap-2.5 text-[13px] text-[var(--fg-base)] cursor-pointer"
-                    >
-                      <Checkbox
-                        checked={channels.includes(ch)}
-                        onCheckedChange={() => toggleChannel(ch)}
-                      />
-                      <span>{ch}</span>
-                    </label>
-                  ))}
-                </div>
+                {salesChannels.length === 0 ? (
+                  <p className="text-[12.5px] text-[var(--fg-subtle)]">
+                    Nenhum canal de vendas ativo encontrado na base de dados.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {salesChannels.map((ch) => (
+                      <label
+                        key={ch.id}
+                        className="flex items-center gap-2.5 text-[13px] text-[var(--fg-base)] cursor-pointer"
+                      >
+                        <Checkbox
+                          checked={selectedChannelIds.includes(ch.id)}
+                          onCheckedChange={() => toggleChannel(ch.id)}
+                        />
+                        <span>{ch.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </ResourceCard>
 
               <ResourceCard title="Organização de produtos">

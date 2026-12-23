@@ -16,6 +16,18 @@ export const ListStoresQuerySchema = z.object({
 })
 export type ListStoresQuerySchema = z.infer<typeof ListStoresQuerySchema>
 
+export const OverviewQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128).optional(),
+})
+export type OverviewQuerySchema = z.infer<typeof OverviewQuerySchema>
+
+export const AnalyticsQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128).optional(),
+  range: z.enum(["today", "7d", "30d"]).optional(),
+  currency: z.string().trim().min(3).max(3).transform((v) => v.toUpperCase()).optional(),
+})
+export type AnalyticsQuerySchema = z.infer<typeof AnalyticsQuerySchema>
+
 export const ListStorePublicationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional(),
   offset: z.coerce.number().int().min(0).optional(),
@@ -56,7 +68,16 @@ export const ProvisionStoreSchema = z.object({
       }
     })
     .transform((val) => val.toLowerCase()),
-  primary_domain: z.string().trim().min(3).max(120),
+  primary_domain: z
+    .string()
+    .trim()
+    .min(3)
+    .max(120)
+    .regex(
+      /^(?=.{1,120}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/,
+      "Dominio principal invalido (use apenas hostname, sem http:// ou caminhos)."
+    )
+    .transform((val) => val.toLowerCase()),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
   medusa_store_id: z.string().trim().optional(),
@@ -98,7 +119,17 @@ export const UpdateStoreSchema = z.object({
     })
     .transform((val) => val.toLowerCase())
     .optional(),
-  primary_domain: z.string().trim().min(3).max(120).optional(),
+  primary_domain: z
+    .string()
+    .trim()
+    .min(3)
+    .max(120)
+    .regex(
+      /^(?=.{1,120}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/,
+      "Dominio principal invalido (use apenas hostname, sem http:// ou caminhos)."
+    )
+    .transform((val) => val.toLowerCase())
+    .optional(),
   default_country_code: z
     .string()
     .trim()
@@ -164,7 +195,7 @@ export const UploadMediaSchema = z.object({
   mime_type: z.string().trim().min(3).max(80),
   content_base64: z.string().min(4).max(6_500_000),
   store_slug: z.string().trim().max(64).optional(),
-  folder: z.enum(["brand", "hero", "editorial", "themes"]).optional(),
+  folder: z.enum(["products", "brand", "hero", "editorial", "themes"]).optional(),
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
 
@@ -177,6 +208,16 @@ export const MarketplaceApplySchema = z.object({
 export type MarketplaceApplySchema = z.infer<typeof MarketplaceApplySchema>
 
 export const adminMystoreMiddlewares: MiddlewareRoute[] = [
+  {
+    matcher: "/admin/mystore/overview",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(OverviewQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/analytics",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(AnalyticsQuerySchema, {})],
+  },
   {
     matcher: "/admin/mystore/stores",
     method: "GET",

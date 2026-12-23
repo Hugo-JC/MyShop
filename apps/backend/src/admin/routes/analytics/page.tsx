@@ -1,7 +1,13 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3, Download, TrendingDown, TrendingUp } from "../../components/icons"
-import { useMemo, useState } from "react"
+import {
+  AlertCircle,
+  BarChart3,
+  Download,
+  TrendingDown,
+  TrendingUp,
+} from "../../components/icons"
+import { useEffect, useState } from "react"
 import {
   Area,
   AreaChart,
@@ -22,106 +28,174 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select"
+import { Skeleton } from "../../components/ui/skeleton"
+import {
+  readActiveStoreId,
+  setActiveStoreId,
+  subscribeActiveStoreChange,
+} from "../../lib/active-store"
 import { adminApi } from "../../lib/admin-api"
+import { sdk } from "../../lib/client"
+import type { AdminMystoreStore } from "../../lib/design-tokens"
+import type { AnalyticsRangeKey } from "../../lib/types"
 import { formatAoa, formatPercent } from "../../lib/utils"
 
-type DateRangeKey = "today" | "7d" | "30d"
+const ALL_STORES_VALUE = "all"
+
+function csvSafeCell(value: string | number): string {
+  const str = String(value)
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`
+  }
+  return safe
+}
+
+function renderPercentDelta(delta: number | null | undefined, suffix = "%") {
+  if (delta === null || delta === undefined) {
+    return (
+      <span className="text-[12px] font-medium text-[var(--fg-muted)]">
+        Sem base no período anterior
+      </span>
+    )
+  }
+  if (delta === 0) {
+    return (
+      <span className="text-[12px] font-medium text-[var(--fg-muted)]">
+        Estável (0{suffix})
+      </span>
+    )
+  }
+  const positive = delta > 0
+  const formatted = `${positive ? "+" : ""}${delta.toFixed(1).replace(".", ",")}${suffix}`
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[12px] font-medium ${
+        positive ? "text-[var(--myshop-success)]" : "text-[var(--myshop-danger)]"
+      }`}
+    >
+      {positive ? (
+        <TrendingUp className="h-3 w-3" />
+      ) : (
+        <TrendingDown className="h-3 w-3" />
+      )}
+      {formatted}
+    </span>
+  )
+}
 
 const AnalyticsPage = () => {
-  const [range, setRange] = useState<DateRangeKey>("30d")
+  const [range, setRange] = useState<AnalyticsRangeKey>("30d")
   const [currency, setCurrency] = useState<"AOA" | "EUR">("AOA")
-
-  const { data: ordersRes } = useQuery({
-    queryKey: ["polaris-analytics-orders"],
-    queryFn: () => adminApi.listOrders(),
+  const [selectedStoreId, setSelectedStoreId] = useState<string>(() => {
+    const saved = readActiveStoreId()
+    return saved || ALL_STORES_VALUE
   })
 
-  const { data: productsRes } = useQuery({
-    queryKey: ["polaris-analytics-products"],
-    queryFn: () => adminApi.listProducts(),
+  useEffect(() => {
+    return subscribeActiveStoreChange((nextStoreId) => {
+      setSelectedStoreId(nextStoreId || ALL_STORES_VALUE)
+    })
+  }, [])
+
+  const { data: storesData } = useQuery({
+    queryKey: ["mystore-stores"],
+    queryFn: () =>
+      sdk.client.fetch<{ stores: AdminMystoreStore[] }>("/admin/mystore/stores"),
   })
 
-  const orders = ordersRes?.orders ?? []
-  const products = productsRes?.products ?? []
-  const fxFactor = currency === "EUR" ? 0.001 : 1
+  const stores = storesData?.stores ?? []
+  const effectiveStoreId =
+    selectedStoreId === ALL_STORES_VALUE
+      ? undefined
+      : stores.length === 0 || stores.some((s) => s.id === selectedStoreId)
+        ? selectedStoreId
+        : undefined
 
-  const summary = useMemo(() => {
-    const valid = orders.filter((o) => o.status !== "canceled")
-    const canceled = orders.filter((o) => o.status === "canceled")
+  const {
+    data: analytics,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [
+      "mystore-admin-analytics",
+      effectiveStoreId ?? ALL_STORES_VALUE,
+      range,
+      currency,
+    ],
+    queryFn: () =>
+      adminApi.getAnalytics({
+        storeId: effectiveStoreId,
+        range,
+        currency,
+      }),
+    refetchInterval: 30_000,
+  })
 
-    const grossSales =
-      valid.reduce((acc, o) => acc + Number(o.total || 0), 0) * fxFactor
-    const discounts = Math.round(grossSales * 0.06)
-    const refunds =
-      canceled.reduce((acc, o) => acc + Number(o.total || 0), 0) * fxFactor
-    const netSales = Math.max(0, grossSales - discounts - refunds)
-    const shipping = valid.length * 2500 * fxFactor
-    const taxes = Math.round(netSales * 0.14)
-    const totalSales = netSales + shipping + taxes
-    const avgOrderValue = valid.length > 0 ? totalSales / valid.length : 0
-    const paidCount = valid.filter((o) => o.payment_status === "captured").length
-    const conversionRate =
-      orders.length > 0 ? (paidCount / orders.length) * 100 : 0
+  const summary = analytics?.summary ?? {
+    gross_sales: 0,
+    discounts: 0,
+    refunds: 0,
+    net_sales: 0,
+    shipping: 0,
+    taxes: 0,
+    total_sales: 0,
+    avg_order_value: 0,
+    orders_count: 0,
+    valid_orders_count: 0,
+    canceled_orders_count: 0,
+    paid_orders_count: 0,
+    payment_rate: 0,
+  }
+  const deltas = analytics?.deltas ?? {
+    gross_sales_pct: null,
+    avg_order_value_pct: null,
+    orders_count_pct: null,
+    payment_rate_pts: null,
+  }
+  const seriesData = analytics?.series ?? []
+  const channels = analytics?.channels ?? []
+  const topProducts = analytics?.top_products ?? []
+  const hasChartSales = seriesData.some(
+    (point) => point.atual > 0 || point.anterior > 0
+  )
+  const yAxisDomain: [number, number] | [number, "auto"] = hasChartSales
+    ? [0, "auto"]
+    : [0, 1000]
 
-    return {
-      grossSales,
-      discounts,
-      refunds,
-      netSales,
-      shipping,
-      taxes,
-      totalSales,
-      avgOrderValue,
-      ordersCount: orders.length,
-      conversionRate,
-    }
-  }, [orders, fxFactor])
-
-  const seriesData = useMemo(() => {
-    const labels =
-      range === "today"
-        ? ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"]
-        : range === "7d"
-          ? ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
-          : ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Atual"]
-
-    const base = Math.max(summary.totalSales / labels.length, 15000 * fxFactor)
-    const weights = [0.72, 0.95, 0.84, 1.18, 1.05, 1.32, 1.12]
-    const prevWeights = [0.65, 0.82, 0.78, 0.96, 0.92, 1.05, 0.98]
-
-    return labels.map((label, idx) => ({
-      label,
-      atual: Math.round(base * (weights[idx % weights.length] ?? 1)),
-      anterior: Math.round(base * (prevWeights[idx % prevWeights.length] ?? 0.9)),
-    }))
-  }, [range, summary.totalSales, fxFactor])
-
-  const topProducts = useMemo(() => {
-    return products.slice(0, 4).map((p, index) => ({
-      id: p.id,
-      title: p.title,
-      units: Math.max(1, 14 - index * 3),
-      revenue: p.price_aoa * Math.max(1, 14 - index * 3) * fxFactor,
-    }))
-  }, [products, fxFactor])
+  const activeStoreName =
+    analytics?.store?.name ??
+    (effectiveStoreId
+      ? stores.find((s) => s.id === effectiveStoreId)?.name ?? "Loja selecionada"
+      : "Todas as lojas")
 
   const exportCsv = () => {
-    const rows = [
-      ["Indicador", "Valor"],
-      ["Vendas brutas", String(summary.grossSales)],
-      ["Descontos", String(-summary.discounts)],
-      ["Devolucoes", String(-summary.refunds)],
-      ["Vendas liquidas", String(summary.netSales)],
-      ["Frete", String(summary.shipping)],
-      ["Tributos IVA 14%", String(summary.taxes)],
-      ["Total de vendas", String(summary.totalSales)],
+    const storeSlug = analytics?.store?.slug ?? "todas-lojas"
+    const rows: Array<[string, string | number]> = [
+      ["Loja", activeStoreName],
+      ["Período", range],
+      ["Moeda", currency],
+      ["Vendas brutas", summary.gross_sales],
+      ["Descontos", -summary.discounts],
+      ["Devoluções e cancelamentos", -summary.refunds],
+      ["Vendas líquidas", summary.net_sales],
+      ["Cobranças de frete", summary.shipping],
+      ["Tributos", summary.taxes],
+      ["Total de vendas", summary.total_sales],
+      ["Pedidos", summary.orders_count],
+      ["Valor médio do pedido", summary.avg_order_value],
+      ["Taxa de pagamento (%)", summary.payment_rate],
     ]
-    const csv = rows.map((r) => r.join(",")).join("\n")
+    const csv = rows
+      .map((r) => `${csvSafeCell(r[0])},${csvSafeCell(r[1])}`)
+      .join("\n")
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `myshop-analises-${range}.csv`
+    a.download = `myshop-analises-${storeSlug}-${range}-${currency.toLowerCase()}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -130,15 +204,43 @@ const AnalyticsPage = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Análise"
-        subtitle="Desempenho comercial, detalhamento contabilístico e vendas por canal."
+        subtitle={`Dados reais da base de dados · ${activeStoreName}.`}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
+            {stores.length > 0 && (
+              <div className="w-48">
+                <Select
+                  value={effectiveStoreId ?? ALL_STORES_VALUE}
+                  onValueChange={(value) => {
+                    setSelectedStoreId(value)
+                    if (value === ALL_STORES_VALUE) {
+                      setActiveStoreId("")
+                    } else {
+                      setActiveStoreId(value)
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label="Filtrar análise por loja">
+                    <SelectValue placeholder="Todas as lojas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_STORES_VALUE}>Todas as lojas</SelectItem>
+                    {stores.map((store) => (
+                      <SelectItem key={store.id} value={store.id}>
+                        {store.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="w-40">
               <Select
                 value={range}
-                onValueChange={(v) => setRange(v as DateRangeKey)}
+                onValueChange={(v) => setRange(v as AnalyticsRangeKey)}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Selecionar período">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -154,7 +256,7 @@ const AnalyticsPage = () => {
                 value={currency}
                 onValueChange={(v) => setCurrency(v as "AOA" | "EUR")}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Selecionar moeda">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -164,7 +266,12 @@ const AnalyticsPage = () => {
               </Select>
             </div>
 
-            <Button variant="secondary" size="md" onClick={exportCsv}>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={exportCsv}
+              disabled={isLoading || isError}
+            >
               <Download className="h-3.5 w-3.5" />
               Exportar CSV
             </Button>
@@ -172,73 +279,95 @@ const AnalyticsPage = () => {
         }
       />
 
-      {/* Clean horizontal KPI strip matching Análises reference screenshot */}
+      {isError && (
+        <ResourceCard>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-[13px] text-[var(--myshop-danger)]">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>
+                {error instanceof Error
+                  ? error.message
+                  : "Não foi possível carregar os dados reais de análise."}
+              </span>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        </ResourceCard>
+      )}
+
       <div className="grid grid-cols-1 gap-6 px-1 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Vendas brutas
           </p>
-          <div className="flex items-center gap-3">
-            <MoneyDisplay
-              amount={summary.grossSales}
-              currency={currency}
-              className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
-            />
-            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
-          </div>
-          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-success)]">
-            <TrendingUp className="h-3 w-3" />
-            +14,2%
-          </span>
+          {isLoading ? (
+            <Skeleton className="h-8 w-32" />
+          ) : (
+            <div className="flex items-center gap-3">
+              <MoneyDisplay
+                amount={summary.gross_sales}
+                currency={currency}
+                className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
+              />
+              <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
+            </div>
+          )}
+          {renderPercentDelta(deltas.gross_sales_pct)}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Valor médio do pedido
           </p>
-          <div className="flex items-center gap-3">
-            <MoneyDisplay
-              amount={summary.avgOrderValue}
-              currency={currency}
-              className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
-            />
-            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
-          </div>
-          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-success)]">
-            <TrendingUp className="h-3 w-3" />
-            +4,8%
-          </span>
+          {isLoading ? (
+            <Skeleton className="h-8 w-32" />
+          ) : (
+            <div className="flex items-center gap-3">
+              <MoneyDisplay
+                amount={summary.avg_order_value}
+                currency={currency}
+                className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)]"
+              />
+              <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
+            </div>
+          )}
+          {renderPercentDelta(deltas.avg_order_value_pct)}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Pedidos
           </p>
-          <div className="flex items-center gap-3">
-            <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
-              {summary.ordersCount}
-            </span>
-            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
-          </div>
-          <span className="text-[12px] font-medium text-[var(--fg-muted)]">
-            Estável
-          </span>
+          {isLoading ? (
+            <Skeleton className="h-8 w-20" />
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
+                {summary.orders_count}
+              </span>
+              <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
+            </div>
+          )}
+          {renderPercentDelta(deltas.orders_count_pct)}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-medium text-[var(--fg-subtle)]">
             Taxa de pagamento
           </p>
-          <div className="flex items-center gap-3">
-            <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
-              {formatPercent(summary.conversionRate)}
-            </span>
-            <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
-          </div>
-          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--myshop-danger)]">
-            <TrendingDown className="h-3 w-3" />
-            -1,2%
-          </span>
+          {isLoading ? (
+            <Skeleton className="h-8 w-24" />
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg-base)] tabular-nums">
+                {formatPercent(summary.payment_rate)}
+              </span>
+              <span className="h-0.5 flex-1 rounded-full bg-[var(--myshop-brand)] opacity-75" />
+            </div>
+          )}
+          {renderPercentDelta(deltas.payment_rate_pts, " p.p.")}
         </div>
       </div>
 
@@ -246,7 +375,7 @@ const AnalyticsPage = () => {
         <div className="lg:col-span-8">
           <ResourceCard
             title="Total de vendas ao longo do tempo"
-            description="Comparação entre o período selecionado e o período anterior."
+            description="Comparação real entre o período selecionado e o período anterior."
             action={
               <div className="flex items-center gap-4 text-[12px] text-[var(--fg-subtle)]">
                 <span className="inline-flex items-center gap-1.5">
@@ -260,87 +389,95 @@ const AnalyticsPage = () => {
               </div>
             }
           >
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <MoneyDisplay
-                amount={summary.totalSales}
+                amount={summary.total_sales}
                 currency={currency}
                 className="font-display text-[26px] font-semibold tracking-[-0.025em] text-[var(--fg-base)]"
               />
+              {!isLoading && !hasChartSales && (
+                <span className="text-[12px] text-[var(--fg-subtle)]">
+                  Sem vendas registadas neste período em {currency}.
+                </span>
+              )}
             </div>
             <div className="h-[260px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={seriesData}>
-                  <defs>
-                    <linearGradient id="myshopBaseBlue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--myshop-brand)" stopOpacity={0.18} />
-                      <stop offset="95%" stopColor="var(--myshop-brand)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    stroke="var(--border-base)"
-                    strokeDasharray="3 3"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={76}
-                    tickFormatter={(v) => formatAoa(Number(v), currency)}
-                  />
-                  <Tooltip
-                    formatter={(val) => formatAoa(Number(val), currency)}
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "none",
-                      backgroundColor: "var(--bg-base)",
-                      color: "var(--fg-base)",
-                      boxShadow: "var(--elevation-flyout)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="anterior"
-                    name="Período anterior"
-                    stroke="var(--myshop-brand)"
-                    strokeOpacity={0.38}
-                    strokeDasharray="4 4"
-                    fill="none"
-                    strokeWidth={1.75}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="atual"
-                    name="Período atual"
-                    stroke="var(--myshop-brand)"
-                    fill="url(#myshopBaseBlue)"
-                    strokeWidth={2.25}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              {isLoading ? (
+                <Skeleton className="h-full w-full rounded-[12px]" />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={seriesData}>
+                    <defs>
+                      <linearGradient id="myshopBaseBlue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--myshop-brand)" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="var(--myshop-brand)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      stroke="var(--border-base)"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={yAxisDomain}
+                      allowDecimals={false}
+                      tick={{ fontSize: 11.5, fill: "var(--fg-muted)" }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={76}
+                      tickFormatter={(v) => formatAoa(Number(v), currency)}
+                    />
+                    <Tooltip
+                      formatter={(val) => formatAoa(Number(val), currency)}
+                      contentStyle={{
+                        borderRadius: 12,
+                        border: "none",
+                        backgroundColor: "var(--bg-base)",
+                        color: "var(--fg-base)",
+                        boxShadow: "var(--elevation-flyout)",
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="anterior"
+                      name="Período anterior"
+                      stroke="var(--myshop-brand)"
+                      strokeOpacity={0.38}
+                      strokeDasharray="4 4"
+                      fill="none"
+                      strokeWidth={1.75}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="atual"
+                      name="Período atual"
+                      stroke="var(--myshop-brand)"
+                      fill="url(#myshopBaseBlue)"
+                      strokeWidth={2.25}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </ResourceCard>
         </div>
 
         <div className="lg:col-span-4">
-          <ResourceCard
-            title="Detalhamento do total de vendas"
-            noPadding
-          >
+          <ResourceCard title="Detalhamento do total de vendas" noPadding>
             <div className="divide-y divide-[var(--border-base)] text-[13px]">
               <div className="flex items-center justify-between px-5 py-3">
                 <span className="font-medium text-[var(--myshop-brand)]">
                   Vendas brutas
                 </span>
                 <MoneyDisplay
-                  amount={summary.grossSales}
+                  amount={summary.gross_sales}
                   currency={currency}
                   className="font-medium text-[var(--fg-base)]"
                 />
@@ -368,7 +505,7 @@ const AnalyticsPage = () => {
               <div className="flex items-center justify-between bg-[var(--myshop-surface-subtle)] px-5 py-3 font-medium">
                 <span className="text-[var(--myshop-brand)]">Vendas líquidas</span>
                 <MoneyDisplay
-                  amount={summary.netSales}
+                  amount={summary.net_sales}
                   currency={currency}
                   className="text-[var(--fg-base)]"
                 />
@@ -385,7 +522,7 @@ const AnalyticsPage = () => {
               </div>
               <div className="flex items-center justify-between px-5 py-3">
                 <span className="font-medium text-[var(--myshop-brand)]">
-                  Tributos (IVA 14%)
+                  Tributos
                 </span>
                 <MoneyDisplay
                   amount={summary.taxes}
@@ -396,7 +533,7 @@ const AnalyticsPage = () => {
               <div className="flex items-center justify-between rounded-b-[18px] bg-[var(--myshop-surface-subtle)] px-5 py-3.5 font-semibold">
                 <span className="text-[var(--myshop-brand)]">Total de vendas</span>
                 <MoneyDisplay
-                  amount={summary.totalSales}
+                  amount={summary.total_sales}
                   currency={currency}
                   className="text-[var(--fg-base)]"
                 />
@@ -408,63 +545,65 @@ const AnalyticsPage = () => {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ResourceCard title="Total de vendas por canal de vendas" noPadding>
-          <div className="divide-y divide-[var(--border-base)]">
-            <div className="flex items-center justify-between px-5 py-3.5">
-              <div>
-                <p className="text-[13px] font-medium text-[var(--fg-base)]">
-                  Loja Virtual (Storefront Next.js)
-                </p>
-                <p className="text-[12px] text-[var(--fg-subtle)]">
-                  Multicaixa Express &amp; Referência AppyPay
-                </p>
-              </div>
-              <MoneyDisplay
-                amount={Math.round(summary.totalSales * 0.82)}
-                currency={currency}
-                className="font-semibold text-[var(--fg-base)]"
-              />
+          {channels.length === 0 ? (
+            <div className="px-5 py-8 text-center text-[13px] text-[var(--fg-subtle)]">
+              Ainda não existem vendas por canal neste período.
             </div>
-            <div className="flex items-center justify-between px-5 py-3.5">
-              <div>
-                <p className="text-[13px] font-medium text-[var(--fg-base)]">
-                  Pedidos em Rascunho &amp; WhatsApp
-                </p>
-                <p className="text-[12px] text-[var(--fg-subtle)]">
-                  Venda assistida direta ao cliente
-                </p>
-              </div>
-              <MoneyDisplay
-                amount={Math.round(summary.totalSales * 0.18)}
-                currency={currency}
-                className="font-semibold text-[var(--fg-base)]"
-              />
+          ) : (
+            <div className="divide-y divide-[var(--border-base)]">
+              {channels.map((channel) => (
+                <div
+                  key={channel.id}
+                  className="flex items-center justify-between px-5 py-3.5"
+                >
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--fg-base)]">
+                      {channel.label}
+                    </p>
+                    <p className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
+                      {channel.orders_count} pedido(s) · {channel.detail}
+                    </p>
+                  </div>
+                  <MoneyDisplay
+                    amount={channel.total}
+                    currency={currency}
+                    className="font-semibold text-[var(--fg-base)]"
+                  />
+                </div>
+              ))}
             </div>
-          </div>
+          )}
         </ResourceCard>
 
         <ResourceCard title="Total de vendas por produto" noPadding>
-          <div className="divide-y divide-[var(--border-base)]">
-            {topProducts.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 px-5 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
-                    {item.title}
-                  </p>
-                  <p className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
-                    {item.units} unidade(s) vendida(s)
-                  </p>
+          {topProducts.length === 0 ? (
+            <div className="px-5 py-8 text-center text-[13px] text-[var(--fg-subtle)]">
+              Nenhum produto vendido neste período.
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--border-base)]">
+              {topProducts.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-medium text-[var(--fg-base)]">
+                      {item.title}
+                    </p>
+                    <p className="text-[12px] text-[var(--fg-subtle)] tabular-nums">
+                      {item.units} unidade(s) vendida(s)
+                    </p>
+                  </div>
+                  <MoneyDisplay
+                    amount={item.revenue}
+                    currency={currency}
+                    className="font-semibold text-[var(--fg-base)]"
+                  />
                 </div>
-                <MoneyDisplay
-                  amount={item.revenue}
-                  currency={currency}
-                  className="font-semibold text-[var(--fg-base)]"
-                />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </ResourceCard>
       </div>
     </div>

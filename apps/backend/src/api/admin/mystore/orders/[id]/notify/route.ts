@@ -4,6 +4,8 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { OrderNotificationData } from "../../../../../../lib/notifications"
+import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../../modules/myshop/service"
 import type { NotifyOrderSchema } from "../../../middlewares"
 
 export async function POST(
@@ -24,6 +26,7 @@ export async function POST(
       "email",
       "total",
       "currency_code",
+      "sales_channel_id",
       "shipping_address.first_name",
       "shipping_address.last_name",
       "shipping_address.phone",
@@ -40,6 +43,7 @@ export async function POST(
         email?: string | null
         total?: number
         currency_code?: string
+        sales_channel_id?: string | null
         shipping_address?: {
           first_name?: string | null
           last_name?: string | null
@@ -85,10 +89,22 @@ export async function POST(
     .join(" ")
     .trim()
 
+  let storeName = "MyShop"
+  if (order.sales_channel_id) {
+    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+    const stores = await myshopService.listMyshopStores(
+      { sales_channel_id: order.sales_channel_id },
+      { take: 1 }
+    )
+    if (stores[0]?.name) {
+      storeName = stores[0].name
+    }
+  }
+
   const payloadData: OrderNotificationData = {
     orderId: order.id,
     displayId: order.display_id,
-    storeName: "MyShop",
+    storeName,
     customerName: customerName || "Cliente",
     totalAmount: Number(order.total ?? 0),
     currencyCode: order.currency_code || "aoa",

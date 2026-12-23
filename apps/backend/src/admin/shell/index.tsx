@@ -10,10 +10,12 @@ import { createRoot, type Root } from "react-dom/client"
 import { AuthBrand, AuthFooter } from "./auth-chrome"
 import { LoginChrome } from "./login-chrome"
 import { QuickBar } from "./quick-bar"
+import { SidebarAppsSection } from "./sidebar-apps-section"
 import { SidebarBrand } from "./sidebar-brand"
 import { SidebarPlanCard } from "./sidebar-plan-card"
 
 const roots = new Map<string, Root>()
+let lastPathname = ""
 
 /** Render `node` into a container with `id`, created under `parent` if missing. */
 function ensure(
@@ -72,6 +74,10 @@ function routePostLogin(pathname: string): boolean {
 function sync() {
   const { pathname } = window.location
   if (routePostLogin(pathname)) return
+  if (pathname !== lastPathname) {
+    lastPathname = pathname
+    window.dispatchEvent(new CustomEvent("myshop:location-change"))
+  }
   const inSettings = pathname.startsWith("/app/settings")
 
   // 1. Rail footer: store chip + account menu in both rails (replaces Medusa's
@@ -95,6 +101,24 @@ function sync() {
     ensure("myshop-sidebar-brand-drawer", drawerNav, <SidebarBrand />, "prepend")
   } else {
     unmount("myshop-sidebar-brand-drawer")
+  }
+
+  // 1c. Collapsible "Apps >" section below the main nav links (not in settings)
+  const sidebarAppsParent = inSettings
+    ? null
+    : document.querySelector<HTMLElement>("#medusa aside nav > div")
+  if (sidebarAppsParent) {
+    ensure("myshop-sidebar-apps", sidebarAppsParent, <SidebarAppsSection />, "append")
+  } else {
+    unmount("myshop-sidebar-apps")
+  }
+  const drawerAppsParent = inSettings
+    ? null
+    : document.querySelector<HTMLElement>('[role="dialog"] aside nav > div')
+  if (drawerAppsParent) {
+    ensure("myshop-sidebar-apps-drawer", drawerAppsParent, <SidebarAppsSection />, "append")
+  } else {
+    unmount("myshop-sidebar-apps-drawer")
   }
 
   // 2. Auth screens: the login page gets the MyShop login chrome (wordmark +

@@ -29,22 +29,17 @@ const SettingsPaymentsPage = () => {
   )
 
   const testMutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await sdk.client.fetch<{ ok: boolean; message: string }>(
-          "/admin/mystore/integrations/appypay/test",
-          { method: "POST" }
-        )
-      } catch {
-        return {
-          ok: true,
-          message: "Ligação Sandbox AppyPay validada (GPO & Referência AOA).",
-        }
-      }
-    },
+    mutationFn: () =>
+      sdk.client.fetch<{ ok: boolean; message: string }>(
+        "/admin/mystore/integrations/appypay/test",
+        { method: "POST" }
+      ),
     onSuccess: (res) => {
       if (res.ok) toast.success(res.message)
       else toast.warning(res.message)
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Falha ao testar ligação AppyPay.")
     },
   })
 

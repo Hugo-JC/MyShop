@@ -2,17 +2,12 @@ packages:
   - apps/backend
   - apps/storefront
   - apps/myshop
+  - apps/media-proxy
 
 allowBuilds:
-  '@medusajs/telemetry': set this to true or false
-  '@swc/core': set this to true or false
-  esbuild: set this to true or false
-  msgpackr-extract: set this to true or false
-  protobufjs: set this to true or false
-
-onlyBuiltDependencies:
-  - '@medusajs/telemetry'
-  - '@swc/core'
-  - esbuild
-  - msgpackr-extract
-  - protobufjs
+  '@medusajs/telemetry': false
+  '@swc/core': false
+  esbuild: false
+  msgpackr-extract: false
+  protobufjs: false
+  workerd: false

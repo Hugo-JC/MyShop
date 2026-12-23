@@ -11,7 +11,11 @@ import {
   LogOut,
   PlusCircle,
 } from "../../components/icons"
-import { initialsFromName, navigateAdmin } from "../../lib/active-store"
+import {
+  initialsFromName,
+  navigateAdmin,
+  readActiveStoreId,
+} from "../../lib/active-store"
 import { sdk } from "../../lib/client"
 import { STOREFRONT_BASE_URL } from "../../lib/design-tokens"
 import { ADMIN_LOGO_URL } from "../../shell/sidebar-brand"
@@ -61,13 +65,16 @@ function signOut() {
 }
 
 function usePlanAccount() {
+  const activeStoreId = readActiveStoreId()
   const query = useQuery({
-    queryKey: ["myshop-plan-account"],
+    queryKey: ["myshop-plan-account", activeStoreId || "default"],
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const [stores, me] = await Promise.all([
+      const [storesRes, me] = await Promise.all([
         sdk.client
-          .fetch<{ stores?: Array<{ name?: string }> }>("/admin/stores")
+          .fetch<{ stores?: Array<{ id?: string; name?: string }> }>(
+            "/admin/mystore/stores"
+          )
           .catch(() => null),
         sdk.client
           .fetch<{
@@ -79,11 +86,14 @@ function usePlanAccount() {
           }>("/admin/users/me")
           .catch(() => null),
       ])
+      const stores = storesRes?.stores ?? []
+      const active =
+        stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
       const fullName = [me?.user?.first_name, me?.user?.last_name]
         .filter(Boolean)
         .join(" ")
       return {
-        storeName: stores?.stores?.[0]?.name || "A minha loja",
+        storeName: active?.name || "A minha loja",
         userName: fullName || me?.user?.email?.split("@")[0] || "A minha conta",
         email: me?.user?.email ?? "",
       }
