@@ -9,6 +9,10 @@ import {
   PRODUCT_SAMPLES,
 } from "@modules/theme-studio/lib/theme-presets"
 import {
+  compactPreviewAssetSrc,
+  thumbnailAssetSrc,
+} from "@modules/theme-studio/lib/thumbnail-assets"
+import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
@@ -183,6 +187,11 @@ export default function StorefrontPreview({
     settings
   const mobile = viewport === "mobile"
   const compactPreview = displayMode === "overview"
+  const heroImageSrc = hero.image_url
+    ? compactPreview
+      ? compactPreviewAssetSrc(hero.image_url)
+      : hero.image_url
+    : ""
   const style = buildThemeCssVars(tokens) as CSSProperties
   const showEditorial = isSectionEnabled(sections, "brand_story")
   const catalogSection = sections?.find(
@@ -350,9 +359,9 @@ export default function StorefrontPreview({
                       : "min-h-[480px]"
                 }`}
               >
-                {hero.image_url ? (
+                {heroImageSrc ? (
                   <img
-                    src={hero.image_url}
+                    src={heroImageSrc}
                     alt=""
                     fetchPriority="high"
                     decoding="async"
@@ -456,9 +465,9 @@ export default function StorefrontPreview({
                           : "clamp(260px, 34cqw, 420px)",
                     }}
                   >
-                    {hero.image_url ? (
+                    {heroImageSrc ? (
                       <img
-                        src={hero.image_url}
+                        src={heroImageSrc}
                         alt=""
                         fetchPriority="high"
                         decoding="async"
@@ -600,9 +609,9 @@ export default function StorefrontPreview({
                         aspectRatio: mobile ? "4 / 3.2" : "4 / 4.45",
                       }}
                     >
-                      {hero.image_url ? (
+                      {heroImageSrc ? (
                       <img
-                        src={hero.image_url}
+                        src={heroImageSrc}
                         alt=""
                         loading="lazy"
                         decoding="async"
@@ -810,7 +819,11 @@ export default function StorefrontPreview({
                     >
                       <div className="aspect-[4/5] w-full overflow-hidden">
                       <img
-                        src={product.image}
+                        src={
+                          compactPreview
+                            ? thumbnailAssetSrc(product.image)
+                            : product.image
+                        }
                         alt={product.title}
                         loading="lazy"
                         decoding="async"
@@ -916,7 +929,11 @@ export default function StorefrontPreview({
                   >
                     {editorial.image_url ? (
                     <img
-                      src={editorial.image_url}
+                      src={
+                        compactPreview
+                          ? compactPreviewAssetSrc(editorial.image_url)
+                          : editorial.image_url
+                      }
                       alt=""
                       loading="lazy"
                       decoding="async"
