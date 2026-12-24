@@ -7,6 +7,7 @@ import {
   slugifyStoreName,
   validateExplicitStoreSlug,
 } from "@lib/tenant"
+import { useModalDialog } from "@modules/theme-studio/lib/use-modal-dialog"
 import {
   Check,
   ChevronRight,
@@ -16,7 +17,7 @@ import {
   Store,
   X,
 } from "lucide-react"
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useMemo, useRef, useState } from "react"
 
 type StoreManagerDialogProps = {
   stores: AdminMyshopStoreDTO[]
@@ -59,14 +60,10 @@ export default function StoreManagerDialog({
   const [slug, setSlug] = useState("")
   const [slugTouched, setSlugTouched] = useState(false)
   const [themeId, setThemeId] = useState(themes[0]?.theme_id ?? "sky-blue")
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
+  const searchRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose, {
+    initialFocus: searchRef,
+  })
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -121,10 +118,13 @@ export default function StoreManagerDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="store-manager-title"
-        className="flex max-h-[88vh] w-full max-w-[620px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)]"
+        aria-describedby="store-manager-desc"
+        className="flex max-h-[88vh] w-full max-w-[620px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)] outline-none"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#ECECEF] px-5 py-4 sm:px-6">
           <div>
@@ -134,7 +134,7 @@ export default function StoreManagerDialog({
             >
               Lojas
             </h2>
-            <p className="mt-0.5 text-[11.5px] text-[#71717A]">
+            <p id="store-manager-desc" className="mt-0.5 text-[11.5px] text-[#71717A]">
               Escolha a loja que quer personalizar ou crie uma nova identidade.
             </p>
           </div>
@@ -153,9 +153,11 @@ export default function StoreManagerDialog({
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8A94]" />
               <input
+                ref={searchRef}
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                aria-label="Pesquisar lojas"
                 placeholder="Pesquisar por nome ou endereço..."
                 className="h-10 w-full rounded-xl border border-[#E4E4E8] bg-[#FAFAFB] pl-9 pr-3 text-[12.5px] text-[#18181B] outline-none transition placeholder:text-[#A1A1AA] focus:border-[#2F6BFF] focus:bg-white focus:ring-2 focus:ring-[#2F6BFF]/10"
               />

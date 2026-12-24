@@ -120,6 +120,7 @@ export default function ThemeEditor({
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (window.innerWidth < 768) setViewport("mobile")
@@ -133,7 +134,10 @@ export default function ThemeEditor({
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false)
+      if (event.key === "Escape") {
+        setMenuOpen(false)
+        menuTriggerRef.current?.focus()
+      }
     }
     window.addEventListener("pointerdown", onPointerDown)
     window.addEventListener("keydown", onKeyDown)
@@ -314,6 +318,7 @@ export default function ThemeEditor({
           <div className="relative" ref={menuRef}>
             <button
               type="button"
+              ref={menuTriggerRef}
               aria-label="Mais opções"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((value) => !value)}
@@ -322,10 +327,7 @@ export default function ThemeEditor({
               <MoreHorizontal className="h-[18px] w-[18px]" />
             </button>
             {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel)] p-1.5 text-[var(--ed-ink)] shadow-[0_24px_60px_-20px_rgba(23,33,28,0.35)]"
-              >
+              <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel)] p-1.5 text-[var(--ed-ink)] shadow-[0_24px_60px_-20px_rgba(23,33,28,0.35)]">
                 {[
                   {
                     label: "Guardar como rascunho",
@@ -353,7 +355,6 @@ export default function ThemeEditor({
                     <button
                       key={item.label}
                       type="button"
-                      role="menuitem"
                       onClick={() => {
                         setMenuOpen(false)
                         item.action()
@@ -457,9 +458,11 @@ export default function ThemeEditor({
                 return (
                   <button
                     key={tab.id}
+                    id={`editor-tab-${tab.id}`}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls={`editor-panel-${tab.id}`}
                     onClick={() => selectPanel(tab.id)}
                     className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-all ${
                       active
@@ -480,7 +483,12 @@ export default function ThemeEditor({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div
+            id={`editor-panel-${panel}`}
+            role="tabpanel"
+            aria-labelledby={`editor-tab-${panel}`}
+            className="min-h-0 flex-1 overflow-hidden"
+          >
             {panel === "sections" ? (
               selectedSection ? (
                 <SectionSettingsPanel

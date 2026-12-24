@@ -354,6 +354,8 @@ export default function StorefrontPreview({
                   <img
                     src={hero.image_url}
                     alt=""
+                    fetchPriority="high"
+                    decoding="async"
                     className="absolute inset-0 h-full w-full object-cover"
                   />
                 ) : (
@@ -458,6 +460,8 @@ export default function StorefrontPreview({
                       <img
                         src={hero.image_url}
                         alt=""
+                        fetchPriority="high"
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -597,11 +601,13 @@ export default function StorefrontPreview({
                       }}
                     >
                       {hero.image_url ? (
-                        <img
-                          src={hero.image_url}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
+                      <img
+                        src={hero.image_url}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
                       ) : null}
                       {hero.badge && (
                         <span
@@ -618,10 +624,12 @@ export default function StorefrontPreview({
                         className="absolute -bottom-5 left-4 flex w-[236px] items-center gap-3 border border-[var(--shop-border)] bg-[var(--shop-surface)] p-2.5 shadow-[0_24px_50px_-24px_rgba(15,23,42,0.45)]"
                         style={{ borderRadius: "var(--shop-radius)" }}
                       >
-                        <img
-                          src={featuredProduct.image}
-                          alt=""
-                          className="h-14 w-12 shrink-0 object-cover"
+                      <img
+                        src={featuredProduct.image}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-14 w-12 shrink-0 object-cover"
                           style={{
                             borderRadius:
                               "calc(var(--shop-radius) * 0.75)",
@@ -801,12 +809,13 @@ export default function StorefrontPreview({
                       }}
                     >
                       <div className="aspect-[4/5] w-full overflow-hidden">
-                        <img
-                          src={product.image}
-                          alt={product.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover/product:scale-[1.045]"
-                        />
+                      <img
+                        src={product.image}
+                        alt={product.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover/product:scale-[1.045]"
+                      />
                       </div>
 
                       {product.badge && (
@@ -906,11 +915,13 @@ export default function StorefrontPreview({
                     }}
                   >
                     {editorial.image_url ? (
-                      <img
-                        src={editorial.image_url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
+                    <img
+                      src={editorial.image_url}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                     ) : null}
                   </div>
                   {!mobile && (

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useModalDialog } from "@modules/theme-studio/lib/use-modal-dialog"
 import CopyButton from "./copy-button"
 import McpAppLogo from "./mcp-app-logo"
 
@@ -62,7 +63,10 @@ export default function ConnectMcpSheet({
   const [phase, setPhase] = useState<Phase>("choose")
   const [error, setError] = useState<string | null>(null)
   const [retrying, setRetrying] = useState(false)
-  const dialogRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose, {
+    dismissible: phase !== "connecting",
+  })
+  const viewAppsRef = useRef<HTMLButtonElement>(null)
 
   const app = getMcpApp(selectedId)
   const linkedIds = useMemo(
@@ -73,16 +77,8 @@ export default function ConnectMcpSheet({
   const checking = isChecking || retrying
 
   useEffect(() => {
-    dialogRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && phase !== "connecting") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose, phase])
+    if (phase === "done") viewAppsRef.current?.focus({ preventScroll: true })
+  }, [phase])
 
   const retryStatus = useCallback(async () => {
     setRetrying(true)
@@ -133,6 +129,7 @@ export default function ConnectMcpSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-mcp-title"
+        aria-describedby="connect-mcp-desc"
         className="flex max-h-[90vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[26px] border border-white/60 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)] outline-none"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#ECECEF] px-5 py-4 sm:px-6">
@@ -147,7 +144,10 @@ export default function ConnectMcpSheet({
               >
                 Conectar MCP
               </h2>
-              <p className="mt-0.5 truncate text-[12px] text-[#71717A]">
+              <p
+                id="connect-mcp-desc"
+                className="mt-0.5 truncate text-[12px] text-[#71717A]"
+              >
                 Escolha o aplicativo que vai usar a sua loja.
               </p>
             </div>
@@ -183,6 +183,7 @@ export default function ConnectMcpSheet({
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
+                ref={viewAppsRef}
                 onClick={onViewApps}
                 className="inline-flex h-10 items-center rounded-full bg-[#18181B] px-5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#2A2A2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181B] focus-visible:ring-offset-2"
               >

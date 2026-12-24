@@ -76,6 +76,8 @@ export default function ThemeThumbnail({
               <img
                 src={hero.image_url}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
@@ -109,11 +111,13 @@ export default function ThemeThumbnail({
               style={{ borderRadius: "var(--shop-radius-lg)" }}
             >
               {hero.image_url ? (
-                <img
-                  src={hero.image_url}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+              <img
+                src={hero.image_url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               ) : (
                 <div
                   className="h-full w-full"
@@ -185,11 +189,13 @@ export default function ThemeThumbnail({
               }}
             >
               {hero.image_url ? (
-                <img
-                  src={hero.image_url}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+              <img
+                src={hero.image_url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               ) : null}
             </div>
           </div>
@@ -221,6 +227,8 @@ export default function ThemeThumbnail({
                 <img
                   src={product.image}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-contain"
                 />
               </div>
