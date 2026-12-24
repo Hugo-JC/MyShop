@@ -1,16 +1,12 @@
-import { useEffect, useState, type MouseEvent } from "react"
+import { useEffect, useId, useState, type MouseEvent } from "react"
 import McpAppLogo from "../components/apps/mcp-app-logo"
 import { SidebarAppsSkeleton } from "../components/apps/skeletons"
-import {
-  ChevronRight,
-  Plug,
-  PlusCircle,
-  ShieldCheck,
-} from "../components/icons"
+import { ChevronRight, Plus } from "../components/icons"
 import { navigateAdmin } from "../lib/active-store"
 import { sdk } from "../lib/client"
 import {
   getMcpApp,
+  MCP_CHANGED_EVENT,
   toConnectedApps,
   type ConnectedMcpApp,
   type McpGrantLike,
@@ -21,16 +17,9 @@ const LOCATION_EVENT = "myshop:location-change"
 
 const MCP_APPS_HREF = "/app/apps/mcp"
 const MCP_CONNECT_HREF = "/app/apps/mcp?connect=1"
-const MCP_AUTH_HREF = "/app/settings/mcp-authorizations"
-
-const GRANTS_TTL_MS = 20_000
-let grantsCache: { at: number; apps: ConnectedMcpApp[] } | null = null
 
 function isAppsRoute(pathname: string): boolean {
-  return (
-    pathname.startsWith("/app/apps") ||
-    pathname.startsWith("/app/settings/mcp-authorizations")
-  )
+  return pathname.startsWith("/app/apps")
 }
 
 function readInitialOpen(pathname: string): boolean {
@@ -43,25 +32,20 @@ function readInitialOpen(pathname: string): boolean {
 }
 
 export const SidebarAppsSection = () => {
+  const listId = useId()
   const [pathname, setPathname] = useState(() =>
     typeof window !== "undefined" ? window.location.pathname : ""
-  )
-  const [search, setSearch] = useState(() =>
-    typeof window !== "undefined" ? window.location.search : ""
   )
   const [open, setOpen] = useState(() =>
     typeof window !== "undefined" ? readInitialOpen(window.location.pathname) : false
   )
-  const [connectedApps, setConnectedApps] = useState<ConnectedMcpApp[]>(
-    () => grantsCache?.apps ?? []
-  )
-  const [grantsLoading, setGrantsLoading] = useState(false)
+  const [connectedApps, setConnectedApps] = useState<ConnectedMcpApp[]>([])
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     const syncLocation = () => {
       const next = window.location.pathname
       setPathname(next)
-      setSearch(window.location.search)
       if (isAppsRoute(next)) setOpen(true)
     }
     window.addEventListener("popstate", syncLocation)
@@ -72,30 +56,40 @@ export const SidebarAppsSection = () => {
     }
   }, [])
 
+  // The list lives only while the section is open: no shared cache, so a
+  // revoked or expired grant can never linger in the sidebar.
   useEffect(() => {
-    if (!open) return
-    if (grantsCache && Date.now() - grantsCache.at < GRANTS_TTL_MS) {
-      setConnectedApps(grantsCache.apps)
+    if (!open) {
+      setConnectedApps([])
+      setLoading(false)
       return
     }
-    let cancelled = false
-    setGrantsLoading(true)
-    sdk.client
-      .fetch<{ grants: McpGrantLike[] }>("/admin/mystore/mcp/grants")
-      .then((data) => {
-        if (cancelled) return
-        const apps = toConnectedApps(data.grants ?? [])
-        grantsCache = { at: Date.now(), apps }
-        setConnectedApps(apps)
-      })
-      .catch(() => {
-        // Sidebar stays usable with the fixed navigation entries.
-      })
-      .finally(() => {
-        if (!cancelled) setGrantsLoading(false)
-      })
+    let active = true
+    let latestRequest = 0
+    setLoading(true)
+
+    const load = () => {
+      const requestId = ++latestRequest
+      sdk.client
+        .fetch<{ grants: McpGrantLike[] }>("/admin/mystore/mcp/grants")
+        .then((data) => {
+          if (!active || requestId !== latestRequest) return
+          setConnectedApps(toConnectedApps(data.grants ?? []))
+        })
+        .catch(() => {
+          if (!active || requestId !== latestRequest) return
+          setConnectedApps([])
+        })
+        .finally(() => {
+          if (active && requestId === latestRequest) setLoading(false)
+        })
+    }
+
+    load()
+    window.addEventListener(MCP_CHANGED_EVENT, load)
     return () => {
-      cancelled = true
+      active = false
+      window.removeEventListener(MCP_CHANGED_EVENT, load)
     }
   }, [open, pathname])
 
@@ -118,11 +112,7 @@ export const SidebarAppsSection = () => {
     event.preventDefault()
     navigateAdmin(href)
     setPathname(window.location.pathname)
-    setSearch(window.location.search)
   }
-
-  const appsActive = pathname.startsWith(MCP_APPS_HREF) && !search.includes("connect=1")
-  const authActive = pathname.startsWith(MCP_AUTH_HREF)
 
   return (
     <div className="myshop-sidebar-apps" data-open={open ? "true" : "false"}>
@@ -131,14 +121,9 @@ export const SidebarAppsSection = () => {
         className="myshop-sidebar-apps__toggle"
         onClick={toggleOpen}
         aria-expanded={open}
-        aria-controls="myshop-sidebar-apps-list"
+        aria-controls={listId}
       >
-        <span className="myshop-sidebar-apps__toggle-label">
-          Apps
-          {connectedApps.length > 0 && (
-            <span className="myshop-sidebar-apps__count">{connectedApps.length}</span>
-          )}
-        </span>
+        <span>Apps</span>
         <ChevronRight
           className="myshop-sidebar-apps__chevron"
           width={14}
@@ -148,46 +133,33 @@ export const SidebarAppsSection = () => {
       </button>
 
       {open && (
-        <ul id="myshop-sidebar-apps-list" className="myshop-sidebar-apps__list">
-          <li>
-            <a
-              href={MCP_APPS_HREF}
-              className={`myshop-sidebar-apps__item${appsActive ? " is-active" : ""}`}
-              aria-current={appsActive ? "page" : undefined}
-              onClick={handleLinkClick(MCP_APPS_HREF)}
-            >
-              <Plug
-                className="myshop-sidebar-apps__icon"
-                width={16}
-                height={16}
-                strokeWidth={1.75}
-              />
-              <span>Aplicativos</span>
-            </a>
-          </li>
-
-          {grantsLoading && connectedApps.length === 0 ? (
+        <ul id={listId} className="myshop-sidebar-apps__list">
+          {loading && connectedApps.length === 0 ? (
             <li aria-hidden="true">
               <SidebarAppsSkeleton />
             </li>
           ) : (
             connectedApps.map((app) => {
               const definition = getMcpApp(app.appId)
-              const href = `${MCP_CONNECT_HREF}&app=${app.appId}`
               return (
                 <li key={app.grantId}>
                   <a
-                    href={href}
+                    href={MCP_APPS_HREF}
                     className="myshop-sidebar-apps__item"
-                    onClick={handleLinkClick(href)}
+                    onClick={handleLinkClick(MCP_APPS_HREF)}
                   >
-                    <span className="myshop-sidebar-apps__tile" aria-hidden="true">
-                      <McpAppLogo appId={app.appId} size={14} />
+                    <McpAppLogo
+                      appId={app.appId}
+                      size={16}
+                      className="myshop-sidebar-apps__logo"
+                    />
+                    <span className="myshop-sidebar-apps__name">
+                      {definition.name}
                     </span>
-                    <span className="myshop-sidebar-apps__name">{definition.name}</span>
+                    <span className="myshop-sidebar-apps__sr">Ligado</span>
                     <span
+                      aria-hidden="true"
                       className="myshop-sidebar-apps__dot"
-                      aria-label="Ligado"
                     />
                   </a>
                 </li>
@@ -201,29 +173,13 @@ export const SidebarAppsSection = () => {
               className="myshop-sidebar-apps__item myshop-sidebar-apps__item--add"
               onClick={handleLinkClick(MCP_CONNECT_HREF)}
             >
-              <PlusCircle
+              <Plus
                 className="myshop-sidebar-apps__icon"
                 width={16}
                 height={16}
-                strokeWidth={1.75}
+                strokeWidth={2}
               />
-              <span>Adicionar</span>
-            </a>
-          </li>
-          <li>
-            <a
-              href={MCP_AUTH_HREF}
-              className={`myshop-sidebar-apps__item${authActive ? " is-active" : ""}`}
-              aria-current={authActive ? "page" : undefined}
-              onClick={handleLinkClick(MCP_AUTH_HREF)}
-            >
-              <ShieldCheck
-                className="myshop-sidebar-apps__icon"
-                width={16}
-                height={16}
-                strokeWidth={1.75}
-              />
-              <span>Autorizações MCP</span>
+              <span>Ligar aplicativo</span>
             </a>
           </li>
         </ul>

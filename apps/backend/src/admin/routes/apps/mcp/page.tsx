@@ -1,36 +1,30 @@
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import AppsView from "../../../components/apps/apps-view"
 import ConnectMcpSheet from "../../../components/apps/connect-mcp-sheet"
 import { AppsViewSkeleton } from "../../../components/apps/skeletons"
-import { navigateAdmin } from "../../../lib/active-store"
 import { sdk } from "../../../lib/client"
 import {
   isMcpAppId,
+  notifyMcpChanged,
   toConnectedApps,
   type McpAppId,
   type McpGrantLike,
   type McpServerStatus,
+  type McpStoreRow,
 } from "../../../lib/mcp-apps"
-
-const MCP_AUTH_ROUTE = "/app/settings/mcp-authorizations"
-
-type StoreAuthRow = {
-  id: string
-  name: string
-  slug: string
-  authorization: {
-    enabled: boolean
-    access_mode: "full" | "read_only" | "disabled"
-  }
-}
 
 type StoresResponse = {
   mcp_url: string
   oauth_issuer: string
-  stores: StoreAuthRow[]
+  stores: McpStoreRow[]
+}
+
+type StoreMutationInput = {
+  storeId: string
+  enabled: boolean
 }
 
 const ConnectMcpPage = () => {
@@ -40,7 +34,11 @@ const ConnectMcpPage = () => {
   const [sheetAppId, setSheetAppId] = useState<McpAppId | null>(null)
 
   useEffect(() => {
-    if (searchParams.get("connect") !== "1") return
+    if (searchParams.get("connect") !== "1") {
+      setSheetOpen(false)
+      setSheetAppId(null)
+      return
+    }
     const requested = searchParams.get("app")
     setSheetAppId(isMcpAppId(requested) ? requested : null)
     setSheetOpen(true)
@@ -69,10 +67,23 @@ const ConnectMcpPage = () => {
     mutationFn: (grantId: string) =>
       sdk.client.fetch(`/admin/mystore/mcp/grants/${grantId}/revoke`, {
         method: "POST",
-        body: { reason: "Ligacao desligada manualmente em Conectar MCP." },
+        body: { reason: "Ligacao desligada manualmente em Aplicativos." },
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mcp", "grants"] })
+    onSuccess: (_data, grantId) => {
+      const revokedAt = new Date().toISOString()
+      queryClient.setQueryData<{ grants: McpGrantLike[] }>(
+        ["mcp", "grants"],
+        (current) =>
+          current
+            ? {
+                grants: current.grants.map((grant) =>
+                  grant.id === grantId ? { ...grant, revoked_at: revokedAt } : grant
+                ),
+              }
+            : current
+      )
+      notifyMcpChanged()
+      void queryClient.invalidateQueries({ queryKey: ["mcp", "grants"] })
       toast.success("Ligação desligada. O acesso da IA é cortado imediatamente.")
     },
     onError: (err: Error) => {
@@ -80,15 +91,27 @@ const ConnectMcpPage = () => {
     },
   })
 
+  const storeAuthMutation = useMutation({
+    mutationFn: ({ storeId, enabled }: StoreMutationInput) =>
+      sdk.client.fetch(`/admin/mystore/mcp/stores/${storeId}`, {
+        method: "PUT",
+        body: { enabled },
+      }),
+    onSuccess: (_data, { enabled }) => {
+      void queryClient.invalidateQueries({ queryKey: ["mcp", "stores"] })
+      toast.success(
+        enabled
+          ? "Loja autorizada. As IAs já podem entrar nela."
+          : "Loja retirada do MCP. O acesso é cortado imediatamente."
+      )
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Falha ao atualizar a loja.")
+    },
+  })
+
   const stores = storesQuery.data?.stores ?? []
-  const enabledStores = useMemo(
-    () => stores.filter((store) => store.authorization.enabled).length,
-    [stores]
-  )
-  const connectedApps = useMemo(
-    () => toConnectedApps(grantsQuery.data?.grants ?? []),
-    [grantsQuery.data]
-  )
+  const connectedApps = toConnectedApps(grantsQuery.data?.grants ?? [])
 
   const fallbackOrigin =
     typeof window !== "undefined" ? window.location.origin.replace(/\/+$/, "") : ""
@@ -118,15 +141,14 @@ const ConnectMcpPage = () => {
     }
   }
 
-  const manageAuth = () => {
-    closeConnect()
-    navigateAdmin(MCP_AUTH_ROUTE)
-  }
-
   const refresh = () => {
     void statusQuery.refetch()
     void storesQuery.refetch()
-    queryClient.invalidateQueries({ queryKey: ["mcp", "grants"] })
+    void queryClient.invalidateQueries({ queryKey: ["mcp", "grants"] })
+  }
+
+  const toggleStore = (storeId: string, enabled: boolean) => {
+    storeAuthMutation.mutate({ storeId, enabled })
   }
 
   if (isInitialLoading) {
@@ -140,15 +162,20 @@ const ConnectMcpPage = () => {
         status={statusQuery.data ?? null}
         isChecking={isChecking}
         statusError={statusQuery.isError}
-        enabledStores={enabledStores}
-        totalStores={stores.length}
+        stores={stores}
+        storesError={storesQuery.isError}
         connectedApps={connectedApps}
+        updatingStoreId={
+          storeAuthMutation.isPending
+            ? (storeAuthMutation.variables?.storeId ?? null)
+            : null
+        }
         busyGrantId={
           revokeMutation.isPending ? (revokeMutation.variables ?? null) : null
         }
         onOpenConnect={openConnect}
         onRefresh={refresh}
-        onManageAuth={() => navigateAdmin(MCP_AUTH_ROUTE)}
+        onToggleStore={toggleStore}
         onRevoke={(grantId) => revokeMutation.mutate(grantId)}
       />
 
@@ -159,12 +186,17 @@ const ConnectMcpPage = () => {
           isChecking={isChecking}
           statusError={statusQuery.isError}
           connectedApps={connectedApps}
-          enabledStores={enabledStores}
-          totalStores={stores.length}
+          stores={stores}
+          storesError={storesQuery.isError}
+          updatingStoreId={
+            storeAuthMutation.isPending
+              ? (storeAuthMutation.variables?.storeId ?? null)
+              : null
+          }
           initialAppId={sheetAppId}
           onClose={closeConnect}
           onRefreshStatus={refresh}
-          onManageAuth={manageAuth}
+          onToggleStore={toggleStore}
         />
       )}
     </>

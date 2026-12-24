@@ -5,6 +5,7 @@ import {
   getMcpApp,
   isMcpAppId,
   resolveMcpAppId,
+  storeAccessLabel,
   toConnectedApps,
 } from "../mcp-apps"
 
@@ -76,6 +77,20 @@ describe("getMcpApp / isMcpAppId", () => {
     expect(getMcpApp("claude").name).toBe("Claude")
     expect(isMcpAppId("n8n")).toBe(true)
     expect(isMcpAppId("unknown")).toBe(false)
+  })
+})
+
+describe("storeAccessLabel", () => {
+  it("describes whether AI access is off, read-only or full", () => {
+    expect(storeAccessLabel({ enabled: false, access_mode: "disabled" })).toBe(
+      "Sem acesso das IAs"
+    )
+    expect(storeAccessLabel({ enabled: true, access_mode: "read_only" })).toBe(
+      "Só leitura"
+    )
+    expect(storeAccessLabel({ enabled: true, access_mode: "full" })).toBe(
+      "Leitura e escrita"
+    )
   })
 })
 

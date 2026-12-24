@@ -60,8 +60,8 @@ export default function CopyButton({
 
   const base =
     variant === "ghost"
-      ? "inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[11.5px] font-medium text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
-      : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--bg-base)] px-3 text-[12px] font-semibold text-[var(--fg-base)] shadow-[var(--elevation-card-rest)] transition-colors hover:bg-[var(--bg-base-hover)]"
+      ? "inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--fg-base)]"
+      : "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] bg-[var(--bg-base)] px-3 text-[12px] font-semibold text-[var(--fg-base)] shadow-[var(--elevation-card-rest)] transition-colors hover:bg-[var(--bg-base-hover)]"
 
   return (
     <button

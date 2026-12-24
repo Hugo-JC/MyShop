@@ -1,23 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import {
   getMcpApp,
   MCP_APPS,
   type ConnectedMcpApp,
   type McpAppId,
   type McpServerStatus,
+  type McpStoreRow,
 } from "../../lib/mcp-apps"
-import {
-  AlertTriangle,
-  Check,
-  ChevronRight,
-  Loader,
-  Plug,
-  RefreshCw,
-  ShieldCheck,
-  X,
-} from "../icons"
+import { AlertTriangle, Check, ChevronRight, X } from "../icons"
 import CopyButton from "./copy-button"
 import McpAppLogo from "./mcp-app-logo"
+import StoreAuthList from "./store-auth-list"
 
 type ConnectMcpSheetProps = {
   mcpUrl: string
@@ -25,17 +18,24 @@ type ConnectMcpSheetProps = {
   isChecking: boolean
   statusError: boolean
   connectedApps: ConnectedMcpApp[]
-  enabledStores: number
-  totalStores: number
+  stores: McpStoreRow[]
+  storesError?: boolean
+  updatingStoreId: string | null
   initialAppId?: McpAppId | null
   onClose: () => void
   onRefreshStatus: () => void
-  onManageAuth: () => void
+  onToggleStore: (storeId: string, enabled: boolean) => void
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+
 function firstOpenApp(connectedApps: ConnectedMcpApp[]): McpAppId {
-  const linked = new Set(connectedApps.map((app) => app.appId))
-  return MCP_APPS.find((app) => !linked.has(app.id))?.id ?? MCP_APPS[0].id
+  return (
+    MCP_APPS.find(
+      (option) => !connectedApps.some((app) => app.appId === option.id)
+    )?.id ?? MCP_APPS[0].id
+  )
 }
 
 export default function ConnectMcpSheet({
@@ -44,53 +44,71 @@ export default function ConnectMcpSheet({
   isChecking,
   statusError,
   connectedApps,
-  enabledStores,
-  totalStores,
+  stores,
+  storesError = false,
+  updatingStoreId,
   initialAppId = null,
   onClose,
   onRefreshStatus,
-  onManageAuth,
+  onToggleStore,
 }: ConnectMcpSheetProps) {
   const [selectedId, setSelectedId] = useState<McpAppId>(
     initialAppId ?? firstOpenApp(connectedApps)
   )
-  const [retrying, setRetrying] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   const app = getMcpApp(selectedId)
-  const linkedIds = useMemo(
-    () => new Set(connectedApps.map((item) => item.appId)),
-    [connectedApps]
-  )
-  const alreadyLinked = linkedIds.has(selectedId)
-  const checking = isChecking || retrying
+  const alreadyLinked = connectedApps.some((item) => item.appId === selectedId)
   const isOnline = Boolean(status?.enabled) && !statusError
+  const activeStores = stores.filter((store) => store.authorization.enabled).length
+  const hasStores = stores.length > 0
 
   useEffect(() => {
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialogRef.current?.focus()
+    return () => previous?.focus()
   }, [])
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [onClose])
 
-  const retryStatus = useCallback(() => {
-    setRetrying(true)
-    onRefreshStatus()
-    window.setTimeout(() => setRetrying(false), 600)
-  }, [onRefreshStatus])
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [])
 
-  const headerMeta = status?.enabled
-    ? `${status.server_name} · ${status.tools.length} ferramentas`
-    : "Servidor MCP desativado"
+  const trapFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []
+    ).filter((node) => node.getClientRects().length > 0)
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey) {
+      if (active === first || active === dialogRef.current) {
+        event.preventDefault()
+        last.focus()
+      }
+    } else if (active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 
   return (
     <div
-      className="fixed inset-0 z-[330] flex items-center justify-center bg-black/[0.45] p-3 backdrop-blur-[3px] sm:p-6"
+      className="myshop-mcp-overlay fixed inset-0 z-[330] flex items-center justify-center bg-black/[0.45] p-3 backdrop-blur-[3px] sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -102,251 +120,214 @@ export default function ConnectMcpSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-mcp-title"
-        className="flex max-h-[90vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[26px] border border-[var(--border-base)] bg-[var(--bg-base)] shadow-[var(--elevation-modal)] outline-none"
+        aria-describedby="connect-mcp-desc"
+        onKeyDown={trapFocus}
+        className="myshop-mcp-sheet flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[22px] border border-[var(--border-base)] bg-[var(--bg-base)] shadow-[var(--elevation-modal)] outline-none"
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-base)] px-5 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[var(--button-inverted)] text-[var(--button-inverted-fg)]">
-              <Plug className="h-[18px] w-[18px]" strokeWidth={1.9} />
-            </span>
-            <div className="min-w-0">
-              <h2
-                id="connect-mcp-title"
-                className="text-[16px] font-semibold tracking-[-0.025em] text-[var(--myshop-text-strong)]"
-              >
-                Conectar MCP
-              </h2>
-              <p className="mt-0.5 truncate text-[12px] text-[var(--fg-subtle)]">
-                Escolha o aplicativo que vai usar as suas lojas.
-              </p>
-            </div>
+        <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-1 pt-5 sm:px-6">
+          <div className="min-w-0">
+            <h2
+              id="connect-mcp-title"
+              className="text-[16px] font-semibold leading-snug tracking-[-0.02em] text-[var(--myshop-text-strong)]"
+            >
+              Ligar aplicativo
+            </h2>
+            <p
+              id="connect-mcp-desc"
+              className="mt-0.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]"
+            >
+              Escolha o aplicativo e as lojas que a IA pode usar.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg-base)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]"
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 md:grid-cols-[268px_1fr] md:gap-6 md:p-6">
-            <div className="flex flex-col gap-2">
-              <p className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--fg-muted)]">
-                1. Escolha o aplicativo
-              </p>
-              <div className="space-y-1.5" role="group" aria-label="Aplicativos">
-                {MCP_APPS.map((option) => {
-                  const selected = option.id === selectedId
-                  const linked = linkedIds.has(option.id)
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setSelectedId(option.id)}
-                      className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] ${
-                        selected
-                          ? "bg-[var(--bg-subtle)] ring-1 ring-[var(--border-strong)]"
-                          : "hover:bg-[var(--bg-subtle)]"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border text-[var(--myshop-text-strong)] transition-colors ${
-                          selected
-                            ? "border-[var(--border-strong)] bg-[var(--bg-base)]"
-                            : "border-[var(--border-base)] bg-[var(--bg-subtle)]"
-                        }`}
-                      >
-                        <McpAppLogo appId={option.id} size={19} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--myshop-text-strong)]">
-                          <span className="truncate">{option.name}</span>
-                          {linked && (
-                            <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tag-green-icon)]"
-                              title="Já ligado"
-                            />
-                          )}
-                        </span>
-                        <span className="mt-0.5 block truncate text-[11.5px] text-[var(--fg-subtle)]">
-                          {option.blurb}
-                        </span>
-                      </span>
-                      {selected && (
-                        <Check
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--fg-base)]"
-                          strokeWidth={2.6}
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="flex min-w-0 flex-col gap-4">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--fg-muted)]">
-                2. Ligue o aplicativo
-              </p>
-
-              {checking ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  aria-label="A verificar o servidor MCP"
-                  className="flex flex-1 flex-col gap-4"
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+          <div
+            role="group"
+            aria-label="Aplicativo"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            {MCP_APPS.map((option) => {
+              const selected = option.id === selectedId
+              const linked = connectedApps.some((item) => item.appId === option.id)
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setSelectedId(option.id)}
+                  className={`relative flex cursor-pointer items-center gap-2.5 rounded-[14px] border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] ${
+                    selected
+                      ? "border-[var(--border-interactive)] bg-[var(--bg-subtle)]"
+                      : "border-[var(--border-base)] bg-[var(--bg-base)] hover:bg-[var(--bg-subtle)]"
+                  }`}
                 >
-                  <div className="rounded-[18px] border border-[var(--border-base)] bg-[var(--bg-subtle)] p-4">
-                    <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--fg-base)]">
-                      <Loader className="h-4 w-4 animate-spin" />
-                      A verificar o servidor MCP…
-                    </div>
-                    <div className="mt-4 space-y-2.5" aria-hidden="true">
-                      <span className="block h-3 w-3/4 animate-pulse rounded-md bg-[var(--bg-subtle-hover)]" />
-                      <span className="block h-3 w-full animate-pulse rounded-md bg-[var(--bg-subtle-hover)]" />
-                      <span className="block h-10 w-full animate-pulse rounded-xl bg-[var(--bg-subtle-hover)]" />
-                      <span className="block h-3 w-2/3 animate-pulse rounded-md bg-[var(--bg-subtle-hover)]" />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fg-muted)]">
-                      Endereço MCP
-                    </p>
-                    <div className="mt-2 flex items-center gap-2 rounded-[16px] bg-[var(--bg-subtle)] p-1.5 pl-3.5">
-                      <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--fg-base)]">
-                        {mcpUrl}
-                      </code>
-                      <CopyButton value={mcpUrl} label="Copiar endereço MCP" />
-                    </div>
-                  </div>
-
-                  <div className="rounded-[18px] border border-[var(--border-base)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-base)] bg-[var(--bg-subtle)] text-[var(--myshop-text-strong)]">
-                        <McpAppLogo appId={app.id} size={19} />
+                  <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--border-base)] bg-[var(--bg-base)] text-[var(--myshop-text-strong)]">
+                    <McpAppLogo appId={option.id} size={17} />
+                    {linked && (
+                      <span
+                        aria-hidden="true"
+                        title="Já ligado"
+                        className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--bg-base)] bg-[var(--tag-green-bg)] text-[var(--tag-green-text)]"
+                      >
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
                       </span>
-                      <div className="min-w-0">
-                        <h3 className="text-[13px] font-semibold text-[var(--myshop-text-strong)]">
-                          Ligar no {app.name}
-                        </h3>
-                        <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--fg-subtle)]">
-                          Em {app.name}, abra{" "}
-                          <span className="font-medium text-[var(--fg-base)]">
-                            {app.where}
-                          </span>{" "}
-                          e cole o endereço acima.
-                        </p>
-                      </div>
-                    </div>
+                    )}
+                  </span>
+                  <span className="min-w-0 text-[13px] font-medium leading-snug text-[var(--myshop-text-strong)]">
+                    {option.name}
+                  </span>
+                  {linked && <span className="sr-only">Já ligado</span>}
+                </button>
+              )
+            })}
+          </div>
 
-                    <details className="group mt-3 rounded-xl bg-[var(--bg-subtle)] px-3 py-2.5">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-[12px] font-medium text-[var(--fg-base)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] [&::-webkit-details-marker]:hidden">
-                        Ver passos detalhados
-                        <ChevronRight className="h-3.5 w-3.5 text-[var(--fg-muted)] transition-transform group-open:rotate-90" />
-                      </summary>
-                      <ol className="mt-2.5 space-y-2">
-                        {app.steps.map((step, index) => (
-                          <li
-                            key={step}
-                            className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]"
-                          >
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--bg-base)] text-[10.5px] font-semibold text-[var(--fg-base)] tabular-nums ring-1 ring-[var(--border-base)]">
-                              {index + 1}
-                            </span>
-                            <span>{step}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    </details>
-                  </div>
+          {alreadyLinked && (
+            <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-[var(--tag-green-text)]">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+              {app.name} já está ligado às lojas.
+            </p>
+          )}
 
-                  {alreadyLinked && (
-                    <p className="flex items-start gap-2 rounded-[14px] bg-[var(--tag-green-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--tag-green-text)]">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-                      {app.name} já está ligado às lojas.
-                    </p>
-                  )}
+          <div className="mt-4 flex flex-col gap-3 rounded-[16px] bg-[var(--bg-subtle)] p-4">
+            <p className="text-[12px] leading-relaxed text-[var(--fg-subtle)]">
+              {app.blurb}
+            </p>
+            <p className="text-[13px] leading-relaxed text-[var(--fg-base)]">
+              Abra{" "}
+              <span className="font-medium text-[var(--myshop-text-strong)]">
+                {app.where}
+              </span>{" "}
+              e cole o endereço abaixo.
+            </p>
+            <div className="flex items-center gap-2 rounded-[12px] border border-[var(--border-base)] bg-[var(--bg-base)] py-1 pl-3 pr-1">
+              <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--fg-base)]">
+                {mcpUrl}
+              </code>
+              <CopyButton value={mcpUrl} label="Copiar endereço MCP" />
+            </div>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-[12px] font-medium text-[var(--fg-subtle)] outline-none transition-colors hover:text-[var(--fg-base)] focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] [&::-webkit-details-marker]:hidden">
+                Passos detalhados
+                <ChevronRight
+                  className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90"
+                  strokeWidth={2}
+                />
+              </summary>
+              <ol className="mt-2.5 flex flex-col gap-2">
+                {app.steps.map((step, index) => (
+                  <li
+                    key={step}
+                    className="flex gap-2.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]"
+                  >
+                    <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-base)] text-[12px] font-semibold tabular-nums text-[var(--fg-base)]">
+                      {index + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </div>
 
-                  {enabledStores === 0 && (
-                    <p className="flex items-start gap-2 rounded-[14px] bg-[var(--tag-orange-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--tag-orange-text)]">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      Nenhuma loja está ativa no MCP. Ative pelo menos uma em
-                      Autorizações MCP antes de ligar o {app.name}.
-                    </p>
-                  )}
-
-                  {statusError && (
-                    <p className="flex items-start gap-2 rounded-[14px] bg-[var(--tag-red-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--tag-red-text)]">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      Não foi possível confirmar o estado do servidor MCP. Pode
-                      continuar, mas confirme que o backend está acessível.
-                    </p>
-                  )}
-                </>
+          <section
+            aria-labelledby="sheet-stores-title"
+            className="mt-4 border-t border-[var(--border-base)] pt-4"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <h3
+                id="sheet-stores-title"
+                className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--myshop-text-strong)]"
+              >
+                Lojas com acesso
+              </h3>
+              {hasStores && (
+                <span className="text-[12px] tabular-nums text-[var(--fg-muted)]">
+                  {activeStores} de {stores.length}{" "}
+                  {stores.length === 1 ? "ligada" : "ligadas"}
+                </span>
               )}
             </div>
-          </div>
+            {hasStores && activeStores === 0 && (
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--tag-orange-text)]">
+                Ligue pelo menos uma loja — sem isso as IAs não conseguem entrar em
+                lado nenhum.
+              </p>
+            )}
+            <div className="mt-1">
+              {!hasStores ? (
+                <p className="py-1.5 text-[12px] leading-relaxed text-[var(--fg-subtle)]">
+                  <span className="font-medium text-[var(--myshop-text-strong)]">
+                    Ainda não há lojas.
+                  </span>{" "}
+                  Crie uma loja antes de ligar aplicativos.
+                </p>
+              ) : storesError ? (
+                <p className="flex items-start gap-2 py-1.5 text-[12px] leading-relaxed text-[var(--tag-orange-text)]">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  Não foi possível carregar as lojas.
+                </p>
+              ) : (
+                <StoreAuthList
+                  stores={stores}
+                  updatingStoreId={updatingStoreId}
+                  onToggle={onToggleStore}
+                />
+              )}
+            </div>
+          </section>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border-base)] bg-[var(--bg-subtle)] px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 text-[11.5px] text-[var(--fg-subtle)]">
-            {checking ? (
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border-base)] bg-[var(--bg-subtle)] px-5 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--fg-subtle)]">
+            {isChecking ? (
               <>
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--fg-muted)]" />
-                A verificar o servidor MCP…
+                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[var(--fg-muted)]" />
+                A verificar o servidor…
               </>
-            ) : isOnline ? (
+            ) : isOnline && status ? (
               <>
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--tag-green-icon)]" />
-                <span className="truncate">Online · {headerMeta}</span>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tag-green-icon)]" />
+                <span className="truncate">
+                  Servidor online · {status.tools.length}{" "}
+                  {status.tools.length === 1 ? "ferramenta" : "ferramentas"}
+                </span>
               </>
             ) : (
               <>
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--tag-orange-icon)]" />
-                <span className="truncate">{headerMeta}</span>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tag-orange-icon)]" />
+                <span className="truncate">
+                  {status && !statusError
+                    ? "Servidor desativado"
+                    : "Servidor sem resposta"}
+                </span>
                 <button
                   type="button"
-                  onClick={retryStatus}
-                  disabled={checking}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-semibold text-[var(--tag-orange-text)] transition-colors hover:bg-[var(--tag-orange-bg)] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tag-orange-text)]"
+                  onClick={onRefreshStatus}
+                  className="ml-1 shrink-0 cursor-pointer font-medium text-[var(--fg-base)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]"
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  Tentar novamente
+                  Tentar
                 </button>
               </>
             )}
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-10 rounded-full px-4 text-[12.5px] font-semibold text-[var(--fg-subtle)] transition-colors hover:bg-[var(--bg-subtle-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)]"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={onManageAuth}
-              disabled={checking || !isOnline}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--button-inverted)] px-5 text-[12.5px] font-semibold text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] focus-visible:ring-offset-2"
-            >
-              <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-              {enabledStores === 0
-                ? "Ativar lojas no MCP"
-                : totalStores > 0
-                  ? "Gerir autorizações"
-                  : "Abrir autorizações"}
-            </button>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--button-inverted)] px-5 text-[13px] font-semibold text-[var(--button-inverted-fg)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-interactive)] focus-visible:ring-offset-2"
+          >
+            Concluir
+          </button>
+        </footer>
       </div>
     </div>
   )
