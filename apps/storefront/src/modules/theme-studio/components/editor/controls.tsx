@@ -1,5 +1,6 @@
 "use client"
 
+import { thumbnailAssetSrc } from "@modules/theme-studio/lib/thumbnail-assets"
 import { Check, ChevronLeft, X, type LucideIcon } from "lucide-react"
 import React from "react"
 
@@ -334,8 +335,12 @@ export function ImagePicker({
               }`}
             >
               <img
-                src={option.src}
+                src={thumbnailAssetSrc(option.src)}
                 alt=""
+                loading="lazy"
+                decoding="async"
+                width={800}
+                height={400}
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-2.5 pb-2 pt-6 text-[10px] font-semibold text-white">

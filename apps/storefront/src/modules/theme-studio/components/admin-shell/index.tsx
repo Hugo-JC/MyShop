@@ -4,8 +4,6 @@ import type { AdminMyshopStoreDTO } from "@lib/data/themes"
 import {
   ArrowUpRight,
   ChevronDown,
-  ChevronRight,
-  Command,
   Eye,
   History,
   Layers,
@@ -21,29 +19,23 @@ import {
   SlidersHorizontal,
   Store,
   X,
-  type LucideIcon,
 } from "lucide-react"
 import {
   getMcpApp,
   type ConnectedMcpApp,
 } from "@modules/theme-studio/lib/mcp-apps"
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import McpAppLogo from "../apps/mcp-app-logo"
 import { SidebarAppsSkeleton } from "../skeletons"
+import CommandPalette, { type CommandAction } from "./command-palette"
 
-export type CommandAction = {
-  id: string
-  label: string
-  group: string
-  keywords?: string
-  icon: LucideIcon
-  onSelect: () => void
-}
+export type { CommandAction } from "./command-palette"
 
 type StoreAdminShellProps = {
   stores: AdminMyshopStoreDTO[]
   activeStore: AdminMyshopStoreDTO | null
   onEdit?: (panel?: "sections" | "theme") => void
+  onSelectStore: (store: AdminMyshopStoreDTO) => void
   onOpenStores: () => void
   onOpenHistory: () => void
   onPreviewLive: () => void
@@ -72,6 +64,7 @@ export default function StoreAdminShell({
   stores,
   activeStore,
   onEdit,
+  onSelectStore,
   onOpenStores,
   onOpenHistory,
   onPreviewLive,
@@ -102,8 +95,8 @@ export default function StoreAdminShell({
         setCommandQuery("")
       }
       if (event.key === "Escape") {
-        setCommandOpen(false)
         setMoreOpen(false)
+        setMobileOpen(false)
       }
     }
     window.addEventListener("keydown", onKeyDown)
@@ -123,26 +116,6 @@ export default function StoreAdminShell({
     window.addEventListener("pointerdown", onPointerDown)
     return () => window.removeEventListener("pointerdown", onPointerDown)
   }, [moreOpen])
-
-  const filteredCommands = useMemo(() => {
-    const q = commandQuery.trim().toLowerCase()
-    if (!q) return commands
-    return commands.filter((command) =>
-      `${command.label} ${command.group} ${command.keywords ?? ""}`
-        .toLowerCase()
-        .includes(q)
-    )
-  }, [commands, commandQuery])
-
-  const groupedCommands = useMemo(() => {
-    const groups = new Map<string, CommandAction[]>()
-    for (const command of filteredCommands) {
-      const list = groups.get(command.group) ?? []
-      list.push(command)
-      groups.set(command.group, list)
-    }
-    return Array.from(groups.entries())
-  }, [filteredCommands])
 
   const runCommand = (command: CommandAction) => {
     setCommandOpen(false)
@@ -233,6 +206,8 @@ export default function StoreAdminShell({
             collapsed ? "justify-center px-0" : "justify-between px-3"
           }`}
           aria-label="Pesquisar (Ctrl K)"
+          aria-haspopup="dialog"
+          aria-expanded={commandOpen}
         >
           <span className="flex items-center gap-2.5">
             <Search className="h-4 w-4" />
@@ -246,59 +221,69 @@ export default function StoreAdminShell({
         </button>
 
         <nav aria-label="Navegação principal" className="mt-4 space-y-1">
-          {[
-            {
-              label: "Início",
-              icon: LayoutGrid,
-              onClick: onGoHome,
-              hint: "Ir para temas",
-            },
-            ...(onEdit
-              ? [
-                  {
-                    label: "Editor de tema",
-                    icon: SlidersHorizontal,
-                    onClick: () => onEdit(),
-                    hint: "Personalizar",
-                  },
-                ]
-              : []),
-            {
-              label: "Lojas",
-              icon: Store,
-              onClick: onOpenStores,
-              hint: "Gerir lojas",
-            },
-            {
-              label: "Histórico",
-              icon: History,
-              onClick: onOpenHistory,
-              hint: "Publicações",
-            },
-            ...(onOpenApps
-              ? [
-                  {
-                    label: "Aplicativos",
-                    icon: Plug,
-                    onClick: onOpenApps,
-                    hint: "Apps e MCP",
-                  },
-                ]
-              : []),
-          ].map((item) => {
+          {(
+            [
+              {
+                label: "Início",
+                icon: LayoutGrid,
+                onClick: onGoHome,
+                hint: "Ir para temas",
+                active: section === "store",
+              },
+              ...(onEdit
+                ? [
+                    {
+                      label: "Editor de tema",
+                      icon: SlidersHorizontal,
+                      onClick: () => onEdit(),
+                      hint: "Personalizar",
+                      active: false,
+                    },
+                  ]
+                : []),
+              {
+                label: "Lojas",
+                icon: Store,
+                onClick: onOpenStores,
+                hint: "Gerir lojas",
+                active: false,
+              },
+              {
+                label: "Histórico",
+                icon: History,
+                onClick: onOpenHistory,
+                hint: "Publicações",
+                active: false,
+              },
+              ...(onOpenApps
+                ? [
+                    {
+                      label: "Aplicativos",
+                      icon: Plug,
+                      onClick: onOpenApps,
+                      hint: "Apps e MCP",
+                      active: section === "apps",
+                    },
+                  ]
+                : []),
+            ] as const
+          ).map((item) => {
             const Icon = item.icon
             return (
               <button
                 key={item.label}
                 type="button"
                 title={collapsed ? item.label : undefined}
+                aria-current={item.active ? "page" : undefined}
                 onClick={() => {
                   setMobileOpen(false)
                   item.onClick()
                 }}
-                className={`flex h-10 w-full items-center rounded-xl text-[13px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.065] hover:text-white ${
-                  collapsed ? "justify-center px-0" : "gap-3 px-3"
-                }`}
+                className={`flex h-10 w-full items-center rounded-xl text-[13px] font-medium transition-colors ${
+                  item.active
+                    ? "bg-white/[0.09] text-white"
+                    : "text-zinc-400 hover:bg-white/[0.065] hover:text-white"
+                } ${collapsed ? "justify-center px-0" : "gap-3 px-3"}`}
               >
                 <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
                 {!collapsed && <span>{item.label}</span>}
@@ -309,11 +294,8 @@ export default function StoreAdminShell({
 
         {!collapsed && (
           <div className="mt-6">
-            <div className="flex items-center justify-between px-3 pb-2">
-              <span className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-zinc-600">
-                Canais de vendas
-              </span>
-              <ChevronDown className="h-3 w-3 text-zinc-600" />
+            <div className="px-3 pb-2 text-[10.5px] font-medium uppercase tracking-[0.1em] text-zinc-600">
+              Canais de vendas
             </div>
             <div className="rounded-2xl bg-white/[0.055] p-1.5">
               <button
@@ -431,9 +413,10 @@ export default function StoreAdminShell({
                         </span>
                         <span className="min-w-0 flex-1 truncate">{app.name}</span>
                         <span
+                          aria-hidden="true"
                           className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
-                          aria-label="Ligado"
                         />
+                        <span className="sr-only">Ligado</span>
                       </button>
                     )
                   })
@@ -466,9 +449,16 @@ export default function StoreAdminShell({
                   <button
                     key={store.id}
                     type="button"
+                    aria-label={
+                      active ? `Gerir ${store.name}` : `Mudar para ${store.name}`
+                    }
                     onClick={() => {
                       setMobileOpen(false)
-                      onOpenStores()
+                      if (active) {
+                        onOpenStores()
+                      } else {
+                        onSelectStore(store)
+                      }
                     }}
                     className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] transition-colors ${
                       active
@@ -545,7 +535,12 @@ export default function StoreAdminShell({
             onClick={() => setMobileOpen(false)}
             aria-label="Fechar menu"
           />
-          <aside className="relative h-full w-[276px] shadow-2xl">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu de navegação"
+            className="relative h-full w-[276px] shadow-2xl"
+          >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -595,11 +590,12 @@ export default function StoreAdminShell({
               type="button"
               onClick={onPreviewLive}
               disabled={!activeStore}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E1E1E5] bg-white px-4 text-[12.5px] font-semibold text-[#27272A] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-[#F7F7F8] disabled:opacity-50"
+              aria-label="Pré-visualizar loja"
+              title="Pré-visualizar loja"
+              className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-full border border-[#E1E1E5] bg-white text-[12.5px] font-semibold text-[#27272A] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-[#F7F7F8] disabled:opacity-50 sm:w-auto sm:px-4"
             >
               <Eye className="h-[15px] w-[15px]" />
               <span className="hidden sm:inline">Pré-visualizar loja</span>
-              <span className="sm:hidden">Pré-visualizar</span>
             </button>
 
             <div className="relative" ref={moreRef}>
@@ -613,10 +609,7 @@ export default function StoreAdminShell({
                 <MoreHorizontal className="h-4 w-4" />
               </button>
               {moreOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-11 z-50 w-60 rounded-2xl border border-[#ECECEF] bg-white p-2 shadow-[0_18px_50px_-16px_rgba(15,23,42,0.24)]"
-                >
+                <div className="absolute right-0 top-11 z-50 w-60 rounded-2xl border border-[#ECECEF] bg-white p-2 shadow-[0_18px_50px_-16px_rgba(15,23,42,0.24)]">
                   {[
                     {
                       label: "Abrir loja pública",
@@ -644,7 +637,6 @@ export default function StoreAdminShell({
                       <button
                         key={item.label}
                         type="button"
-                        role="menuitem"
                         onClick={() => {
                           setMoreOpen(false)
                           item.onClick()
@@ -668,88 +660,14 @@ export default function StoreAdminShell({
       </div>
 
       {commandOpen && (
-        <div
-          className="fixed inset-0 z-[320] flex items-start justify-center bg-black/[0.35] px-4 pt-[12vh] backdrop-blur-[2px]"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCommandOpen(false)
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Pesquisar na MyShop"
-            className="w-full max-w-[620px] overflow-hidden rounded-[22px] border border-white/60 bg-white shadow-[0_32px_90px_-24px_rgba(15,23,42,0.45)]"
-          >
-            <div className="flex items-center gap-3 border-b border-[#EFEFF2] px-4 py-3.5">
-              <Search className="h-[18px] w-[18px] shrink-0 text-[#71717A]" />
-              <input
-                autoFocus
-                type="text"
-                value={commandQuery}
-                onChange={(event) => setCommandQuery(event.target.value)}
-                placeholder="Pesquisar na loja virtual..."
-                className="min-w-0 flex-1 bg-transparent text-[14px] text-[#18181B] outline-none placeholder:text-[#A1A1AA]"
-              />
-              <button
-                type="button"
-                onClick={() => setCommandOpen(false)}
-                className="rounded-lg border border-[#E4E4E7] px-1.5 py-0.5 text-[10px] font-medium text-[#71717A]"
-              >
-                ESC
-              </button>
-            </div>
-            <div className="max-h-[54vh] overflow-y-auto p-2">
-              {groupedCommands.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F4F4F5] text-[#71717A]">
-                    <Search className="h-4 w-4" />
-                  </span>
-                  <p className="text-[13px] font-medium text-[#27272A]">
-                    Sem resultados para &ldquo;{commandQuery}&rdquo;
-                  </p>
-                  <p className="text-[11.5px] text-[#71717A]">
-                    Tente um nome de secção, tema ou loja.
-                  </p>
-                </div>
-              ) : (
-                groupedCommands.map(([group, items]) => (
-                  <div key={group} className="mb-1.5 last:mb-0">
-                    <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#A1A1AA]">
-                      {group}
-                    </div>
-                    {items.map((command) => {
-                      const Icon = command.icon
-                      return (
-                        <button
-                          key={command.id}
-                          type="button"
-                          onClick={() => runCommand(command)}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] text-[#27272A] transition-colors hover:bg-[#F4F4F5]"
-                        >
-                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F4F4F5] text-[#52525B]">
-                            <Icon className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate font-medium">
-                            {command.label}
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-[#C4C4CC]" />
-                        </button>
-                      )
-                    })}
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="flex items-center justify-between border-t border-[#EFEFF2] bg-[#FAFAFB] px-4 py-2.5 text-[10.5px] text-[#8A8A94]">
-              <span className="inline-flex items-center gap-1.5">
-                <Command className="h-3 w-3" />
-                Atalho rápido
-              </span>
-              <span>{stores.length} lojas disponíveis</span>
-            </div>
-          </div>
-        </div>
+        <CommandPalette
+          commands={commands}
+          query={commandQuery}
+          storeCount={stores.length}
+          onQueryChange={setCommandQuery}
+          onSelect={runCommand}
+          onClose={() => setCommandOpen(false)}
+        />
       )}
     </div>
   )

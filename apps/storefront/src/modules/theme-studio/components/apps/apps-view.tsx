@@ -61,23 +61,41 @@ function StatusPill({
 }) {
   if (isChecking) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F4F5] px-2.5 py-1 text-[11px] font-medium text-[#52525B]">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#A1A1AA]" />
+      <span
+        role="status"
+        className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F4F5] px-2.5 py-1 text-[11px] font-medium text-[#52525B]"
+      >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#A1A1AA]"
+        />
         A verificar
       </span>
     )
   }
   if (status.online) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F3EC] px-2.5 py-1 text-[11px] font-medium text-[#1E6B45]">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#1E6B45]" />
+      <span
+        role="status"
+        className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F3EC] px-2.5 py-1 text-[11px] font-medium text-[#1E6B45]"
+      >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 rounded-full bg-[#1E6B45]"
+        />
         Online
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-medium text-[#B91C1C]">
-      <span className="h-1.5 w-1.5 rounded-full bg-[#B91C1C]" />
+    <span
+      role="status"
+      className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-medium text-[#B91C1C]"
+    >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full bg-[#B91C1C]"
+      />
       Sem resposta
     </span>
   )
@@ -126,7 +144,7 @@ export default function AppsView({
           </div>
         </div>
 
-        <div
+        <section
           aria-labelledby="mcp-server-title"
           aria-busy={isChecking}
           className="overflow-hidden rounded-[26px] border border-[#E5E5E8] bg-white shadow-[0_10px_35px_-18px_rgba(24,24,27,0.22)]"
@@ -274,7 +292,7 @@ export default function AppsView({
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         <section aria-labelledby="connected-apps-title" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -305,11 +323,11 @@ export default function AppsView({
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F4F4F5] text-[#3F3F46]">
                 <Plug className="h-5 w-5" strokeWidth={1.9} />
               </span>
-              <div className="max-w-[420px]">
+              <div className="max-w-[460px]">
                 <h4 className="text-[15px] font-semibold tracking-[-0.015em] text-[#18181B]">
                   Nenhuma IA ligada ainda
                 </h4>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#71717A]">
+                <p className="mt-1.5 text-pretty text-[12.5px] leading-relaxed text-[#71717A]">
                   Use <span className="font-medium text-[#3F3F46]">Conectar MCP</span>{" "}
                   para ligar o primeiro aplicativo. A partir daí ele pode
                   consultar produtos, criar carrinhos e acompanhar encomendas

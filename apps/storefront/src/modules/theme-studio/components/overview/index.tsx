@@ -72,6 +72,7 @@ export default function ThemeOverview({
   const [filter, setFilter] = useState<ThemeFilter>("all")
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const installation = activeStore.installation
 
   useEffect(() => {
@@ -81,8 +82,18 @@ export default function ThemeOverview({
         setMenuOpen(false)
       }
     }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false)
+        menuTriggerRef.current?.focus()
+      }
+    }
     window.addEventListener("pointerdown", onPointerDown)
-    return () => window.removeEventListener("pointerdown", onPointerDown)
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown)
+      window.removeEventListener("keydown", onKeyDown)
+    }
   }, [menuOpen])
 
   const lastPublication = useMemo(() => {
@@ -172,6 +183,7 @@ export default function ThemeOverview({
                 <div className="relative" ref={menuRef}>
                   <button
                     type="button"
+                    ref={menuTriggerRef}
                     aria-label="Mais ações do tema"
                     aria-expanded={menuOpen}
                     onClick={() => setMenuOpen((value) => !value)}
@@ -180,10 +192,7 @@ export default function ThemeOverview({
                     <MoreHorizontal className="h-[19px] w-[19px]" />
                   </button>
                   {menuOpen && (
-                    <div
-                      role="menu"
-                      className="absolute bottom-11 right-0 z-40 w-58 min-w-[228px] rounded-2xl border border-[#E9E9EC] bg-white p-1.5 text-[#27272A] shadow-[0_20px_55px_-18px_rgba(15,23,42,0.35)]"
-                    >
+                    <div className="absolute bottom-11 right-0 z-40 w-58 min-w-[228px] rounded-2xl border border-[#E9E9EC] bg-white p-1.5 text-[#27272A] shadow-[0_20px_55px_-18px_rgba(15,23,42,0.35)]">
                       {[
                         {
                           label: "Pré-visualizar rascunho",
@@ -206,7 +215,6 @@ export default function ThemeOverview({
                           <button
                             key={item.label}
                             type="button"
-                            role="menuitem"
                             onClick={() => {
                               setMenuOpen(false)
                               item.action()
@@ -314,7 +322,7 @@ export default function ThemeOverview({
                       Em uso
                     </span>
                   )}
-                  <span className="absolute inset-x-0 bottom-0 flex translate-y-2 items-center justify-center pb-4 opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                  <span className="absolute inset-x-0 bottom-0 flex translate-y-2 items-center justify-center pb-4 opacity-0 transition-all duration-200 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-[#18181B] shadow-lg backdrop-blur">
                       <Eye className="h-3.5 w-3.5" />
                       Ver tema

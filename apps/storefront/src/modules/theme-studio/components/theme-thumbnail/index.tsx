@@ -5,10 +5,11 @@ import {
   buildThemeCssVars,
   PRODUCT_SAMPLES,
 } from "@modules/theme-studio/lib/theme-presets"
+import { thumbnailAssetSrc } from "@modules/theme-studio/lib/thumbnail-assets"
 import { Search, ShoppingBag } from "lucide-react"
 import React from "react"
 
-export default function ThemeThumbnail({
+function ThemeThumbnail({
   settings,
   className = "",
 }: {
@@ -17,6 +18,9 @@ export default function ThemeThumbnail({
 }) {
   const { tokens, brand, announcement, header, hero } = settings
   const style = buildThemeCssVars(tokens) as React.CSSProperties
+  const heroImageSrc = hero.image_url
+    ? thumbnailAssetSrc(hero.image_url)
+    : ""
   const displayFont = "var(--shop-font-display)"
   const fullBleed = hero.layout_variant === "full_bleed"
   const ribbon = hero.layout_variant === "ribbon_card"
@@ -24,7 +28,7 @@ export default function ThemeThumbnail({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none relative flex h-full w-full select-none flex-col overflow-hidden bg-[var(--shop-bg)] text-[var(--shop-fg)] ${className}`}
+      className={`pointer-events-none relative flex h-full w-full select-none flex-col overflow-hidden bg-[var(--shop-bg)] text-[var(--shop-fg)] [content-visibility:auto] ${className}`}
       style={style}
       data-testid="theme-thumbnail"
     >
@@ -72,10 +76,12 @@ export default function ThemeThumbnail({
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {fullBleed && (
           <div className="relative flex h-full items-center justify-center overflow-hidden">
-            {hero.image_url ? (
+            {heroImageSrc ? (
               <img
-                src={hero.image_url}
+                src={heroImageSrc}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
@@ -106,14 +112,19 @@ export default function ThemeThumbnail({
           <div className="flex h-full flex-col p-2.5">
             <div
               className="relative min-h-0 flex-1 overflow-hidden"
-              style={{ borderRadius: "var(--shop-radius-lg)" }}
+              style={{
+                borderRadius: "var(--shop-radius-lg)",
+                background: "var(--shop-subtle)",
+              }}
             >
-              {hero.image_url ? (
-                <img
-                  src={hero.image_url}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+              {heroImageSrc ? (
+              <img
+                src={heroImageSrc}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               ) : (
                 <div
                   className="h-full w-full"
@@ -184,12 +195,14 @@ export default function ThemeThumbnail({
                 background: "var(--shop-subtle)",
               }}
             >
-              {hero.image_url ? (
-                <img
-                  src={hero.image_url}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+              {heroImageSrc ? (
+              <img
+                src={heroImageSrc}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               ) : null}
             </div>
           </div>
@@ -219,8 +232,12 @@ export default function ThemeThumbnail({
                 }}
               >
                 <img
-                  src={product.image}
+                  src={thumbnailAssetSrc(product.image)}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
+                  width={256}
+                  height={320}
                   className="h-full w-full object-contain"
                 />
               </div>
@@ -234,3 +251,5 @@ export default function ThemeThumbnail({
     </div>
   )
 }
+
+export default React.memo(ThemeThumbnail)

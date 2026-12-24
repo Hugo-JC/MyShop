@@ -36,30 +36,21 @@ import {
 import StoreAdminShell, {
   type CommandAction,
 } from "@modules/theme-studio/components/admin-shell"
-import AppsView from "@modules/theme-studio/components/apps/apps-view"
-import ConnectMcpSheet, {
-  type ConnectMcpResult,
-} from "@modules/theme-studio/components/apps/connect-mcp-sheet"
+import type { ConnectMcpResult } from "@modules/theme-studio/components/apps/connect-mcp-sheet"
+import type { EditorPanel } from "@modules/theme-studio/components/editor"
 import { ThemeStudioShellSkeleton } from "@modules/theme-studio/components/skeletons"
+import StudioToast from "@modules/theme-studio/components/studio-toast"
 import {
   MCP_APPS,
   type ConnectedMcpApp,
   type McpAppId,
   type McpServerStatus,
 } from "@modules/theme-studio/lib/mcp-apps"
-import ThemeEditor, {
-  type EditorPanel,
-} from "@modules/theme-studio/components/editor"
-import HistoryDialog from "@modules/theme-studio/components/history-dialog"
 import ThemeOverview from "@modules/theme-studio/components/overview"
 import type { PreviewSection } from "@modules/theme-studio/components/storefront-preview"
-import StoreManagerDialog from "@modules/theme-studio/components/store-manager-dialog"
-import ThemePreviewDialog from "@modules/theme-studio/components/theme-preview-dialog"
 import type { StudioThemeItem } from "@modules/theme-studio/lib/types"
 import {
-  AlertCircle,
   BookOpen,
-  Check,
   History,
   Image as ImageIcon,
   LayoutGrid,
@@ -71,9 +62,35 @@ import {
   Store,
   Type,
 } from "lucide-react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+
+// O editor, a vista de aplicativos e os diálogos só entram no browser quando
+// são realmente abertos, para a primeira pintura do estúdio ficar leve.
+const ThemeEditor = dynamic(
+  () => import("@modules/theme-studio/components/editor"),
+  { loading: () => <ThemeStudioShellSkeleton /> }
+)
+const AppsView = dynamic(
+  () => import("@modules/theme-studio/components/apps/apps-view"),
+  { loading: () => <ThemeStudioShellSkeleton /> }
+)
+const ConnectMcpSheet = dynamic(
+  () => import("@modules/theme-studio/components/apps/connect-mcp-sheet")
+)
+const ThemePreviewDialog = dynamic(
+  () => import("@modules/theme-studio/components/theme-preview-dialog")
+)
+const StoreManagerDialog = dynamic(
+  () => import("@modules/theme-studio/components/store-manager-dialog")
+)
+const HistoryDialog = dynamic(
+  () => import("@modules/theme-studio/components/history-dialog")
+)
+const LeaveConfirmDialog = dynamic(
+  () => import("@modules/theme-studio/components/leave-confirm-dialog")
+)
 
 type StudioWorkbenchProps = {
   countryCode: string
@@ -140,6 +157,13 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
     tag === "TEXTAREA" ||
     tag === "SELECT" ||
     target.isContentEditable
+  )
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   )
 }
 
@@ -217,7 +241,6 @@ export default function StudioWorkbench({
   const [historyBusy, setHistoryBusy] = useState(false)
   const [toast, setToast] = useState<ToastState | null>(null)
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false)
-  const [portalReady, setPortalReady] = useState(false)
 
   const marketplaceItems = useMemo<StudioThemeItem[]>(() => {
     const fallbackSettings =
@@ -304,31 +327,12 @@ export default function StudioWorkbench({
   }, [])
 
   useEffect(() => {
-    setPortalReady(true)
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
       document.body.style.overflow = previousOverflow
     }
   }, [])
-
-  useEffect(() => {
-    if (!portalReady) return
-    const storefrontRoot = document.querySelector<HTMLElement>("body > main")
-    if (!storefrontRoot) return
-    const previousAriaHidden = storefrontRoot.getAttribute("aria-hidden")
-    const hadInert = storefrontRoot.hasAttribute("inert")
-    storefrontRoot.setAttribute("aria-hidden", "true")
-    storefrontRoot.setAttribute("inert", "")
-    return () => {
-      if (previousAriaHidden === null) {
-        storefrontRoot.removeAttribute("aria-hidden")
-      } else {
-        storefrontRoot.setAttribute("aria-hidden", previousAriaHidden)
-      }
-      if (!hadInert) storefrontRoot.removeAttribute("inert")
-    }
-  }, [portalReady])
 
   useEffect(() => {
     if (!toast) return
@@ -714,12 +718,12 @@ export default function StudioWorkbench({
   const scrollMainToTop = useCallback(() => {
     document
       .querySelector<HTMLElement>(".theme-admin-shell main")
-      ?.scrollTo({ top: 0, behavior: "smooth" })
+      ?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" })
   }, [])
 
   const scrollToCatalog = useCallback(() => {
     document.getElementById("theme-catalog")?.scrollIntoView({
-      behavior: "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
     })
   }, [])
@@ -1007,15 +1011,8 @@ export default function StudioWorkbench({
     stores,
   ])
 
-  if (!portalReady) {
-    return <ThemeStudioShellSkeleton />
-  }
-
-  const renderLayer = (node: React.ReactNode) =>
-    createPortal(node, document.body)
-
   if (view === "editor" && activeStore && draft && liveReport) {
-    return renderLayer(
+    return (
       <>
         <ThemeEditor
           store={activeStore}
@@ -1041,87 +1038,26 @@ export default function StudioWorkbench({
         />
 
         {leaveConfirmOpen && (
-          <div
-            className="fixed inset-0 z-[340] flex items-center justify-center bg-black/[0.45] p-4 backdrop-blur-[3px]"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                setLeaveConfirmOpen(false)
-              }
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="leave-confirm-title"
-              className="w-full max-w-[430px] rounded-[24px] border border-white/50 bg-white p-5 shadow-[0_32px_90px_-24px_rgba(15,23,42,0.55)] sm:p-6"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF7ED] text-[#C2410C]">
-                <AlertCircle className="h-5 w-5" />
-              </span>
-              <h2
-                id="leave-confirm-title"
-                className="mt-3 text-[16px] font-semibold tracking-[-0.025em] text-[#18181B]"
-              >
-                Guardar antes de sair?
-              </h2>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-[#71717A]">
-                Tem alterações que ainda não foram publicadas. Pode guardá-las
-                agora, continuar a editar ou sair sem guardar.
-              </p>
-              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setLeaveConfirmOpen(false)}
-                  className="h-9 rounded-xl px-3.5 text-[11.5px] font-semibold text-[#52525B] transition-colors hover:bg-[#F4F4F5]"
-                >
-                  Continuar a editar
-                </button>
-                <button
-                  type="button"
-                  onClick={discardAndLeave}
-                  className="h-9 rounded-xl border border-[#E4E4E8] px-3.5 text-[11.5px] font-semibold text-[#3F3F46] transition-colors hover:bg-[#FAFAFB]"
-                >
-                  Sair sem guardar
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() => void saveAndLeave()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-4 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#2A2A2E] disabled:opacity-50"
-                >
-                  {isSaving && (
-                    <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/[0.35] border-t-white" />
-                  )}
-                  Guardar e sair
-                </button>
-              </div>
-            </div>
-          </div>
+          <LeaveConfirmDialog
+            isSaving={isSaving}
+            onKeepEditing={() => setLeaveConfirmOpen(false)}
+            onDiscard={discardAndLeave}
+            onSaveAndLeave={() => void saveAndLeave()}
+          />
         )}
 
         {toast && (
-          <div
-            role="status"
-            className={`fixed left-1/2 top-[68px] z-[360] flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[11.5px] font-medium shadow-[0_12px_34px_-12px_rgba(15,23,42,0.45)] ${
-              toast.tone === "error"
-                ? "bg-[#B91C1C] text-white"
-                : "bg-[#18181B] text-white"
-            }`}
-          >
-            {toast.tone === "error" ? (
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
-            )}
-            <span className="truncate">{toast.message}</span>
-          </div>
+          <StudioToast
+            tone={toast.tone}
+            message={toast.message}
+            className="top-[68px]"
+          />
         )}
       </>
     )
   }
 
-  return renderLayer(
+  return (
     <>
       <StoreAdminShell
         stores={stores}
@@ -1136,6 +1072,7 @@ export default function StudioWorkbench({
             ? (panel) => openEditor(panel ?? "sections")
             : undefined
         }
+        onSelectStore={handleSelectStore}
         onOpenStores={() => {
           setAuxError(null)
           setAuxView("stores")
@@ -1271,21 +1208,11 @@ export default function StudioWorkbench({
       )}
 
       {toast && (
-        <div
-          role="status"
-          className={`fixed left-1/2 top-[76px] z-[360] flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[11.5px] font-medium shadow-[0_12px_34px_-12px_rgba(15,23,42,0.45)] sm:top-[84px] ${
-            toast.tone === "error"
-              ? "bg-[#B91C1C] text-white"
-              : "bg-[#18181B] text-white"
-          }`}
-        >
-          {toast.tone === "error" ? (
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          ) : (
-            <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
-          )}
-          <span className="truncate">{toast.message}</span>
-        </div>
+        <StudioToast
+          tone={toast.tone}
+          message={toast.message}
+          className="top-[76px] sm:top-[84px]"
+        />
       )}
     </>
   )

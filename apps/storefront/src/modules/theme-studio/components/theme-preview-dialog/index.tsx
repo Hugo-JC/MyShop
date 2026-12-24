@@ -2,8 +2,8 @@
 
 import StorefrontPreview from "@modules/theme-studio/components/storefront-preview"
 import type { StudioThemeItem } from "@modules/theme-studio/lib/types"
+import { useModalDialog } from "@modules/theme-studio/lib/use-modal-dialog"
 import { ArrowUpRight, Check, Sparkles, X } from "lucide-react"
-import { useEffect } from "react"
 
 type ThemePreviewDialogProps = {
   item: StudioThemeItem
@@ -22,13 +22,7 @@ export default function ThemePreviewDialog({
   onApply,
   onEdit,
 }: ThemePreviewDialogProps) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose)
 
   return (
     <div
@@ -39,10 +33,13 @@ export default function ThemePreviewDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="theme-preview-title"
-        className="flex max-h-[92vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)]"
+        aria-describedby="theme-preview-desc"
+        className="flex max-h-[92vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)] outline-none"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#ECECEF] px-5 py-4 sm:px-6">
           <div className="min-w-0">
@@ -63,7 +60,10 @@ export default function ThemePreviewDialog({
                 </span>
               )}
             </div>
-            <p className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-[#71717A]">
+            <p
+              id="theme-preview-desc"
+              className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-[#71717A]"
+            >
               {item.description}
             </p>
           </div>

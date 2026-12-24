@@ -2,8 +2,9 @@
 
 import type { AdminMyshopStoreDTO } from "@lib/data/themes"
 import { getStorefrontMarketplaceMeta } from "@lib/theme-marketplace"
+import { useModalDialog } from "@modules/theme-studio/lib/use-modal-dialog"
 import { Clock3, History, RotateCcw, X } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
 type HistoryDialogProps = {
   store: AdminMyshopStoreDTO
@@ -32,14 +33,7 @@ export default function HistoryDialog({
   onRollback,
 }: HistoryDialogProps) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose)
 
   const publications = useMemo(
     () =>
@@ -60,10 +54,13 @@ export default function HistoryDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="history-dialog-title"
-        className="flex max-h-[86vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)]"
+        aria-describedby="history-dialog-desc"
+        className="flex max-h-[86vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[24px] border border-white/50 bg-white shadow-[0_36px_100px_-28px_rgba(15,23,42,0.55)] outline-none"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#ECECEF] px-5 py-4 sm:px-6">
           <div>
@@ -73,7 +70,7 @@ export default function HistoryDialog({
             >
               Histórico de publicações
             </h2>
-            <p className="mt-0.5 text-[11.5px] text-[#71717A]">
+            <p id="history-dialog-desc" className="mt-0.5 text-[11.5px] text-[#71717A]">
               {store.name} · restaure qualquer versão publicada anteriormente.
             </p>
           </div>
