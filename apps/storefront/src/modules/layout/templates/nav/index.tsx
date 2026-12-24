@@ -4,6 +4,7 @@ import { listLocales } from "@lib/data/locales"
 import { getLocale } from "@lib/data/locale-actions"
 import { listRegions } from "@lib/data/regions"
 import { ResolvedTenantTheme } from "@lib/theme-engine/contracts"
+import { elementTextStyle } from "@lib/theme-engine/elements"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import { buildNavLinkKey } from "@lib/util/nav-links"
 import { StoreRegion } from "@medusajs/types"
@@ -55,6 +56,7 @@ export default async function Nav({
               <MyShopLogo
                 storeName={storeName}
                 logoUrl={settings.brand.logo_url}
+                nameStyle={elementTextStyle(settings.elements, "header.brand")}
               />
             </LocalizedClientLink>
           </div>

@@ -371,16 +371,9 @@ export default function StoreAdminShell({
               onClick={() => setAppsExpanded((value) => !value)}
               aria-expanded={appsExpanded}
               aria-controls="myshop-sidebar-apps"
-              className="flex w-full items-center justify-between rounded-lg px-3 pb-2 text-[10.5px] font-medium uppercase tracking-[0.1em] text-zinc-500 transition-colors hover:text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="flex w-full items-center justify-between px-3 pb-2 text-[10.5px] font-medium uppercase tracking-[0.1em] text-zinc-500 transition-colors hover:text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
-              <span className="flex items-center gap-2">
-                Apps
-                {connectedApps.length > 0 && (
-                  <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-normal text-zinc-300 tabular-nums">
-                    {connectedApps.length}
-                  </span>
-                )}
-              </span>
+              <span>Apps</span>
               <ChevronDown
                 className={`h-3 w-3 transition-transform ${
                   appsExpanded ? "" : "-rotate-90"
@@ -388,7 +381,7 @@ export default function StoreAdminShell({
               />
             </button>
             {appsExpanded && (
-              <div id="myshop-sidebar-apps" className="space-y-0.5">
+              <div id="myshop-sidebar-apps" className="flex flex-col">
                 {appsBusy ? (
                   <SidebarAppsSkeleton />
                 ) : (
@@ -402,14 +395,14 @@ export default function StoreAdminShell({
                           setMobileOpen(false)
                           onOpenApps?.()
                         }}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium transition-colors ${
+                        className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12px] font-medium transition-colors ${
                           section === "apps"
-                            ? "text-zinc-200 hover:bg-white/[0.06] hover:text-white"
-                            : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                            ? "text-zinc-100 hover:text-white"
+                            : "text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-[9px] font-semibold text-[#18181B]">
-                          <McpAppLogo appId={appId} size={15} />
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                          <McpAppLogo appId={appId} size={16} />
                         </span>
                         <span className="min-w-0 flex-1 truncate">{app.name}</span>
                         <span
@@ -427,9 +420,11 @@ export default function StoreAdminShell({
                     setMobileOpen(false)
                     onOpenConnectMcp?.()
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12px] font-medium text-zinc-400 transition-colors hover:text-white"
                 >
-                  <PlusCircle className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                    <PlusCircle className="h-[16px] w-[16px]" strokeWidth={1.9} />
+                  </span>
                   Adicionar
                 </button>
               </div>

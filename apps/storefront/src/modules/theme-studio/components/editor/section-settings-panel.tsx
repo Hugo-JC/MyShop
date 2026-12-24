@@ -15,6 +15,10 @@ import {
   TextArea,
   TextInput,
 } from "@modules/theme-studio/components/editor/controls"
+import {
+  readEditorialContent,
+  SECTION_CONTENT_DEFAULTS,
+} from "@lib/theme-engine/elements"
 import type { PreviewSection } from "@modules/theme-studio/components/storefront-preview"
 import {
   EDITORIAL_IMAGES,
@@ -146,12 +150,34 @@ export default function SectionSettingsPanel({
     (section) => section.type === "featured_collections"
   )
   const brandStoryEnabled = brandStory?.enabled ?? false
-  const columns = Number(catalogSection?.settings.columns ?? 4) === 3 ? "3" : "4"
+  const columns = Number(catalogSection?.settings.columns ?? 3) === 4 ? "4" : "3"
   const maxProducts = Math.min(
-    4,
-    Math.max(3, Number(catalogSection?.settings.max_collections ?? 4))
+    8,
+    Math.max(2, Math.round(Number(catalogSection?.settings.max_collections ?? 3)))
   )
   const isToggleable = selected === "announcement" || selected === "editorial"
+
+  const catalogStored = (catalogSection?.settings ?? {}) as Record<string, unknown>
+  const catalogEyebrow =
+    typeof catalogStored.eyebrow === "string" ? catalogStored.eyebrow : ""
+  const catalogTitle =
+    typeof catalogStored.title === "string"
+      ? catalogStored.title
+      : SECTION_CONTENT_DEFAULTS.featured_collections.title
+  const catalogSubtitle =
+    typeof catalogStored.subtitle === "string" ? catalogStored.subtitle : ""
+  const catalogCtaLabel =
+    typeof catalogStored.cta_label === "string"
+      ? catalogStored.cta_label
+      : SECTION_CONTENT_DEFAULTS.featured_collections.cta_label
+  const editorialContent = readEditorialContent(sections)
+  const storyStored = (brandStory?.settings ?? {}) as Record<string, unknown>
+  const editorialEyebrow =
+    typeof storyStored.eyebrow === "string" ? storyStored.eyebrow : ""
+  const editorialCta =
+    typeof storyStored.cta_label === "string"
+      ? storyStored.cta_label
+      : editorialContent.ctaLabel
 
   const updateNavLink = (
     index: number,
@@ -562,6 +588,80 @@ export default function SectionSettingsPanel({
 
           {selected === "catalog" && (
             <>
+              <SettingGroup
+                title="Conteúdo da coleção"
+                description="Estes textos aparecem na montra real da loja, tal como os edita aqui."
+              >
+                <Field
+                  label="Sobretítulo"
+                  count={`${catalogEyebrow.length}/40`}
+                >
+                  <TextInput
+                    value={catalogEyebrow}
+                    maxLength={40}
+                    placeholder="Opcional. Ex: Curadoria da loja"
+                    onChange={(value) =>
+                      onSectionsChange(
+                        patchSection(sections, "featured_collections", {
+                          settings: { eyebrow: value },
+                        }),
+                        "catalog.eyebrow"
+                      )
+                    }
+                  />
+                </Field>
+                <Field label="Título" count={`${catalogTitle.length}/64`}>
+                  <TextInput
+                    value={catalogTitle}
+                    maxLength={64}
+                    onChange={(value) =>
+                      onSectionsChange(
+                        patchSection(sections, "featured_collections", {
+                          settings: { title: value },
+                        }),
+                        "catalog.title"
+                      )
+                    }
+                  />
+                </Field>
+                <Field
+                  label="Descrição"
+                  count={`${catalogSubtitle.length}/140`}
+                >
+                  <TextArea
+                    rows={2}
+                    value={catalogSubtitle}
+                    maxLength={140}
+                    placeholder="Opcional. Uma frase sobre a seleção."
+                    onChange={(value) =>
+                      onSectionsChange(
+                        patchSection(sections, "featured_collections", {
+                          settings: { subtitle: value },
+                        }),
+                        "catalog.subtitle"
+                      )
+                    }
+                  />
+                </Field>
+                <Field
+                  label="Texto do link"
+                  count={`${catalogCtaLabel.length}/24`}
+                >
+                  <TextInput
+                    value={catalogCtaLabel}
+                    maxLength={24}
+                    onChange={(value) =>
+                      onSectionsChange(
+                        patchSection(sections, "featured_collections", {
+                          settings: { cta_label: value },
+                        }),
+                        "catalog.cta"
+                      )
+                    }
+                  />
+                </Field>
+              </SettingGroup>
+
               <SettingGroup title="Grelha de produtos">
                 <div className="flex flex-col gap-2">
                   <span className="text-[12px] font-semibold text-[var(--ed-ink-soft)]">
@@ -577,13 +677,7 @@ export default function SectionSettingsPanel({
                     onChange={(value) =>
                       onSectionsChange(
                         patchSection(sections, "featured_collections", {
-                          settings: {
-                            columns: Number(value),
-                            max_collections: Math.min(
-                              maxProducts,
-                              Number(value) === 3 ? 3 : 4
-                            ),
-                          },
+                          settings: { columns: Number(value) },
                         })
                       )
                     }
@@ -593,8 +687,8 @@ export default function SectionSettingsPanel({
                 <RangeField
                   label="Produtos em destaque"
                   value={maxProducts}
-                  min={3}
-                  max={4}
+                  min={2}
+                  max={8}
                   step={1}
                   unit="produtos"
                   onChange={(value) =>
@@ -663,6 +757,24 @@ export default function SectionSettingsPanel({
 
                   <SettingGroup title="Texto">
                     <Field
+                      label="Sobretítulo"
+                      count={`${editorialEyebrow.length}/40`}
+                    >
+                      <TextInput
+                        value={editorialEyebrow}
+                        maxLength={40}
+                        placeholder={`Sobre ${settings.brand.store_name}`}
+                        onChange={(value) =>
+                          onSectionsChange(
+                            patchSection(sections, "brand_story", {
+                              settings: { eyebrow: value },
+                            }),
+                            "editorial.eyebrow"
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field
                       label="Título"
                       count={`${settings.editorial.title.length}/64`}
                     >
@@ -702,6 +814,23 @@ export default function SectionSettingsPanel({
                               },
                             },
                             "editorial.body"
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field
+                      label="Texto do botão"
+                      count={`${editorialCta.length}/32`}
+                    >
+                      <TextInput
+                        value={editorialCta}
+                        maxLength={32}
+                        onChange={(value) =>
+                          onSectionsChange(
+                            patchSection(sections, "brand_story", {
+                              settings: { cta_label: value },
+                            }),
+                            "editorial.cta"
                           )
                         }
                       />

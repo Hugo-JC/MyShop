@@ -57,6 +57,7 @@ export default async function PageLayout(
       >
         <AnnouncementBar
           announcement={tenantTheme.theme.settings.announcement}
+          elements={tenantTheme.theme.settings.elements}
           storeSlug={tenantTheme.store.slug}
           themeId={tenantTheme.theme.theme_id}
         />

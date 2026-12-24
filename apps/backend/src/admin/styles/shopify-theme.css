@@ -1175,6 +1175,59 @@
   border-radius: 4px;
 }
 
+.myshop-login-help p a:hover {
+  color: #d7e7f7;
+}
+
+.myshop-login-help p a:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);
+}
+
+/* Login polish: calm entrance, then responsive rhythm for small screens */
+@keyframes myshop-login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div:not(#myshop-login-chrome) {
+  animation: myshop-login-card-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (max-width: 480px) {
+  #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) {
+    padding: 84px 16px 104px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > div:nth-child(3) {
+    padding: 20px 18px 8px;
+    border-radius: 18px;
+  }
+
+  #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div > span {
+    padding: 4px 18px 22px;
+    border-radius: 0 0 18px 18px;
+  }
+}
+
+@media (max-height: 760px) {
+  #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) {
+    padding: 72px 20px 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #medusa div.min-h-dvh.w-dvw:has(#myshop-login-chrome) > div:not(#myshop-login-chrome) {
+    animation: none;
+  }
+}
+
 .myshop-login-help p a:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(111, 163, 212, 0.6);

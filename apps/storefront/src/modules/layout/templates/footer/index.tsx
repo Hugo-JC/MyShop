@@ -1,6 +1,7 @@
 import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { ResolvedTenantTheme } from "@lib/theme-engine/contracts"
+import { elementTextStyle } from "@lib/theme-engine/elements"
 import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "@lib/theme-engine/themes/obsidian-noir"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MyShopLogo from "@modules/common/components/myshop-logo"
@@ -44,10 +45,14 @@ export default async function Footer({
                 storeName={storeName}
                 logoUrl={settings.brand.logo_url}
                 size="sm"
+                nameStyle={elementTextStyle(settings.elements, "header.brand")}
               />
             </LocalizedClientLink>
             {settings.brand.tagline && (
-              <p className="text-xs leading-relaxed text-[var(--ms-fg-muted)]">
+              <p
+                className="text-xs leading-relaxed text-[var(--ms-fg-muted)]"
+                style={elementTextStyle(settings.elements, "footer.tagline")}
+              >
                 {settings.brand.tagline}
               </p>
             )}
@@ -162,7 +167,10 @@ export default async function Footer({
         </div>
 
         <div className="flex flex-col small:flex-row w-full py-6 border-t border-[var(--ms-border-subtle)]/70 justify-between items-center gap-3 text-xs text-[var(--ms-fg-muted)]">
-          <Text className="text-xs text-[var(--ms-fg-muted)]">
+          <Text
+            className="text-xs text-[var(--ms-fg-muted)]"
+            style={elementTextStyle(settings.elements, "footer.copyright")}
+          >
             &copy; {new Date().getFullYear()} {copyrightOwner}. Todos os
             direitos reservados.
           </Text>

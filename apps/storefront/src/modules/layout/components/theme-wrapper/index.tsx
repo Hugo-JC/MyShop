@@ -87,6 +87,18 @@ export default function ThemeWrapper({
     "--ms-hero-dark-badge-fg": heroDarkBadgeFg,
     "--ms-hero-dark-badge-border": heroDarkBadgeBorder,
     "--ms-radius": `${settings.tokens.border_radius_px}px`,
+    "--ms-button-radius":
+      settings.tokens.button_shape === "rounded"
+        ? `${settings.tokens.border_radius_px}px`
+        : "9999px",
+    "--ms-section-y":
+      settings.tokens.section_spacing === "compact"
+        ? "clamp(24px, 3.6cqw, 44px)"
+        : settings.tokens.section_spacing === "spacious"
+          ? "clamp(56px, 7.2cqw, 104px)"
+          : "clamp(40px, 5.4cqw, 72px)",
+    "--ms-content-max":
+      settings.tokens.content_width === "normal" ? "1120px" : "1440px",
     "--ms-font-display": fontConfig.display,
     "--ms-font-body": fontConfig.body,
   } as React.CSSProperties

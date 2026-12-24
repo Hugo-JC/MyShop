@@ -1,4 +1,5 @@
 import { clx } from "@modules/common/components/ui"
+import type { CSSProperties } from "react"
 
 type MyShopLogoProps = {
   storeName?: string
@@ -6,6 +7,7 @@ type MyShopLogoProps = {
   inverted?: boolean
   size?: "sm" | "md"
   className?: string
+  nameStyle?: CSSProperties
 }
 
 export default function MyShopLogo({
@@ -14,6 +16,7 @@ export default function MyShopLogo({
   inverted = false,
   size = "md",
   className,
+  nameStyle,
 }: MyShopLogoProps) {
   const isDefaultMyShop = storeName.trim().toLowerCase() === "myshop"
 
@@ -35,6 +38,7 @@ export default function MyShopLogo({
             size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
             inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
           )}
+          style={nameStyle}
         >
           {storeName}
         </span>
@@ -96,6 +100,7 @@ export default function MyShopLogo({
           size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
           inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
         )}
+        style={nameStyle}
       >
         {isDefaultMyShop ? "MyShop" : storeName}
       </span>

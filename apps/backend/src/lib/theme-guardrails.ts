@@ -99,6 +99,9 @@ export const ThemeSettingsSchema = z.object({
     announcement_fg: hexColorSchema,
     border_radius_px: z.number().int().min(0).max(16),
     font_pair: z.enum(ALLOWED_FONT_PAIRS),
+    section_spacing: z.enum(["compact", "comfortable", "spacious"]).optional(),
+    button_shape: z.enum(["rounded", "pill"]).optional(),
+    content_width: z.enum(["normal", "wide"]).optional(),
   }),
   announcement: z.object({
     enabled: z.boolean(),
@@ -145,6 +148,30 @@ export const ThemeSettingsSchema = z.object({
     show_mindshop_signature: z.literal(true),
     copyright_owner: safeTextSchema(48),
   }),
+  elements: z
+    .record(
+      z.string().regex(/^[a-z0-9_.]+$/, "Invalid element key"),
+      z.object({
+        color: hexColorSchema.optional(),
+        font_size: z.number().finite().min(8).max(120).optional(),
+        weight: z.union([
+          z.literal(400),
+          z.literal(500),
+          z.literal(600),
+          z.literal(700),
+          z.literal(800),
+        ]).optional(),
+        align: z.enum(["left", "center", "right"]).optional(),
+        font: z.enum(["display", "body"]).optional(),
+        uppercase: z.boolean().optional(),
+        italic: z.boolean().optional(),
+      })
+    )
+    .refine(
+      (obj) => Object.keys(obj).length <= 32 && JSON.stringify(obj).length <= 4096,
+      "Element style overrides are too large"
+    )
+    .optional(),
 })
 
 const FORBIDDEN_SETTING_KEYS = new Set(["__proto__", "constructor", "prototype"])

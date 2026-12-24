@@ -2,10 +2,17 @@
 
 import type { AdminMyshopStoreDTO } from "@lib/data/themes"
 import type {
+  ElementAlignment,
   SectionInstance,
   ThemeSettings,
   ThemeValidationReport,
 } from "@lib/theme-engine/contracts"
+import {
+  getEditableElement,
+  setElementStyle,
+  type EditableElementKey,
+} from "@lib/theme-engine/elements"
+import type { StudioCatalog } from "@modules/theme-studio/lib/types"
 import { createNextUniqueNavLink } from "@lib/util/nav-links"
 import AssistantPanel from "@modules/theme-studio/components/editor/assistant-panel"
 import SectionSettingsPanel from "@modules/theme-studio/components/editor/section-settings-panel"
@@ -16,6 +23,9 @@ import StorefrontPreview, {
   type PreviewViewport,
 } from "@modules/theme-studio/components/storefront-preview"
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowUpRight,
   BatteryFull,
   Check,
@@ -30,6 +40,7 @@ import {
   Palette,
   PanelLeftOpen,
   Redo2,
+  Ruler,
   Save,
   Signal,
   Smartphone,
@@ -47,6 +58,7 @@ type ThemeEditorProps = {
   store: AdminMyshopStoreDTO
   settings: ThemeSettings
   sections: SectionInstance[]
+  catalog?: StudioCatalog | null
   report: ThemeValidationReport
   themeName: string
   initialPanel?: EditorPanel
@@ -94,6 +106,7 @@ export default function ThemeEditor({
   store,
   settings,
   sections,
+  catalog,
   report,
   themeName,
   initialPanel = "sections",
@@ -116,6 +129,9 @@ export default function ThemeEditor({
   const [selectedSection, setSelectedSection] =
     useState<PreviewSection | null>(initialSection)
   const [viewport, setViewport] = useState<PreviewViewport>("desktop")
+  const [selectedElement, setSelectedElement] =
+    useState<EditableElementKey | null>(null)
+  const [alignmentAssistant, setAlignmentAssistant] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [leftPanelOpen, setLeftPanelOpen] = useState(true)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -150,7 +166,34 @@ export default function ThemeEditor({
   const openSection = (section: PreviewSection) => {
     setPanel("sections")
     setSelectedSection(section)
+    setSelectedElement(null)
     setLeftPanelOpen(true)
+  }
+
+  const handleSelectElement = (key: EditableElementKey | null) => {
+    setSelectedElement(key)
+    if (!key) return
+    const def = getEditableElement(key)
+    if (def) {
+      setPanel("sections")
+      setSelectedSection(def.section)
+    }
+  }
+
+  const selectedElementDef = selectedElement
+    ? getEditableElement(selectedElement)
+    : null
+  const selectedElementAlign = selectedElement
+    ? settings.elements?.[selectedElement]?.align
+    : undefined
+
+  const applyElementAlign = (align: ElementAlignment) => {
+    if (!selectedElement) return
+    const nextAlign = selectedElementAlign === align ? undefined : align
+    onSettingsChange(
+      setElementStyle(settings, selectedElement, { align: nextAlign }),
+      `element.${selectedElement}.align`
+    )
   }
 
   const handleToggleAnnouncement = () => {
@@ -539,7 +582,7 @@ export default function ThemeEditor({
           </div>
         </aside>
 
-        <main className="editor-canvas flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="editor-canvas relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex h-[54px] shrink-0 items-center justify-between gap-3 px-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-2">
               <span className="relative flex h-2 w-2 shrink-0">
@@ -550,15 +593,31 @@ export default function ThemeEditor({
                 Pré-visualização em direto
               </span>
               <span className="hidden truncate text-[11px] text-[var(--ed-muted)] lg:inline">
-                · Clique numa secção para editar
+                · Clique num elemento para personalizar
               </span>
             </div>
 
-            <div
-              className="flex shrink-0 items-center rounded-xl border border-[var(--ed-line)] bg-[var(--ed-panel)] p-1 shadow-[0_1px_2px_rgba(23,33,28,0.04)]"
-              role="group"
-              aria-label="Pré-visualizar em"
-            >
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={alignmentAssistant}
+                title="Assistente de alinhamento"
+                onClick={() => setAlignmentAssistant((value) => !value)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
+                  alignmentAssistant
+                    ? "border-[#cfdcff] bg-[var(--ed-select-soft)] text-[var(--ed-select)]"
+                    : "border-[var(--ed-line)] bg-[var(--ed-panel)] text-[var(--ed-ink-soft)] hover:bg-[var(--ed-panel-soft)]"
+                }`}
+              >
+                <Ruler className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Alinhamento</span>
+              </button>
+
+              <div
+                className="flex shrink-0 items-center rounded-xl border border-[var(--ed-line)] bg-[var(--ed-panel)] p-1 shadow-[0_1px_2px_rgba(23,33,28,0.04)]"
+                role="group"
+                aria-label="Pré-visualizar em"
+              >
               <button
                 type="button"
                 aria-label="Pré-visualizar em computador"
@@ -589,6 +648,7 @@ export default function ThemeEditor({
                 <Smartphone className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Telemóvel</span>
               </button>
+              </div>
             </div>
           </div>
 
@@ -619,11 +679,16 @@ export default function ThemeEditor({
                   <StorefrontPreview
                     settings={settings}
                     sections={sections}
+                    catalog={catalog}
                     viewport="desktop"
                     selectedSection={selectedSection}
+                    selectedElement={selectedElement}
+                    alignmentAssistant={alignmentAssistant}
                     editable
                     onSelectSection={openSection}
-                    onAddBlock={openSection}
+                    onSelectElement={handleSelectElement}
+                    onSettingsChange={onSettingsChange}
+                    onSectionsChange={onSectionsChange}
                   />
                 </div>
               </div>
@@ -649,17 +714,86 @@ export default function ThemeEditor({
                     <StorefrontPreview
                       settings={settings}
                       sections={sections}
+                      catalog={catalog}
                       viewport="mobile"
                       selectedSection={selectedSection}
+                      selectedElement={selectedElement}
+                      alignmentAssistant={alignmentAssistant}
                       editable
                       onSelectSection={openSection}
-                      onAddBlock={openSection}
+                      onSelectElement={handleSelectElement}
+                      onSettingsChange={onSettingsChange}
+                      onSectionsChange={onSectionsChange}
                     />
                   </div>
                 </div>
               </div>
             )}
           </div>
+
+          {alignmentAssistant && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
+              <div
+                role="region"
+                aria-label="Assistente de alinhamento"
+                className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel)]/95 px-3 py-2 shadow-[0_20px_50px_-24px_rgba(23,33,28,0.55)] backdrop-blur"
+              >
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ed-ink)]">
+                  <Ruler className="h-3.5 w-3.5 text-[var(--ed-select)]" />
+                  Assistente de alinhamento
+                </span>
+                <span className="h-4 w-px bg-[var(--ed-line)]" />
+                {selectedElementDef ? (
+                  <>
+                    <span className="hidden max-w-[150px] truncate text-[11px] text-[var(--ed-muted)] sm:inline">
+                      {selectedElementDef.label}
+                    </span>
+                    <div
+                      className="flex items-center rounded-lg border border-[var(--ed-line)] bg-[var(--ed-panel-soft)] p-0.5"
+                      role="group"
+                      aria-label="Alinhar elemento selecionado"
+                    >
+                      {(
+                        [
+                          { value: "left", label: "Esquerda", icon: AlignLeft },
+                          { value: "center", label: "Centro", icon: AlignCenter },
+                          { value: "right", label: "Direita", icon: AlignRight },
+                        ] as const
+                      ).map((option) => {
+                        const Icon = option.icon
+                        const active = selectedElementAlign === option.value
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            aria-label={`Alinhar ${option.label.toLowerCase()}`}
+                            aria-pressed={active}
+                            title={`Alinhar ${option.label.toLowerCase()}`}
+                            onClick={() => applyElementAlign(option.value)}
+                            className={`flex h-7 items-center gap-1 rounded-md px-2 text-[10.5px] font-semibold transition-colors ${
+                              active
+                                ? "bg-[var(--ed-select)] text-white"
+                                : "text-[var(--ed-ink-soft)] hover:bg-white"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">{option.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <span className="hidden text-[10.5px] text-[var(--ed-muted)] lg:inline">
+                      Guias ativas · ajuste fino em tempo real
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-[var(--ed-muted)]">
+                    Clique num texto, parágrafo ou botão para alinhar
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </main>
 
         {assistantOpen && (

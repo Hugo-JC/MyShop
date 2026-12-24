@@ -44,6 +44,40 @@ export type NavLinkItem = {
 
 export type HeroLayoutVariant = "ribbon_card" | "full_bleed" | "split_showcase"
 
+export const ELEMENT_ALIGNMENTS = ["left", "center", "right"] as const
+export type ElementAlignment = (typeof ELEMENT_ALIGNMENTS)[number]
+
+export const ELEMENT_FONTS = ["display", "body"] as const
+export type ElementFont = (typeof ELEMENT_FONTS)[number]
+
+export const ELEMENT_WEIGHTS = [400, 500, 600, 700, 800] as const
+export type ElementWeight = (typeof ELEMENT_WEIGHTS)[number]
+
+export type ElementStyle = {
+  color?: string
+  font_size?: number
+  weight?: ElementWeight
+  align?: ElementAlignment
+  font?: ElementFont
+  uppercase?: boolean
+  italic?: boolean
+}
+
+export type ElementStyleMap = Record<string, ElementStyle>
+
+export const SECTION_SPACING_OPTIONS = [
+  "compact",
+  "comfortable",
+  "spacious",
+] as const
+export type SectionSpacing = (typeof SECTION_SPACING_OPTIONS)[number]
+
+export const BUTTON_SHAPE_OPTIONS = ["rounded", "pill"] as const
+export type ButtonShape = (typeof BUTTON_SHAPE_OPTIONS)[number]
+
+export const CONTENT_WIDTH_OPTIONS = ["normal", "wide"] as const
+export type ContentWidth = (typeof CONTENT_WIDTH_OPTIONS)[number]
+
 export type ThemeSettings = {
   brand: {
     store_name: string
@@ -65,6 +99,9 @@ export type ThemeSettings = {
     announcement_fg: string
     border_radius_px: number
     font_pair: FontPairId
+    section_spacing?: SectionSpacing
+    button_shape?: ButtonShape
+    content_width?: ContentWidth
   }
   announcement: {
     enabled: boolean
@@ -95,6 +132,8 @@ export type ThemeSettings = {
     show_mindshop_signature: true
     copyright_owner: string
   }
+  /** Per-element overrides created from the visual editor (texts, buttons). */
+  elements?: ElementStyleMap
 }
 
 export type SectionInstance = {
