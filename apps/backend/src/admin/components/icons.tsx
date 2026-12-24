@@ -127,6 +127,18 @@ import {
   TextFontIcon,
   Layout01Icon,
   UserCircleIcon,
+  FavouriteIcon,
+  UserIcon,
+  Menu01Icon,
+  TextAlignLeftIcon,
+  TextAlignCenterIcon,
+  TextAlignRightIcon,
+  TextAllCapsIcon,
+  MagnetIcon,
+  DiamondIcon,
+  ImageNotFound01Icon,
+  ColorPickerIcon,
+  CursorPointer01Icon,
 } from "@hugeicons/core-free-icons"
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {
@@ -277,3 +289,15 @@ export const UserCircle = make(UserCircleIcon, "UserCircle")
 export const Cable = make(CableIcon, "Cable")
 export const Plug = make(Plug02Icon, "Plug")
 export const Unplug = make(UnplugIcon, "Unplug")
+export const Heart = make(FavouriteIcon, "Heart")
+export const UserRound = make(UserIcon, "UserRound")
+export const Menu = make(Menu01Icon, "Menu")
+export const AlignLeft = make(TextAlignLeftIcon, "AlignLeft")
+export const AlignCenter = make(TextAlignCenterIcon, "AlignCenter")
+export const AlignRight = make(TextAlignRightIcon, "AlignRight")
+export const CaseUpper = make(TextAllCapsIcon, "CaseUpper")
+export const Magnet = make(MagnetIcon, "Magnet")
+export const Gem = make(DiamondIcon, "Gem")
+export const ImageOff = make(ImageNotFound01Icon, "ImageOff")
+export const Pipette = make(ColorPickerIcon, "Pipette")
+export const Cursor = make(CursorPointer01Icon, "Cursor")

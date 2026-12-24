@@ -1,5 +1,5 @@
 import { toast } from "@medusajs/ui"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   AlertCircle,
   ArrowDown,
@@ -19,6 +19,7 @@ import {
   LayoutTop,
   Layers,
   Lock,
+  Magnet,
   Megaphone,
   Monitor,
   MoreHorizontal,
@@ -36,7 +37,10 @@ import {
 } from "./icons"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { adminApi } from "../lib/admin-api"
 import { sdk } from "../lib/client"
+import type { EditableElementKey } from "../lib/theme-elements"
+import { formatAoa } from "../lib/utils"
 import {
   STOREFRONT_BASE_URL,
   type AdminMystoreStore,
@@ -64,6 +68,7 @@ import {
   ThemePreviewCanvas,
   type CustomizerFocusSection,
   type CustomizerViewport,
+  type PreviewCatalog,
 } from "./theme-preview-canvas"
 import { Button } from "./ui/button"
 import {
@@ -153,6 +158,8 @@ const THEME_LABELS: Record<string, string> = {
   "slate-minimal": "Slate Minimal",
 }
 
+const ALIGN_ASSIST_KEY = "myshop_theme_editor_align_assist"
+
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
@@ -199,6 +206,14 @@ export const ThemeEditorShell = ({
     useState<CustomizerFocusSection>("hero")
   const [viewport, setViewport] = useState<CustomizerViewport>("desktop")
   const [inspectorEnabled, setInspectorEnabled] = useState(true)
+  const [selectedElement, setSelectedElement] = useState<EditableElementKey | null>(null)
+  const [alignmentAssistant, setAlignmentAssistant] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(ALIGN_ASSIST_KEY) !== "0"
+    } catch {
+      return true
+    }
+  })
   const [panelCollapsed, setPanelCollapsed] = useState(false)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [previewOpening, setPreviewOpening] = useState(false)
@@ -363,6 +378,78 @@ export const ThemeEditorShell = ({
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [history, handleUndo, handleRedo])
+
+  // Real catalogue of the store being edited, so the preview shows what
+  // visitors see (same products, photos and AOA prices).
+  const productsQuery = useQuery({
+    queryKey: ["theme-editor-preview-products", activeStore.id, activeStore.sales_channel_id ?? null],
+    queryFn: () =>
+      adminApi.listProducts({
+        salesChannelId: activeStore.sales_channel_id ?? null,
+        limit: 24,
+      }),
+    staleTime: 60_000,
+    retry: 1,
+  })
+
+  const previewCatalog = useMemo<PreviewCatalog>(() => {
+    const published = (productsQuery.data?.products ?? []).filter(
+      (p) => p.status === "published"
+    )
+    const collections = Array.from(
+      new Set(
+        published
+          .map((p) => p.collection_title ?? "")
+          .filter((t): t is string => Boolean(t))
+      )
+    )
+    return {
+      loading: productsQuery.isLoading,
+      failed: productsQuery.isError,
+      collections,
+      products: published.map((p) => {
+        const sale =
+          typeof p.compare_at_aoa === "number" && p.compare_at_aoa > p.price_aoa
+        return {
+          id: p.id,
+          title: p.title,
+          eyebrow: p.collection_title || p.product_type || p.vendor || "",
+          image: p.thumbnail,
+          price: p.price_aoa > 0 ? formatAoa(p.price_aoa) : "",
+          originalPrice: sale ? formatAoa(p.compare_at_aoa as number) : null,
+          isSale: sale,
+        }
+      }),
+    }
+  }, [productsQuery.data, productsQuery.isLoading, productsQuery.isError])
+
+  const handleEditBoth = useCallback(
+    (next: EditorSnapshot) => {
+      commitSnapshot(next)
+    },
+    [commitSnapshot]
+  )
+
+  // Element selection follows the section open in the panel.
+  useEffect(() => {
+    setSelectedElement((cur) =>
+      cur && (focusSection === "all" || cur.split(".")[0] !== focusSection)
+        ? null
+        : cur
+    )
+  }, [focusSection])
+
+  const toggleAlignmentAssistant = () => {
+    setAlignmentAssistant((v) => {
+      const next = !v
+      try {
+        window.localStorage.setItem(ALIGN_ASSIST_KEY, next ? "1" : "0")
+      } catch {
+        // storage unavailable
+      }
+      return next
+    })
+  }
 
   const validateMutation = useMutation({
     mutationFn: (payload: EditorSnapshot) =>
@@ -534,6 +621,7 @@ export const ThemeEditorShell = ({
   const handleSelectSection = (sec: Exclude<CustomizerFocusSection, "all">) => {
     setNavMode("structure")
     setFocusSection(sec)
+    setSelectedElement((cur) => (cur && cur.split(".")[0] !== sec ? null : cur))
     if (!isDesktop) {
       setMobilePanelOpen(true)
     }
@@ -1045,13 +1133,34 @@ export const ThemeEditorShell = ({
                   className="te-icon-btn te-icon-btn--toggle"
                   aria-label="Inspetor de secções"
                   aria-pressed={inspectorEnabled}
-                  onClick={() => setInspectorEnabled((v) => !v)}
+                  onClick={() => {
+                    setInspectorEnabled((v) => !v)
+                    setSelectedElement(null)
+                  }}
                 >
                   <MousePointerClick width={18} height={18} />
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                {inspectorEnabled ? "Inspetor ativo: clique numa secção para a editar" : "Ativar inspetor de secções"}
+                {inspectorEnabled ? "Modo de edição ativo: clique numa secção ou num texto" : "Ativar modo de edição visual"}
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="te-icon-btn te-icon-btn--toggle"
+                  aria-label="Assistente de alinhamento"
+                  aria-pressed={alignmentAssistant}
+                  disabled={!inspectorEnabled}
+                  onClick={toggleAlignmentAssistant}
+                >
+                  <Magnet width={18} height={18} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {alignmentAssistant ? "Assistente de alinhamento ligado" : "Ligar assistente de alinhamento"}
               </TooltipContent>
             </Tooltip>
 
@@ -1191,6 +1300,13 @@ export const ThemeEditorShell = ({
                   viewport={viewport}
                   inspectorEnabled={inspectorEnabled}
                   onSelectSection={handleSelectSection}
+                  selectedElement={selectedElement}
+                  onSelectElement={setSelectedElement}
+                  onSettingsChange={handleSettingsChange}
+                  onSectionsChange={handleSectionsChange}
+                  onEditBoth={handleEditBoth}
+                  catalog={previewCatalog}
+                  alignmentAssistant={alignmentAssistant}
                 />
               </div>
             </main>
