@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { listCollections } from "@lib/data/collections"
 import { getRegion, listRegions } from "@lib/data/regions"
 import { resolveTenantTheme } from "@lib/data/themes"
+import { readEditorialContent } from "@lib/theme-engine/elements"
 import { StoreNotFoundError } from "@lib/store-errors"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
@@ -123,6 +124,7 @@ export default async function Home(props: {
   const storySection = sections.find(
     (s) => s.type === "brand_story" && s.enabled
   )
+  const editorialContent = readEditorialContent(sections)
 
   return (
     <>
@@ -130,13 +132,19 @@ export default async function Home(props: {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
-      <Hero hero={settings.hero} storeName={storeName} />
-      <section className="py-6 small:py-8">
+      <Hero
+        hero={settings.hero}
+        storeName={storeName}
+        elements={settings.elements}
+      />
+      <section className="small:py-3">
         <ul className="flex flex-col gap-y-2">
           <FeaturedProducts
             collections={collections ?? []}
             region={region}
             maxCollections={maxCollections}
+            sections={sections}
+            elements={settings.elements}
           />
         </ul>
       </section>
@@ -145,6 +153,9 @@ export default async function Home(props: {
           editorial={settings.editorial}
           storeName={storeName}
           themeId={tenantTheme.theme.theme_id}
+          eyebrow={editorialContent.eyebrow}
+          ctaLabel={editorialContent.ctaLabel}
+          elements={settings.elements}
         />
       )}
     </>

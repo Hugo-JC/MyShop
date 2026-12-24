@@ -8,7 +8,10 @@ import type {
 import StorefrontPreview from "@modules/theme-studio/components/storefront-preview"
 import ThemeThumbnail from "@modules/theme-studio/components/theme-thumbnail"
 import { colorLuminance } from "@modules/theme-studio/lib/theme-presets"
-import type { StudioThemeItem } from "@modules/theme-studio/lib/types"
+import type {
+  StudioCatalog,
+  StudioThemeItem,
+} from "@modules/theme-studio/lib/types"
 import {
   ArrowUpRight,
   Check,
@@ -28,6 +31,7 @@ type ThemeOverviewProps = {
   previewSettings: ThemeSettings
   previewSections: SectionInstance[]
   previewThemeName: string
+  catalog?: StudioCatalog | null
   hasDraftDelta: boolean
   applyingThemeId: string | null
   onApplyTheme: (item: StudioThemeItem) => void
@@ -60,6 +64,7 @@ export default function ThemeOverview({
   previewSettings,
   previewSections,
   previewThemeName,
+  catalog = null,
   hasDraftDelta,
   applyingThemeId,
   onApplyTheme,
@@ -128,6 +133,7 @@ export default function ThemeOverview({
               <StorefrontPreview
                 settings={previewSettings}
                 sections={previewSections}
+                catalog={catalog}
                 viewport="desktop"
                 displayMode="overview"
               />

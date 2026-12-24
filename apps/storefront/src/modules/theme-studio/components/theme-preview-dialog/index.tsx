@@ -1,12 +1,16 @@
 "use client"
 
 import StorefrontPreview from "@modules/theme-studio/components/storefront-preview"
-import type { StudioThemeItem } from "@modules/theme-studio/lib/types"
+import type {
+  StudioCatalog,
+  StudioThemeItem,
+} from "@modules/theme-studio/lib/types"
 import { useModalDialog } from "@modules/theme-studio/lib/use-modal-dialog"
 import { ArrowUpRight, Check, Sparkles, X } from "lucide-react"
 
 type ThemePreviewDialogProps = {
   item: StudioThemeItem
+  catalog?: StudioCatalog | null
   isActive: boolean
   isApplying: boolean
   onClose: () => void
@@ -16,6 +20,7 @@ type ThemePreviewDialogProps = {
 
 export default function ThemePreviewDialog({
   item,
+  catalog = null,
   isActive,
   isApplying,
   onClose,
@@ -108,6 +113,7 @@ export default function ThemePreviewDialog({
           <div className="overflow-hidden rounded-[18px] border border-[#E3E3E7] bg-white shadow-[0_12px_34px_-18px_rgba(15,23,42,0.3)]">
             <StorefrontPreview
               settings={item.default_settings}
+              catalog={catalog}
               viewport="desktop"
             />
           </div>

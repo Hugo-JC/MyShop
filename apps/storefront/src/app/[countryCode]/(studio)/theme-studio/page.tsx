@@ -3,6 +3,7 @@ import {
   listAdminTenantStores,
   getActiveTenantIdentifier,
 } from "@lib/data/themes"
+import { loadStudioCatalog } from "@lib/data/studio-catalog"
 import { mockMyStoreFetch } from "@lib/mock-mystore"
 import { readConnectedApps } from "@lib/mcp-apps-cookie"
 import { probeMcpServer, toMcpEndpointUrl } from "@lib/mcp-status"
@@ -48,7 +49,10 @@ export default async function ThemeStudioPage(props: {
     themes = mockThemesRes.themes ?? []
   }
 
-  const tenantSlug = search.tenant || activeIdentifier.tenant
+  const requestedTenant = search.tenant || activeIdentifier.tenant
+  const tenantSlug = stores.some((store) => store.slug === requestedTenant)
+    ? requestedTenant
+    : stores[0]?.slug || requestedTenant
   let origin = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
   try {
     origin = await getSiteOrigin()
@@ -56,9 +60,10 @@ export default async function ThemeStudioPage(props: {
     // Falls back to the configured base URL when headers are unavailable.
   }
 
-  const [connectedApps, mcpStatus] = await Promise.all([
+  const [connectedApps, mcpStatus, catalog] = await Promise.all([
     readConnectedApps(),
     probeMcpServer(tenantSlug),
+    loadStudioCatalog({ tenantSlug, countryCode }).catch(() => null),
   ])
 
   return (
@@ -70,6 +75,7 @@ export default async function ThemeStudioPage(props: {
       initialConnectedApps={connectedApps}
       initialMcpStatus={mcpStatus}
       mcpUrl={toMcpEndpointUrl(origin)}
+      catalog={catalog}
     />
   )
 }

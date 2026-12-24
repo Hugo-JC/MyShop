@@ -9,7 +9,14 @@ import { computeContrastRatio } from "@lib/theme-engine/validator"
 
 export type ThemeTokens = ThemeSettings["tokens"]
 export type TokenKey = keyof ThemeTokens
-export type ColorTokenKey = Exclude<TokenKey, "border_radius_px" | "font_pair">
+export type ColorTokenKey = Exclude<
+  TokenKey,
+  | "border_radius_px"
+  | "font_pair"
+  | "section_spacing"
+  | "button_shape"
+  | "content_width"
+>
 
 export type PalettePreset = {
   id: string
@@ -505,6 +512,27 @@ export function buildThemeCssVars(tokens: ThemeTokens): Record<string, string> {
       : tokens.accent_foreground,
     "--shop-radius": `${Math.min(Math.max(tokens.border_radius_px, 0), 16)}px`,
     "--shop-radius-lg": `${Math.min(Math.max(tokens.border_radius_px * 1.5, 0), 24)}px`,
+    "--shop-section-y":
+      tokens.section_spacing === "compact"
+        ? "clamp(24px, 3.6cqw, 44px)"
+        : tokens.section_spacing === "spacious"
+          ? "clamp(56px, 7.2cqw, 104px)"
+          : "clamp(40px, 5.4cqw, 72px)",
+    "--shop-button-radius":
+      tokens.button_shape === "rounded"
+        ? `${Math.min(Math.max(tokens.border_radius_px, 0), 16)}px`
+        : "9999px",
+    "--shop-content-max": tokens.content_width === "normal" ? "1120px" : "1440px",
+    "--ms-font-display":
+      tokens.font_pair === "playfair-source"
+        ? "var(--font-playfair), Georgia, serif"
+        : tokens.font_pair === "outfit-dm"
+          ? "var(--font-outfit), sans-serif"
+          : "var(--font-plus-jakarta), sans-serif",
+    "--ms-font-body":
+      tokens.font_pair === "playfair-source"
+        ? "var(--font-source-serif), Georgia, serif"
+        : "var(--font-dm-sans), sans-serif",
     "--shop-font-display":
       tokens.font_pair === "playfair-source"
         ? "var(--font-playfair), Georgia, serif"

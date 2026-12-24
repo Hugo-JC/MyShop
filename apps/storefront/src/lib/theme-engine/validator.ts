@@ -48,6 +48,49 @@ export function computeHslSaturation(hex: string): number {
   return Number((s * 100).toFixed(1))
 }
 
+function elementsSchemaValid(raw: unknown): boolean {
+  if (raw === undefined) return true
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false
+  const entries = Object.entries(raw as Record<string, unknown>)
+  if (entries.length > 32) return false
+  return entries.every(([key, value]) => {
+    if (!/^[a-z0-9_.]+$/.test(key)) return false
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false
+    const style = value as Record<string, unknown>
+    if (style.color !== undefined && !HEX_REGEX.test(String(style.color))) return false
+    if (
+      style.font_size !== undefined &&
+      (typeof style.font_size !== "number" ||
+        !Number.isFinite(style.font_size) ||
+        style.font_size < 8 ||
+        style.font_size > 120)
+    ) {
+      return false
+    }
+    if (
+      style.weight !== undefined &&
+      ![400, 500, 600, 700, 800].includes(Number(style.weight))
+    ) {
+      return false
+    }
+    if (
+      style.align !== undefined &&
+      !["left", "center", "right"].includes(String(style.align))
+    ) {
+      return false
+    }
+    if (
+      style.font !== undefined &&
+      !["display", "body"].includes(String(style.font))
+    ) {
+      return false
+    }
+    if (style.uppercase !== undefined && typeof style.uppercase !== "boolean") return false
+    if (style.italic !== undefined && typeof style.italic !== "boolean") return false
+    return true
+  })
+}
+
 function isSafeText(value: unknown, minLen: number, maxLen: number): boolean {
   if (typeof value !== "string") return false
   const trimmed = value.trim()
@@ -124,7 +167,8 @@ export function validateMindshopTheme(
       isSafeText(s.footer.copyright_owner, 1, 48) &&
       rawSections.length >= 2 &&
       rawSections.length <= 4 &&
-      rawSections.every((sec) => ALLOWED_SECTION_TYPES.includes(sec.type))
+      rawSections.every((sec) => ALLOWED_SECTION_TYPES.includes(sec.type)) &&
+      elementsSchemaValid(s.elements)
   )
 
   checks.push({

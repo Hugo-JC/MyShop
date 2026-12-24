@@ -6,6 +6,7 @@ import {
   Field,
   PanelHeader,
   RangeField,
+  SegmentedControl,
   TextArea,
   TextInput,
 } from "@modules/theme-studio/components/editor/controls"
@@ -79,8 +80,8 @@ const GROUPS: Array<{
   {
     id: "shape",
     label: "Forma",
-    heading: "Botões e cantos",
-    subtitle: "Arredondamento e linguagem visual dos componentes.",
+    heading: "Botões, cantos e ritmo",
+    subtitle: "Arredondamento, formato dos botões, espaçamento e largura da loja.",
     icon: Sparkles,
   },
 ]
@@ -676,6 +677,73 @@ export default function ThemeSettingsPanel({
 
         {activeGroup === "shape" && (
           <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel-soft)] p-3.5">
+              <div>
+                <GroupLabel>Espaçamento entre secções</GroupLabel>
+                <SegmentedControl
+                  ariaLabel="Espaçamento entre secções"
+                  value={settings.tokens.section_spacing ?? "comfortable"}
+                  options={[
+                    { value: "compact", label: "Compacto" },
+                    { value: "comfortable", label: "Equilibrado" },
+                    { value: "spacious", label: "Amplo" },
+                  ]}
+                  onChange={(value) =>
+                    updateTokens(
+                      {
+                        ...settings.tokens,
+                        section_spacing:
+                          value as ThemeSettings["tokens"]["section_spacing"],
+                      },
+                      "tokens.section_spacing"
+                    )
+                  }
+                />
+              </div>
+              <div>
+                <GroupLabel>Formato dos botões</GroupLabel>
+                <SegmentedControl
+                  ariaLabel="Formato dos botões"
+                  value={settings.tokens.button_shape ?? "pill"}
+                  options={[
+                    { value: "pill", label: "Pílula" },
+                    { value: "rounded", label: "Arredondado" },
+                  ]}
+                  onChange={(value) =>
+                    updateTokens(
+                      {
+                        ...settings.tokens,
+                        button_shape:
+                          value as ThemeSettings["tokens"]["button_shape"],
+                      },
+                      "tokens.button_shape"
+                    )
+                  }
+                />
+              </div>
+              <div>
+                <GroupLabel>Largura do conteúdo</GroupLabel>
+                <SegmentedControl
+                  ariaLabel="Largura do conteúdo"
+                  value={settings.tokens.content_width ?? "wide"}
+                  options={[
+                    { value: "wide", label: "Ampla" },
+                    { value: "normal", label: "Normal" },
+                  ]}
+                  onChange={(value) =>
+                    updateTokens(
+                      {
+                        ...settings.tokens,
+                        content_width:
+                          value as ThemeSettings["tokens"]["content_width"],
+                      },
+                      "tokens.content_width"
+                    )
+                  }
+                />
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-panel-soft)] p-3.5">
               <RangeField
                 label="Arredondamento dos cantos"

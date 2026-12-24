@@ -48,7 +48,10 @@ import {
 } from "@modules/theme-studio/lib/mcp-apps"
 import ThemeOverview from "@modules/theme-studio/components/overview"
 import type { PreviewSection } from "@modules/theme-studio/components/storefront-preview"
-import type { StudioThemeItem } from "@modules/theme-studio/lib/types"
+import type {
+  StudioCatalog,
+  StudioThemeItem,
+} from "@modules/theme-studio/lib/types"
 import {
   BookOpen,
   History,
@@ -100,6 +103,7 @@ type StudioWorkbenchProps = {
   initialConnectedApps: ConnectedMcpApp[]
   initialMcpStatus: McpServerStatus
   mcpUrl: string
+  catalog?: StudioCatalog | null
 }
 
 type DraftState = {
@@ -183,6 +187,7 @@ export default function StudioWorkbench({
   initialConnectedApps = [],
   initialMcpStatus,
   mcpUrl = "/ucp/mcp",
+  catalog = null,
 }: StudioWorkbenchProps) {
   const router = useRouter()
   const [stores, setStores] = useState<AdminMyshopStoreDTO[]>(initialStores)
@@ -1018,6 +1023,7 @@ export default function StudioWorkbench({
           store={activeStore}
           settings={draft.settings}
           sections={draft.sections}
+          catalog={catalog}
           report={liveReport}
           themeName={previewThemeName}
           initialPanel={editorStartPanel}
@@ -1109,6 +1115,7 @@ export default function StudioWorkbench({
             previewSettings={previewSettings}
             previewSections={previewSections}
             previewThemeName={previewThemeName}
+            catalog={catalog}
             hasDraftDelta={isDirty}
             applyingThemeId={applyingThemeId}
             onApplyTheme={(item) => void handleSwitchTheme(item)}
@@ -1167,6 +1174,7 @@ export default function StudioWorkbench({
       {previewTheme && (
         <ThemePreviewDialog
           item={previewTheme}
+          catalog={catalog}
           isActive={installation?.theme_id === previewTheme.theme_id}
           isApplying={applyingThemeId === previewTheme.theme_id}
           onClose={() => setPreviewTheme(null)}

@@ -2,14 +2,33 @@
 
 import { clx } from "@modules/common/components/ui"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
-import Image, { ImageProps } from "next/image"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 
-type SmartImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
+type SmartImageProps = {
+  src?: string | null
+  alt: string
+  className?: string
   wrapperClassName?: string
+  priority?: boolean
+  loading?: "eager" | "lazy"
+  quality?: number
+  sizes?: string
+  fill?: boolean
+  width?: number
+  height?: number
   fallbackSize?: number
+  style?: CSSProperties
+  draggable?: boolean
+  "data-testid"?: string
+  referrerPolicy?: React.HTMLAttributeReferrerPolicy
 }
 
+/**
+ * Native image element: the storefront runs without Next's image optimizer, so
+ * `next/image` requests (`/_next/image`) 404 in this app and leave broken cards.
+ * Keeping the familiar props (`fill`, `priority`, `quality`, `sizes`) lets the
+ * existing call sites switch over without visual regressions.
+ */
 export default function SmartImage({
   src,
   alt,
@@ -17,9 +36,16 @@ export default function SmartImage({
   wrapperClassName,
   priority,
   loading,
-  quality = 82,
+  quality: _quality,
+  sizes: _sizes,
+  fill,
+  width,
+  height,
   fallbackSize = 24,
-  ...props
+  style,
+  draggable,
+  referrerPolicy = "no-referrer",
+  ...rest
 }: SmartImageProps) {
   const [loaded, setLoaded] = useState(Boolean(priority))
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
@@ -27,13 +53,6 @@ export default function SmartImage({
 
   const srcKey = typeof src === "string" ? src : ""
   const failed = Boolean(srcKey && failedSrc === srcKey)
-
-  const handleRef = useCallback((node: HTMLImageElement | null) => {
-    imgRef.current = node
-    if (node && node.complete && node.naturalWidth > 0) {
-      setLoaded(true)
-    }
-  }, [])
 
   useEffect(() => {
     const node = imgRef.current
@@ -46,7 +65,7 @@ export default function SmartImage({
     return (
       <div
         className={clx(
-          "w-full h-full flex items-center justify-center bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)]",
+          "flex h-full w-full items-center justify-center bg-[var(--ms-bg-subtle)] text-[var(--ms-fg-muted)]",
           wrapperClassName
         )}
       >
@@ -60,19 +79,20 @@ export default function SmartImage({
       {!loaded && !priority && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 ms-image-shimmer pointer-events-none"
+          className="ms-image-shimmer pointer-events-none absolute inset-0"
         />
       )}
-      <Image
-        ref={handleRef}
-        src={src}
+      <img
+        ref={imgRef}
+        src={srcKey}
         alt={alt}
-        priority={priority}
         loading={priority ? "eager" : loading ?? "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"
-        quality={quality}
-        referrerPolicy="no-referrer"
+        draggable={draggable}
+        referrerPolicy={referrerPolicy}
+        width={fill ? undefined : width}
+        height={fill ? undefined : height}
         onLoad={() => setLoaded(true)}
         onError={() => {
           setLoaded(true)
@@ -80,8 +100,23 @@ export default function SmartImage({
             setFailedSrc(srcKey)
           }
         }}
-        className={clx("opacity-100", className)}
-        {...props}
+        style={{
+          ...(fill
+            ? {
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+              }
+            : undefined),
+          ...style,
+        }}
+        className={clx(
+          "opacity-100 transition-opacity duration-300",
+          !loaded && "opacity-0",
+          className
+        )}
+        {...rest}
       />
     </>
   )
