@@ -11,7 +11,9 @@ import {
   TextFont,
   Trash2,
   AlertCircle,
+  Cursor,
   LayoutSection,
+  RotateCcw,
 } from "./icons"
 import { sdk } from "../lib/client"
 import { resolveBundledAdminAssetUrl } from "../lib/bundled-theme-assets"
@@ -47,6 +49,7 @@ import {
   TeTextarea,
 } from "./theme-editor/fields"
 import type { CustomizerFocusSection } from "./theme-preview-canvas"
+import { clearElementStyle, getEditableElement } from "../lib/theme-elements"
 
 /** "theme" = all global settings as Shopify-style accordions. */
 export type SidebarMode = "sections" | "brand" | "palette" | "theme"
@@ -196,6 +199,18 @@ export const ThemeCustomizerSidebar = ({
   ]
 
   const preview = (url?: string | null) => resolveBundledAdminAssetUrl(url) || null
+
+  const sectionText = (section: AdminThemeSection | undefined, key: string) => {
+    const value = section?.settings?.[key]
+    return typeof value === "string" ? value : ""
+  }
+  const patchSection = (section: AdminThemeSection | undefined, patch: Record<string, unknown>) => {
+    if (!section) return
+    onSectionsChange(updateThemeSectionSettings(sections, section.id, patch))
+  }
+  const customizedElements = Object.keys(settings.elements ?? {})
+    .map((key) => getEditableElement(key))
+    .filter((def): def is NonNullable<ReturnType<typeof getEditableElement>> => Boolean(def))
 
   /* ------------------------------------------------------------------ */
   /* Section settings                                                    */
@@ -361,18 +376,32 @@ export const ThemeCustomizerSidebar = ({
         {activeSectionKey === "catalog" && (
           <>
             <TeGroup>
-              <TeNote>As coleções em destaque ocupam sempre a 2.ª posição da página inicial.</TeNote>
+              <TeNote>Mostra os produtos publicados da loja. Ocupa sempre a 2.ª posição da página inicial.</TeNote>
+            </TeGroup>
+            <TeGroup title="Conteúdo">
+              <TeStack label="Sobretítulo" hint="Opcional">
+                <TeInput maxLength={40} value={sectionText(featuredSection, "eyebrow")} onChange={(e) => patchSection(featuredSection, { eyebrow: e.target.value })} />
+              </TeStack>
+              <TeStack label="Título">
+                <TeInput maxLength={64} value={sectionText(featuredSection, "title")} placeholder="Produtos em destaque" onChange={(e) => patchSection(featuredSection, { title: e.target.value })} />
+              </TeStack>
+              <TeStack label="Descrição" hint="Opcional">
+                <TeTextarea rows={2} maxLength={140} value={sectionText(featuredSection, "subtitle")} onChange={(e) => patchSection(featuredSection, { subtitle: e.target.value })} />
+              </TeStack>
+              <TeStack label="Texto do link">
+                <TeInput maxLength={24} value={sectionText(featuredSection, "cta_label")} placeholder="Ver tudo" onChange={(e) => patchSection(featuredSection, { cta_label: e.target.value })} />
+              </TeStack>
             </TeGroup>
             <TeGroup title="Layout">
-              <TeRow label="Coleções">
+              <TeRow label="Produtos">
                 <TeSelect
-                  ariaLabel="Coleções visíveis"
-                  value={String(featuredSection?.settings?.max_collections ?? 3)}
+                  ariaLabel="Produtos visíveis"
+                  value={String(Math.min(8, Math.max(2, Number(featuredSection?.settings?.max_collections ?? 3))))}
                   options={[
-                    { value: "2", label: "2 coleções" },
-                    { value: "3", label: "3 coleções" },
-                    { value: "4", label: "4 coleções" },
-                    { value: "6", label: "6 coleções" },
+                    { value: "3", label: "3 produtos" },
+                    { value: "4", label: "4 produtos" },
+                    { value: "6", label: "6 produtos" },
+                    { value: "8", label: "8 produtos" },
                   ]}
                   onChange={(v) => featuredSection && onSectionsChange(updateThemeSectionSettings(sections, featuredSection.id, { max_collections: Number(v) }))}
                 />
@@ -380,9 +409,8 @@ export const ThemeCustomizerSidebar = ({
               <TeRow label="Colunas">
                 <TeSegmented
                   ariaLabel="Colunas no computador"
-                  value={String(featuredSection?.settings?.columns ?? 3) as "2" | "3" | "4"}
+                  value={(Number(featuredSection?.settings?.columns ?? 3) === 4 ? "4" : "3") as "3" | "4"}
                   options={[
-                    { value: "2", label: "2" },
                     { value: "3", label: "3" },
                     { value: "4", label: "4" },
                   ]}
@@ -424,11 +452,17 @@ export const ThemeCustomizerSidebar = ({
               </TeRow>
             </TeGroup>
             <TeGroup title="Conteúdo">
+              <TeStack label="Sobretítulo" hint="Vazio mostra “Sobre a loja”">
+                <TeInput maxLength={40} value={sectionText(storySection, "eyebrow")} onChange={(e) => patchSection(storySection, { eyebrow: e.target.value })} />
+              </TeStack>
               <TeStack label="Título">
                 <TeInput value={settings.editorial.title} onChange={(e) => set("editorial", { title: e.target.value })} />
               </TeStack>
               <TeStack label="Texto">
                 <TeTextarea rows={4} value={settings.editorial.body} onChange={(e) => set("editorial", { body: e.target.value })} />
+              </TeStack>
+              <TeStack label="Texto do botão">
+                <TeInput maxLength={32} value={sectionText(storySection, "cta_label")} placeholder="Explorar catálogo completo" onChange={(e) => patchSection(storySection, { cta_label: e.target.value })} />
               </TeStack>
             </TeGroup>
             <TeGroup title="Mídia">
@@ -538,14 +572,84 @@ export const ThemeCustomizerSidebar = ({
         </div>
       </TeAccordion>
 
-      <TeAccordion title="Forma e cantos" icon={<LayoutSection width={18} height={18} />} open={openPanel === "shape"} onToggle={() => toggle("shape")}>
+      <TeAccordion title="Layout e forma" icon={<LayoutSection width={18} height={18} />} open={openPanel === "shape"} onToggle={() => toggle("shape")}>
         <TeRow label="Raio do canto">
           <TeSlider ariaLabel="Arredondamento global" min={0} max={16} step={2} value={settings.tokens.border_radius_px} onChange={(v) => setToken("border_radius_px", v)} />
+        </TeRow>
+        <TeRow label="Botões">
+          <TeSegmented
+            ariaLabel="Forma dos botões"
+            value={settings.tokens.button_shape ?? "pill"}
+            options={[
+              { value: "pill", label: "Pílula" },
+              { value: "rounded", label: "Cantos" },
+            ]}
+            onChange={(v) => setToken("button_shape", v)}
+          />
+        </TeRow>
+        <TeRow label="Espaçamento">
+          <TeSegmented
+            ariaLabel="Espaço entre secções"
+            value={settings.tokens.section_spacing ?? "comfortable"}
+            options={[
+              { value: "compact", label: "Compacto" },
+              { value: "comfortable", label: "Normal" },
+              { value: "spacious", label: "Amplo" },
+            ]}
+            onChange={(v) => setToken("section_spacing", v)}
+          />
+        </TeRow>
+        <TeRow label="Largura">
+          <TeSegmented
+            ariaLabel="Largura do conteúdo"
+            value={settings.tokens.content_width ?? "wide"}
+            options={[
+              { value: "normal", label: "Normal" },
+              { value: "wide", label: "Larga" },
+            ]}
+            onChange={(v) => setToken("content_width", v)}
+          />
         </TeRow>
         <div className="te-radius-preview" aria-hidden="true">
           <span style={{ borderRadius: settings.tokens.border_radius_px }} />
           <span style={{ borderRadius: settings.tokens.border_radius_px, background: settings.tokens.accent_primary }} />
         </div>
+      </TeAccordion>
+
+      <TeAccordion
+        title={customizedElements.length ? `Elementos personalizados (${customizedElements.length})` : "Elementos personalizados"}
+        icon={<Cursor width={18} height={18} />}
+        open={openPanel === "elements"}
+        onToggle={() => toggle("elements")}
+      >
+        {customizedElements.length === 0 ? (
+          <p className="te-row__hint te-row__hint--flush">
+            Clique num texto ou botão na pré-visualização para mudar a cor, a fonte, o tamanho ou o alinhamento. As alterações aparecem aqui.
+          </p>
+        ) : (
+          <>
+            <div className="te-checks">
+              {customizedElements.map((def) => (
+                <div key={def.key} className="te-checks__row">
+                  <span>{def.label}</span>
+                  <button
+                    type="button"
+                    className="te-icon-btn te-icon-btn--round"
+                    aria-label={`Repor ${def.label}`}
+                    title="Repor"
+                    onClick={() => onChange(clearElementStyle(settings, def.key))}
+                  >
+                    <RotateCcw width={16} height={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="te-btn te-btn--secondary te-btn--block" onClick={() => onChange({ ...settings, elements: {} })}>
+              <RotateCcw width={16} height={16} />
+              Repor todos os elementos
+            </button>
+          </>
+        )}
       </TeAccordion>
 
       <TeAccordion

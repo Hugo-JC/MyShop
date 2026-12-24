@@ -1,6 +1,18 @@
 export type HeroLayoutVariant = "ribbon_card" | "full_bleed" | "split_showcase"
 export type FontPairId = "plus-jakarta-dm" | "outfit-dm" | "playfair-source"
 
+export type ElementStyle = {
+  color?: string
+  font_size?: number
+  weight?: 400 | 500 | 600 | 700 | 800
+  align?: "left" | "center" | "right"
+  font?: "display" | "body"
+  uppercase?: boolean
+  italic?: boolean
+}
+
+export type ElementStyleMap = Record<string, ElementStyle>
+
 export type ThemeSettingsShape = {
   brand: {
     store_name: string
@@ -22,6 +34,9 @@ export type ThemeSettingsShape = {
     announcement_fg: string
     border_radius_px: number
     font_pair: FontPairId
+    section_spacing?: "compact" | "comfortable" | "spacious"
+    button_shape?: "rounded" | "pill"
+    content_width?: "normal" | "wide"
   }
   announcement: {
     enabled: boolean
@@ -52,6 +67,8 @@ export type ThemeSettingsShape = {
     show_mindshop_signature: true
     copyright_owner: string
   }
+  /** Per-element overrides set from the visual editor (texts, buttons…). */
+  elements?: ElementStyleMap
 }
 
 export type ValidationCheck = {
