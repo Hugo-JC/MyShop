@@ -1,159 +1,88 @@
-const RESERVED_TENANT_SLUGS = new Set([
-  "api",
-  "ucp",
-  "buy",
-  "admin",
-  "login",
-  "register",
-  "dashboard",
-  "account",
-  "auth",
-  "checkout",
-  "settings",
-  "lndpage",
-  "loja-nao-encontrada",
-  "myshop",
-  "mystore",
-  "not-found",
-  "_next",
-  "images",
-  "assets",
-  "robots",
-  "sitemap",
-  "favicon",
-  "llms",
-  "opengraph-image",
-  "twitter-image",
-  "well-known",
-])
+import {
+  RESERVED_STORE_SLUGS,
+  RESERVED_TENANT_SLUGS,
+  STORE_SLUG_MAX_LENGTH,
+  STORE_SLUG_MIN_LENGTH,
+  STORE_SLUG_PATTERN,
+  deriveUniqueStoreSlug,
+  findDuplicateStoreName,
+  hasUppercaseLetters,
+  isReservedStoreSlug,
+  isReservedTenantSlug,
+  isValidTenantSlug,
+  normalizeStoreNameDisplay,
+  normalizeStoreNameKey,
+  normalizeStoreSlug,
+  normalizeTenantSlug,
+  slugifyStoreName,
+  validateExplicitStoreSlug,
+  validateStoreSlug,
+} from "@myshop/tenant-rules"
+import type {
+  ExplicitSlugValidation,
+  SlugValidationResult,
+} from "@myshop/tenant-rules"
 
-export const normalizeStoreNameKey = (value?: string | null): string => {
-  if (!value) return ""
-  return value.trim().toLowerCase().replace(/\s+/g, " ")
+export {
+  RESERVED_STORE_SLUGS,
+  RESERVED_TENANT_SLUGS,
+  STORE_SLUG_MAX_LENGTH,
+  STORE_SLUG_MIN_LENGTH,
+  STORE_SLUG_PATTERN,
+  deriveUniqueStoreSlug,
+  findDuplicateStoreName,
+  hasUppercaseLetters,
+  isReservedStoreSlug,
+  isReservedTenantSlug,
+  isValidTenantSlug,
+  normalizeStoreNameDisplay,
+  normalizeStoreNameKey,
+  normalizeStoreSlug,
+  normalizeTenantSlug,
+  slugifyStoreName,
+  validateExplicitStoreSlug,
+  validateStoreSlug,
 }
+export type { ExplicitSlugValidation, SlugValidationResult }
 
-export const findDuplicateStoreName = <
-  T extends { id: string; name: string },
->(
-  candidateName: string,
-  stores: Iterable<T>,
-  excludeStoreId?: string
-): T | null => {
-  const key = normalizeStoreNameKey(candidateName)
-  if (!key) return null
-  for (const store of stores) {
-    if (excludeStoreId && store.id === excludeStoreId) continue
-    if (normalizeStoreNameKey(store.name) === key) {
-      return store
-    }
-  }
-  return null
-}
+const DEV_DEFAULT_TENANT_SLUG = "flagship-store"
 
-export const slugifyStoreName = (rawName: string): string => {
-  const ascii = rawName
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-")
+const isProduction = () => process.env.NODE_ENV === "production"
 
-  let candidate = ascii.slice(0, 48).replace(/-+$/g, "")
-  if (!candidate) return ""
-
-  if (RESERVED_TENANT_SLUGS.has(candidate)) {
-    const prefixed = `loja-${candidate}`.slice(0, 48).replace(/-+$/g, "")
-    candidate = RESERVED_TENANT_SLUGS.has(prefixed) ? "loja-comercial" : prefixed
-  }
-
-  return candidate
-}
-
-export type ExplicitSlugValidation =
-  | { valid: true; normalized: string }
-  | {
-      valid: false
-      code: "uppercase_not_allowed" | "invalid_format" | "reserved"
-      reason: string
-      suggested: string
-    }
-
-export const validateExplicitStoreSlug = (raw: string): ExplicitSlugValidation => {
-  const trimmed = raw.trim()
-  const lower = trimmed.toLowerCase()
-  const suggested = slugifyStoreName(trimmed)
-
-  if (/[A-Z]/.test(trimmed)) {
-    return {
-      valid: false,
-      code: "uppercase_not_allowed",
-      reason: `O slug/URL nao pode conter letras maiusculas. O nome no Admin aceita maiusculas (ex: CapShop), mas o endereco e a pesquisa usam apenas minusculas (ex: ${suggested || "capshop"}).`,
-      suggested,
-    }
-  }
-
-  if (isReservedTenantSlug(lower)) {
-    return {
-      valid: false,
-      code: "reserved",
-      reason: `O slug '${lower}' e reservado pela plataforma MyShop.`,
-      suggested: suggested || "loja-comercial",
-    }
-  }
-
-  if (!normalizeTenantSlug(lower)) {
-    return {
-      valid: false,
-      code: "invalid_format",
-      reason:
-        "O slug deve ter entre 2 e 48 caracteres, usando apenas letras minusculas, numeros e hifens internos.",
-      suggested,
-    }
-  }
-
-  return { valid: true, normalized: lower }
-}
-
-export const isReservedTenantSlug = (value?: string | null): boolean => {
-  if (!value) return false
-  return RESERVED_TENANT_SLUGS.has(value.trim().toLowerCase())
-}
-
-export const normalizeTenantSlug = (value?: string | null): string | null => {
-  if (!value) {
-    return null
-  }
-
-  const normalized = value.trim().toLowerCase()
-  return (
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) &&
-    normalized.length >= 2 &&
-    normalized.length <= 48 &&
-    !RESERVED_TENANT_SLUGS.has(normalized)
+/**
+ * Default store used only when explicitly configured (NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG)
+ * or, outside production, the seeded dev store.
+ */
+export const getConfiguredDefaultTenantSlug = (): string | null => {
+  const configured = normalizeTenantSlug(
+    process.env.NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG
   )
-    ? normalized
-    : null
+  if (configured) return configured
+  return isProduction() ? null : DEV_DEFAULT_TENANT_SLUG
 }
 
-export const DEFAULT_TENANT_SLUG =
-  normalizeTenantSlug(process.env.NEXT_PUBLIC_DEFAULT_MYSTORE_SLUG) ||
-  "flagship-store"
+export const DEFAULT_TENANT_SLUG = getConfiguredDefaultTenantSlug() ?? ""
 
+/**
+ * Development-only override list. In production the active stores come from
+ * the backend directory (`GET /store/mystore/directory`).
+ */
 export const getConfiguredTenantSlugs = (): string[] => {
-  const configured = process.env.NEXT_PUBLIC_MYSTORE_TENANTS
-    ?.split(",")
-    .map(normalizeTenantSlug)
-    .filter((slug): slug is string => Boolean(slug))
+  if (isProduction()) return []
+
+  const configured =
+    process.env.NEXT_PUBLIC_MYSTORE_TENANTS?.split(",")
+      .map((slug) => normalizeTenantSlug(slug))
+      .filter((slug): slug is string => Boolean(slug)) ?? []
 
   return Array.from(
     new Set([
-      DEFAULT_TENANT_SLUG,
-      "flagship-store",
+      getConfiguredDefaultTenantSlug(),
+      DEV_DEFAULT_TENANT_SLUG,
       "aurora-cove",
       "atelier-nord",
-      ...(configured ?? []),
-    ])
+      ...configured,
+    ].filter((slug): slug is string => Boolean(slug)))
   )
 }
 
@@ -177,7 +106,7 @@ export const resolveTenantSlug = (
     }
   }
 
-  return DEFAULT_TENANT_SLUG
+  return getConfiguredDefaultTenantSlug() ?? ""
 }
 
 export type TenantPathResolution =

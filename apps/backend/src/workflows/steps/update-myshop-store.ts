@@ -6,6 +6,7 @@ import {
   invalidateCachePrefix,
 } from "../../lib/cache"
 import { notifyStorefrontRevalidate } from "../../lib/storefront-revalidate"
+import { PUBLIC_DIRECTORY_CACHE_KEYS } from "../../lib/store-directory"
 import {
   findDuplicateStoreName,
   normalizeStoreNameDisplay,
@@ -99,7 +100,7 @@ export const updateMyshopStoreStep = createStep(
     await Promise.all([
       invalidateCachePrefix("mystore:tenant-resolve:"),
       invalidateCachePrefix(`mystore:theme:${current.id}`),
-      deleteCachedKey("myshop:store:public-directory"),
+      ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
       bumpCacheNamespaceVersion("admin-stores"),
       notifyStorefrontRevalidate({
         storeSlug: updated.slug,

@@ -5,6 +5,7 @@ import {
   deleteCachedKey,
   invalidateCachePrefix,
 } from "../../lib/cache"
+import { PUBLIC_DIRECTORY_CACHE_KEYS } from "../../lib/store-directory"
 import {
   findDuplicateStoreName,
   normalizeStoreNameDisplay,
@@ -91,7 +92,7 @@ export const createMyshopStoreStep = createStep(
     await Promise.all([
       bumpCacheNamespaceVersion("admin-stores"),
       invalidateCachePrefix("mystore:tenant-resolve:"),
-      deleteCachedKey("myshop:store:public-directory"),
+      ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
     ])
 
     return new StepResponse(store, store.id)
@@ -103,7 +104,7 @@ export const createMyshopStoreStep = createStep(
     await Promise.all([
       bumpCacheNamespaceVersion("admin-stores"),
       invalidateCachePrefix("mystore:tenant-resolve:"),
-      deleteCachedKey("myshop:store:public-directory"),
+      ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
     ])
   }
 )

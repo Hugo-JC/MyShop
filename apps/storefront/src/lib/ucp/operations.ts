@@ -3,8 +3,7 @@ import { sdk } from "@lib/config"
 import { listRegions } from "@lib/data/regions"
 import { createCartWithItems, resolveRegion } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
-import { resolveTenantTheme } from "@lib/data/themes"
-import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
+import { resolveRequestTenant } from "@lib/tenant-request"
 import {
   cartContinueUrl,
   cartCountryCode,
@@ -12,20 +11,25 @@ import {
   toUcpLineItems,
   toUcpProduct,
   toUcpTotals,
+  UCP_CART,
   UCP_CART_FIELDS,
+  UCP_CATALOG_LOOKUP,
+  UCP_CATALOG_SEARCH,
+  UCP_CHECKOUT,
   UCP_PRODUCT_FIELDS,
   ucpError,
   ucpResult,
   UcpResult,
+  type CapabilityName,
 } from "./ucp"
 import { HttpTypes } from "@medusajs/types"
 
 type Input = Record<string, unknown>
 
-const CATALOG_SEARCH = "dev.ucp.shopping.catalog.search"
-const CATALOG_LOOKUP = "dev.ucp.shopping.catalog.lookup"
-const CART = "dev.ucp.shopping.cart"
-const CHECKOUT = "dev.ucp.shopping.checkout"
+const CATALOG_SEARCH = UCP_CATALOG_SEARCH
+const CATALOG_LOOKUP = UCP_CATALOG_LOOKUP
+const CART = UCP_CART
+const CHECKOUT = UCP_CHECKOUT
 
 const MAX_SEARCH_LIMIT = 50
 const MAX_LOOKUP_IDS = 50
@@ -44,21 +48,37 @@ const unsupportedCountry = (name: Parameters<typeof ucpError>[0]) =>
   ucpError(name, 400, "unsupported_country", "This store doesn't sell to that country")
 
 type TenantCommerceContext = {
+  ok: true
   slug: string
   salesChannelId: string | null
 }
 
+type TenantCommerceError = {
+  ok: false
+  result: UcpResult
+}
+
 const resolveTenantCommerceContext = async (
-  request: Request
-): Promise<TenantCommerceContext> => {
-  const tenantSlug = request.headers.get("x-mystore-tenant")
-  const tenantTheme = await resolveTenantTheme(
-    { tenant: tenantSlug || DEFAULT_TENANT_SLUG }
-  )
+  request: Request,
+  capability: CapabilityName
+): Promise<TenantCommerceContext | TenantCommerceError> => {
+  const resolved = await resolveRequestTenant(request)
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      result: ucpError(
+        capability,
+        resolved.status,
+        resolved.code,
+        resolved.message
+      ),
+    }
+  }
 
   return {
-    slug: tenantTheme.store.slug,
-    salesChannelId: tenantTheme.store.sales_channel_id,
+    ok: true,
+    slug: resolved.theme.store.slug,
+    salesChannelId: resolved.theme.store.sales_channel_id,
   }
 }
 
@@ -127,10 +147,12 @@ export const searchCatalog = async (request: Request, input: Input): Promise<Ucp
   const limit = Math.min(Math.max(Number(pagination.limit) || 20, 1), MAX_SEARCH_LIMIT)
   const offset = Math.max(parseInt(String(pagination.cursor ?? "0"), 10) || 0, 0)
 
+  const tenant = await resolveTenantCommerceContext(request, CATALOG_SEARCH)
+  if (!tenant.ok) return tenant.result
+  if (!tenant.salesChannelId) return tenantSalesChannelMissing(CATALOG_SEARCH)
+
   const resolved = await resolveRegion(contextCountry(input))
   if (!resolved) return unsupportedCountry(CATALOG_SEARCH)
-  const tenant = await resolveTenantCommerceContext(request)
-  if (!tenant.salesChannelId) return tenantSalesChannelMissing(CATALOG_SEARCH)
 
   const { products, count } = await sdk.store.product.list({
     ...(query ? { q: query } : {}),
@@ -170,10 +192,12 @@ export const lookupCatalog = async (request: Request, input: Input): Promise<Ucp
     )
   }
 
+  const tenant = await resolveTenantCommerceContext(request, CATALOG_LOOKUP)
+  if (!tenant.ok) return tenant.result
+  if (!tenant.salesChannelId) return tenantSalesChannelMissing(CATALOG_LOOKUP)
+
   const resolved = await resolveRegion(contextCountry(input))
   if (!resolved) return unsupportedCountry(CATALOG_LOOKUP)
-  const tenant = await resolveTenantCommerceContext(request)
-  if (!tenant.salesChannelId) return tenantSalesChannelMissing(CATALOG_LOOKUP)
 
   const variantIds = ids.filter((id) => id.startsWith("variant_"))
   const handles = ids.filter((id) => !id.startsWith("prod_") && !id.startsWith("variant_"))
@@ -292,7 +316,8 @@ export const createCart = async (
   input: Input,
   idempotencyKey?: string | null
 ): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CART)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CART)
 
@@ -318,7 +343,8 @@ export const createCart = async (
 }
 
 export const getCart = async (request: Request, cartId: string): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CART)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CART)
   const cart = await retrieveOpenCart(cartId, salesChannelId)
@@ -332,7 +358,8 @@ export const updateCart = async (
   cartId: string,
   input: Input
 ): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CART)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CART)
 
@@ -355,7 +382,8 @@ export const updateCart = async (
 }
 
 export const cancelCart = async (request: Request, cartId: string): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CART)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CART)
   const cart = await retrieveOpenCart(cartId, salesChannelId)
@@ -531,7 +559,8 @@ export const createCheckout = async (
   input: Input,
   idempotencyKey?: string | null
 ): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CHECKOUT)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CHECKOUT)
 
@@ -575,7 +604,8 @@ export const createCheckout = async (
 }
 
 export const getCheckout = async (request: Request, id: string): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CHECKOUT)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CHECKOUT)
   const cart = await retrieveCart(id, salesChannelId)
@@ -589,7 +619,8 @@ export const updateCheckout = async (
   id: string,
   input: Input
 ): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CHECKOUT)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CHECKOUT)
   const cart = await retrieveOpenCart(id, salesChannelId)
@@ -621,7 +652,8 @@ export const updateCheckout = async (
 export const completeCheckout = (request: Request, id: string) => getCheckout(request, id)
 
 export const cancelCheckout = async (request: Request, id: string): Promise<UcpResult> => {
-  const tenant = await resolveTenantCommerceContext(request)
+  const tenant = await resolveTenantCommerceContext(request, CHECKOUT)
+  if (!tenant.ok) return tenant.result
   const salesChannelId = tenant.salesChannelId
   if (!salesChannelId) return tenantSalesChannelMissing(CHECKOUT)
   const cart = await retrieveCart(id, salesChannelId)

@@ -1,3 +1,5 @@
+import { checkRequestRateLimit } from "@lib/request-rate-limit"
+import { resolveRequestTenant } from "@lib/tenant-request"
 import {
   activateCart,
   createCartWithItems,
@@ -6,12 +8,11 @@ import {
   resolveRegion,
 } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
-import { resolveTenantTheme } from "@lib/data/themes"
-import { DEFAULT_TENANT_SLUG } from "@lib/tenant"
 import { NextResponse } from "next/server"
 
 const ITEM_PATTERN = /^([A-Za-z0-9._-]+|~[A-Za-z0-9_-]+):([1-9][0-9]*)$/
 const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }
+const BUY_RATE_LIMIT = { max: 30, windowMs: 60_000 }
 
 const decodeItemId = (token: string) =>
   token.startsWith("~")
@@ -34,14 +35,27 @@ const parseItems = (raw: string) => {
   return items.length ? items : null
 }
 
-const textResponse = (body: string, status: number) =>
-  new NextResponse(body, { status, headers: NO_STORE })
+const textResponse = (
+  body: string,
+  status: number,
+  headers: Record<string, string> = {}
+) => new NextResponse(body, { status, headers: { ...NO_STORE, ...headers } })
 
 /** UCP cart permalink: /buy/{variant_id}:{quantity},... builds a cart and opens checkout. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ items: string }> }
 ) {
+  const limit = checkRequestRateLimit(request, {
+    scope: "buy",
+    ...BUY_RATE_LIMIT,
+  })
+  if (!limit.allowed) {
+    return textResponse("Too many requests", 429, {
+      "Retry-After": String(limit.retryAfterSeconds),
+    })
+  }
+
   const items = parseItems((await params).items)
   if (!items) {
     return textResponse("Malformed permalink. Use /buy/{variant_id}:{quantity},...", 400)
@@ -53,9 +67,11 @@ export async function GET(
     return textResponse("This store does not ship to the requested country", 400)
   }
 
-  const tenantTheme = await resolveTenantTheme({
-    tenant: request.headers.get("x-mystore-tenant") || DEFAULT_TENANT_SLUG,
-  })
+  const tenantResult = await resolveRequestTenant(request)
+  if (!tenantResult.ok) {
+    return textResponse(tenantResult.message, tenantResult.status)
+  }
+  const tenantTheme = tenantResult.theme
   const salesChannelId = tenantTheme.store.sales_channel_id
   if (!salesChannelId) {
     return textResponse("Store sales channel is not configured", 503)

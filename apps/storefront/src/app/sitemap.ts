@@ -1,46 +1,14 @@
 import { listProducts } from "@lib/data/products"
 import { listRegions } from "@lib/data/regions"
+import { getConfiguredTenantSlugs } from "@lib/tenant"
+import { getTenantDirectory } from "@lib/tenant-directory"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
-import { getConfiguredTenantSlugs, normalizeTenantSlug } from "@lib/tenant"
 import type { MetadataRoute } from "next"
 
-const BACKEND_URL =
-  process.env.MEDUSA_BACKEND_URL ||
-  process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
-  "http://localhost:9000"
-
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
-
 async function listActiveTenantSlugs(): Promise<string[]> {
-  try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 1500)
-    const response = await fetch(`${BACKEND_URL}/store/myshop/stores`, {
-      method: "GET",
-      headers: {
-        ...(PUBLISHABLE_KEY
-          ? { "x-publishable-api-key": PUBLISHABLE_KEY }
-          : {}),
-      },
-      signal: controller.signal,
-      cache: "no-store",
-    }).finally(() => clearTimeout(timer))
-
-    if (response.ok) {
-      const payload = (await response.json()) as {
-        stores?: Array<{ slug?: string }>
-      }
-      const normalized = (payload.stores ?? [])
-        .map((s) => normalizeTenantSlug(s.slug))
-        .filter((slug): slug is string => Boolean(slug))
-      if (normalized.length > 0) {
-        return Array.from(new Set(normalized))
-      }
-    }
-  } catch {
-    // Fallback to configured slugs when backend is offline during build
-  }
-  return getConfiguredTenantSlugs()
+  const directory = await getTenantDirectory()
+  const slugs = directory ? Array.from(directory.keys()) : []
+  return slugs.length > 0 ? slugs : getConfiguredTenantSlugs()
 }
 
 const STATIC_PATHS = [

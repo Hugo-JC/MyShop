@@ -56,6 +56,13 @@ const catalogRateLimiter = createRateLimiterMiddleware({
   bypassIfTrustedSsr: true,
 })
 
+const directoryRateLimiter = createRateLimiterMiddleware({
+  prefix: "store-directory",
+  max: 600,
+  windowMs: 60_000,
+  bypassIfTrustedSsr: true,
+})
+
 const mcpGatewayRateLimiter = createRateLimiterMiddleware({
   prefix: "mcp-gateway",
   max: 120,
@@ -169,6 +176,10 @@ export default defineMiddlewares({
     {
       matcher: "/store/myshop*",
       middlewares: [themeRateLimiter],
+    },
+    {
+      matcher: "/store/mystore/directory",
+      middlewares: [directoryRateLimiter],
     },
     {
       matcher: "/admin/mystore*",
