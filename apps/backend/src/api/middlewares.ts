@@ -13,6 +13,7 @@ import {
   requireTenantContextMiddleware,
   storeTenantContextMiddleware,
 } from "../lib/tenant-guard"
+import { enforceAdminStoreOwnershipMiddleware } from "../lib/store-ownership"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
 import { adminMystoreMiddlewares } from "./admin/mystore/middlewares"
 import { storeMyshopMiddlewares } from "./store/myshop/middlewares"
@@ -177,6 +178,28 @@ export default defineMiddlewares({
     {
       matcher: "/admin/myshop*",
       middlewares: [adminMystoreRateLimiter],
+    },
+    // An admin can only open the stores their own account created.
+    {
+      matcher: "/admin/mystore/stores/*",
+      middlewares: [
+        authenticate("user", ["session", "bearer"]),
+        enforceAdminStoreOwnershipMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/mystore/mcp/stores/*",
+      middlewares: [
+        authenticate("user", ["session", "bearer"]),
+        enforceAdminStoreOwnershipMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/myshop/stores/*",
+      middlewares: [
+        authenticate("user", ["session", "bearer"]),
+        enforceAdminStoreOwnershipMiddleware,
+      ],
     },
     {
       method: ["POST"],

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
   ArrowUpRight,
+  MoreHorizontal,
   Paintbrush,
   Pencil,
   Plus,
@@ -21,6 +22,13 @@ import { PageHeader } from "../../../components/shared/page-header"
 import { ResourceCard } from "../../../components/shared/resource-card"
 import { StatusBadge } from "../../../components/shared/status-badge"
 import { Button } from "../../../components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../components/ui/dropdown-menu"
 import {
   Dialog,
   DialogContent,
@@ -349,56 +357,70 @@ const SettingsStoresPage = () => {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => {
-                  setEditingStore(store)
-                  setEditStoreForm({
-                    name: store.name,
-                    slug: store.slug,
-                    primary_domain: store.primary_domain,
-                    default_country_code: store.default_country_code || "ao",
-                  })
-                }}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                Editar
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={toggleStatusMutation.isPending}
-                onClick={() => {
-                  if (store.status === "active") {
-                    setConfirmSuspendStore(store)
-                  } else {
-                    toggleStatusMutation.mutate({
-                      storeId: store.id,
-                      status: "active",
-                    })
-                  }
-                }}
-              >
-                {store.status === "active" ? "Suspender" : "Reativar"}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
                 aria-label={`Eliminar loja ${store.name} definitivamente`}
-                title="Eliminar definitivamente"
-                className="text-[var(--myshop-danger)] hover:bg-[var(--myshop-danger-subtle)]"
+                title="Eliminar loja"
+                className="h-7 w-7 px-0 text-[var(--myshop-danger)] hover:bg-[var(--myshop-danger-subtle)]"
                 onClick={() => setConfirmDeleteStore(store)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Eliminar
               </Button>
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Abrir montra pública de ${store.name}`}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] border-0 shadow-[var(--buttons-neutral)] bg-[var(--bg-base)] text-[var(--fg-subtle)] hover:bg-[var(--myshop-surface-subtle)] hover:text-[var(--fg-base)]"
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 w-7 px-0"
+                    aria-label={`Mais ações para ${store.name}`}
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setEditingStore(store)
+                      setEditStoreForm({
+                        name: store.name,
+                        slug: store.slug,
+                        primary_domain: store.primary_domain,
+                        default_country_code: store.default_country_code || "ao",
+                      })
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar dados
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a href={liveUrl} target="_blank" rel="noreferrer">
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                      Abrir montra
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      if (store.status === "active") {
+                        setConfirmSuspendStore(store)
+                      } else {
+                        toggleStatusMutation.mutate({
+                          storeId: store.id,
+                          status: "active",
+                        })
+                      }
+                    }}
+                  >
+                    <Store className="h-3.5 w-3.5" />
+                    {store.status === "active" ? "Suspender loja" : "Reativar loja"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-[var(--myshop-danger)] focus:text-[var(--myshop-danger)]"
+                    onSelect={() => setConfirmDeleteStore(store)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Eliminar loja
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           )
         },
@@ -683,6 +705,16 @@ const SettingsStoresPage = () => {
             </div>
           </div>
           <DialogFooter>
+            <Button
+              variant="secondary"
+              className="mr-auto text-[var(--myshop-danger)] hover:bg-[var(--myshop-danger-subtle)]"
+              onClick={() => {
+                if (editingStore) setConfirmDeleteStore(editingStore)
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Eliminar loja
+            </Button>
             <Button variant="secondary" onClick={() => setEditingStore(null)}>
               Cancelar
             </Button>

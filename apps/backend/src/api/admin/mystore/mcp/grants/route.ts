@@ -8,6 +8,7 @@ import { MCP_MODULE } from "../../../../../modules/mcp"
 import McpModuleService from "../../../../../modules/mcp/service"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import { getAdminActorId } from "../../../../../lib/store-ownership"
 
 export async function GET(
   req: AuthenticatedMedusaRequest,
@@ -26,7 +27,8 @@ export async function GET(
   const [grants, clients, stores] = await Promise.all([
     mcpService.listMcpClientGrants({}, { take: 100, order: { created_at: "DESC" } }),
     mcpService.listMcpOauthClients({}, { take: 200 }),
-    myshopService.listMyshopStores({}, { take: 200 }),
+    myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200 }),
   ])
 
   const clientMap = new Map(clients.map((c) => [c.client_id, c]))

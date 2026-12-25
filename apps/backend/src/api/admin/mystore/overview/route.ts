@@ -10,6 +10,7 @@ import {
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import type { OverviewQuerySchema } from "../middlewares"
+import { getAdminActorId } from "../../../../lib/store-ownership"
 
 type QueryGraph = {
   graph: (params: {
@@ -58,7 +59,8 @@ export async function GET(
   const requestedStoreId = req.validatedQuery?.store_id?.trim() || ""
 
   const [stores, installations, publications] = await Promise.all([
-    myshopService.listMyshopStores({}, { order: { created_at: "DESC" }, take: 100 }),
+    myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { order: { created_at: "DESC" }, take: 100 }),
     myshopService.listThemeInstallations({}),
     myshopService.listThemePublications(
       {},

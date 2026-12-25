@@ -12,6 +12,7 @@ import {
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import type { AnalyticsQuerySchema } from "../middlewares"
+import { getAdminActorId } from "../../../../lib/store-ownership"
 
 const ORDER_PAGE_SIZE = 250
 const MAX_ORDERS_SCAN = 5000
@@ -59,7 +60,7 @@ export async function GET(
 
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
   const stores = await myshopService.listMyshopStores(
-    {},
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" },
     { order: { created_at: "DESC" }, take: 100 }
   )
 

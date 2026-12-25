@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/theme-marketplace-catalog"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import { getAdminActorId } from "../../../../lib/store-ownership"
 
 export async function GET(
   req: AuthenticatedMedusaRequest,
@@ -23,7 +24,8 @@ export async function GET(
       { release_status: "published" },
       { order: { theme_id: "ASC", version: "DESC" }, take: 50 }
     ),
-    myshopService.listMyshopStores({}, { order: { created_at: "DESC" }, take: 50 }),
+    myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { order: { created_at: "DESC" }, take: 50 }),
     myshopService.listThemeInstallations({}),
   ])
 
