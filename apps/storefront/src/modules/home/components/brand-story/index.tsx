@@ -34,8 +34,15 @@ export default function BrandStory({
       style={{ paddingBlock: "var(--ms-section-y, 56px)" }}
     >
       <div className="content-container">
-        <div className="grid grid-cols-1 items-center gap-8 rounded-[28px] border border-black/[0.04] bg-[var(--ms-bg-subtle)] p-6 sm:p-8 small:grid-cols-12 small:gap-12 small:p-10">
-          <div className="group/story relative aspect-[4/3] overflow-hidden rounded-[20px] bg-black small:col-span-6">
+        <div
+          className="grid grid-cols-1 items-center gap-8 small:grid-cols-12 small:gap-16"
+          style={{
+            backgroundColor: "var(--ms-panel-bg, transparent)",
+            padding: "var(--ms-panel-pad, 0px)",
+            borderRadius: "var(--ms-radius-lg, 0px)",
+          }}
+        >
+          <div className="ms-media group/story relative aspect-[4/3] overflow-hidden small:col-span-7">
             <SmartImage
               src={
                 editorial.image_url || "/images/hero_myshop_abstract_cartoon.jpg"
@@ -43,20 +50,20 @@ export default function BrandStory({
               alt={editorial.title}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-center transition-transform duration-700 ease-smooth group-hover/story:scale-[1.03]"
+              className="object-cover object-center transition-transform duration-700 ease-smooth group-hover/story:scale-[1.02]"
             />
           </div>
 
-          <div className="flex max-w-xl flex-col gap-4 small:col-span-6">
+          <div className="flex max-w-lg flex-col gap-5 small:col-span-5">
             <span
-              className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--ms-fg-muted)]"
+              className="ms-eyebrow text-xs font-medium text-[var(--ms-fg-muted)]"
               style={elementTextStyle(elements, "editorial.eyebrow")}
             >
               {eyebrowText}
             </span>
             <Heading
               level="h2"
-              className="text-3xl font-semibold leading-[1.12] tracking-tight text-[var(--ms-fg-primary)] text-balance small:text-[36px]"
+              className="ms-heading text-[32px] text-[var(--ms-fg-primary)] text-balance small:text-[42px]"
               style={elementTextStyle(elements, "editorial.title")}
             >
               {editorial.title}
@@ -70,14 +77,14 @@ export default function BrandStory({
             <div className="pt-2">
               <LocalizedClientLink
                 href="/mystore"
-                className="group/cta inline-flex items-center gap-2 rounded-full bg-[var(--ms-accent)] px-5 py-2.5 text-sm font-medium text-[var(--ms-accent-fg)] shadow-sm transition-[background-color,transform] duration-200 hover:bg-[var(--ms-accent-hover)] active:scale-[0.98]"
+                className="group/cta inline-flex items-center gap-2 bg-[var(--ms-accent)] px-6 py-3 text-sm font-medium text-[var(--ms-accent-fg)] transition-[background-color,transform] duration-200 hover:bg-[var(--ms-accent-hover)] active:scale-[0.98]"
                 style={{
                   borderRadius: "var(--ms-button-radius, 9999px)",
                   ...cta,
                 }}
               >
                 <span>{ctaLabel}</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-1" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-0.5" />
               </LocalizedClientLink>
             </div>
           </div>

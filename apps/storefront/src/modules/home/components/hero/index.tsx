@@ -29,14 +29,24 @@ const Hero = ({
   const subheadlineAlign = elementAlignSelf(elements, "hero.subheadline")
   const ctaAlign = elementAlignSelf(elements, "hero.cta")
 
+  const cta_button =
+    "group/cta inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium transition-[background-color,color,transform] duration-200 active:scale-[0.98]"
+
   if (hero.layout_variant === "ribbon_card") {
     return (
       <section
         data-testid="mindshop-hero-ribbon"
-        className="w-full bg-[var(--ms-bg-canvas)] pt-2 pb-4"
+        className="w-full bg-[var(--ms-bg-canvas)]"
+        style={{ paddingBlock: "var(--ms-hero-inset, 12px)" }}
       >
         <div className="content-container">
-          <div className="relative flex min-h-[400px] items-center justify-center overflow-hidden rounded-[24px] bg-white sm:min-h-[460px] lg:min-h-[510px]">
+          <div
+            className="relative flex items-center justify-center overflow-hidden bg-[var(--ms-media-bg)]"
+            style={{
+              minHeight: "var(--ms-hero-min-h, 480px)",
+              borderRadius: "var(--ms-radius-lg, 24px)",
+            }}
+          >
             <SmartImage
               src={hero.image_url || "/images/hero_sky_blue_wave.jpg"}
               alt={`${storeName} — ${hero.headline}`}
@@ -46,22 +56,22 @@ const Hero = ({
               quality={85}
               className="object-cover object-center"
             />
-            <div className="relative z-10 mx-auto flex max-w-xl flex-col items-center gap-5 px-6 py-12 text-center">
+            <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-5 px-6 py-14 text-center">
               {hero.badge && (
-                <span className="rounded-lg bg-white/90 px-3 py-1 text-xs font-medium text-[var(--ms-accent)] shadow-xs">
+                <span className="ms-eyebrow rounded-full bg-[var(--ms-bg-surface)] px-3.5 py-1 text-xs font-medium text-[var(--ms-fg-primary)]">
                   {hero.badge}
                 </span>
               )}
               <h1
-                className="text-4xl font-bold leading-[1.08] tracking-tight text-[var(--ms-accent)] text-balance sm:text-5xl lg:text-[52px]"
-                style={headline}
+                className="ms-heading text-[40px] text-[var(--ms-fg-primary)] text-balance sm:text-[52px] lg:text-[60px]"
+                style={{ ...headline, alignSelf: headlineAlign }}
               >
                 {hero.headline}
               </h1>
               {hero.subheadline && (
                 <p
-                  className="text-sm leading-relaxed text-[var(--ms-fg-muted)]"
-                  style={subheadline}
+                  className="max-w-lg text-[15px] leading-relaxed text-[var(--ms-fg-muted)] sm:text-base"
+                  style={{ ...subheadline, alignSelf: subheadlineAlign }}
                 >
                   {hero.subheadline}
                 </p>
@@ -69,13 +79,15 @@ const Hero = ({
               <LocalizedClientLink
                 href={hero.cta_href || "/mystore"}
                 data-testid="hero-cta-button"
-                className="mt-1 inline-flex items-center justify-center rounded-full bg-[var(--ms-accent)] px-7 py-2.5 text-xs font-medium text-[var(--ms-accent-fg)] shadow-sm transition-colors duration-200 hover:bg-[var(--ms-accent-hover)] sm:text-sm"
+                className={`${cta_button} mt-2 bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)]`}
                 style={{
                   borderRadius: "var(--ms-button-radius, 9999px)",
+                  alignSelf: ctaAlign,
                   ...cta,
                 }}
               >
-                {hero.cta_label}
+                <span>{hero.cta_label}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-0.5" />
               </LocalizedClientLink>
             </div>
           </div>
@@ -88,57 +100,70 @@ const Hero = ({
     return (
       <section
         data-testid="mindshop-hero-split"
-        className="w-full border-b border-[var(--ms-border-subtle)] bg-[var(--ms-bg-canvas)]"
+        className="w-full bg-[var(--ms-bg-canvas)]"
       >
-        <div className="content-container grid grid-cols-1 items-center gap-8 py-12 small:grid-cols-12 small:gap-12 small:py-16">
-          <div className="flex max-w-xl flex-col items-start gap-5 small:col-span-6">
-            <div className="flex flex-wrap items-center gap-2.5">
+        <div className="content-container grid grid-cols-1 items-stretch gap-10 py-10 small:grid-cols-12 small:gap-16 small:py-16">
+          <div className="flex flex-col justify-center gap-6 small:col-span-5">
+            <div className="flex flex-wrap items-center gap-3">
               <span
-                className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--ms-accent)]"
+                className="ms-eyebrow text-[11px] font-medium text-[var(--ms-fg-muted)]"
                 style={{ ...eyebrow, alignSelf: eyebrowAlign }}
               >
                 {hero.eyebrow}
               </span>
               {hero.badge && (
-                <span className="rounded-lg bg-[var(--ms-accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--ms-fg-primary)]">
-                  {hero.badge}
-                </span>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-px w-6 bg-[var(--ms-border-subtle)]"
+                  />
+                  <span className="ms-eyebrow text-[11px] font-medium text-[var(--ms-accent)]">
+                    {hero.badge}
+                  </span>
+                </>
               )}
             </div>
             <h1
-              className="text-3xl font-semibold leading-[1.08] tracking-tight text-[var(--ms-fg-primary)] text-balance small:text-5xl"
+              className="ms-heading text-[40px] text-[var(--ms-fg-primary)] text-balance small:text-[58px]"
               style={{ ...headline, alignSelf: headlineAlign }}
             >
               {hero.headline}
             </h1>
             <p
-              className="text-base leading-relaxed text-[var(--ms-fg-muted)] small:text-lg"
+              className="max-w-md text-base leading-relaxed text-[var(--ms-fg-muted)]"
               style={{ ...subheadline, alignSelf: subheadlineAlign }}
             >
               {hero.subheadline}
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div
+              className="flex flex-wrap items-center gap-5 pt-2"
+              style={{ alignSelf: ctaAlign }}
+            >
               <LocalizedClientLink
                 href={hero.cta_href || "/mystore"}
                 data-testid="hero-cta-button"
-                className="inline-flex items-center justify-center rounded-[var(--ms-radius)] bg-[var(--ms-accent)] px-6 py-3 text-sm font-semibold text-[var(--ms-accent-fg)] shadow-sm transition-colors duration-200 hover:bg-[var(--ms-accent-hover)]"
+                className={`${cta_button} bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)]`}
                 style={{
                   borderRadius: "var(--ms-button-radius, var(--ms-radius))",
                   ...cta,
                 }}
               >
-                {hero.cta_label}
+                <span>{hero.cta_label}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-0.5" />
               </LocalizedClientLink>
-              <LocalizedClientLink
-                href="/mystore"
-                className="text-sm font-medium text-[var(--ms-fg-primary)] underline underline-offset-4 transition-colors hover:text-[var(--ms-accent)]"
+              <a
+                href="#featured-products"
+                className="text-sm font-medium text-[var(--ms-fg-primary)] underline decoration-[var(--ms-border-subtle)] underline-offset-[6px] transition-colors hover:decoration-[var(--ms-fg-primary)]"
               >
                 Ver novidades
-              </LocalizedClientLink>
+              </a>
             </div>
           </div>
 
-          <div className="relative aspect-[16/10] overflow-hidden rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] small:col-span-6">
+          <div
+            className="relative aspect-[4/5] overflow-hidden bg-[var(--ms-media-bg)] small:col-span-7 small:aspect-auto small:min-h-[560px]"
+            style={{ borderRadius: "var(--ms-radius-lg, 4px)" }}
+          >
             <SmartImage
               src={
                 hero.image_url ||
@@ -147,7 +172,7 @@ const Hero = ({
               alt={`${storeName} — ${hero.headline}`}
               priority
               fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
+              sizes="(max-width: 1024px) 100vw, 60vw"
               quality={85}
               className="object-cover object-center"
             />
@@ -160,83 +185,86 @@ const Hero = ({
   return (
     <section
       data-testid="mindshop-hero-full"
-      className="w-full bg-[var(--ms-bg-canvas)] pb-2 pt-4 sm:pt-5"
+      className="w-full bg-[var(--ms-bg-canvas)]"
+      style={{ padding: "var(--ms-hero-inset, 0px)" }}
     >
-      <div className="content-container">
-        <div className="relative flex min-h-[340px] w-full items-center overflow-hidden rounded-[28px] bg-[#09090B] text-white shadow-[0_24px_60px_-24px_rgba(9,9,11,0.38)] sm:min-h-[390px] lg:min-h-[420px]">
-          <SmartImage
-            src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
-            alt={`${storeName} — ${hero.headline}`}
-            priority
-            fill
-            sizes="(max-width: 1440px) 100vw, 1392px"
-            quality={85}
-            className="object-cover object-right md:object-center"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#09090B]/90 via-[#09090B]/80 to-[#09090B]/60 sm:bg-gradient-to-r sm:from-[#09090B] sm:via-[#09090B]/75 sm:to-[#09090B]/15"
-          />
+      <div
+        className="relative flex w-full items-end overflow-hidden bg-[#111111] text-white"
+        style={{
+          minHeight: "var(--ms-hero-min-h, 560px)",
+          borderRadius: "var(--ms-radius-lg, 0px)",
+        }}
+      >
+        <SmartImage
+          src={hero.image_url || "/images/hero_myshop_abstract_cartoon.jpg"}
+          alt={`${storeName} — ${hero.headline}`}
+          priority
+          fill
+          sizes="100vw"
+          quality={85}
+          className="object-cover object-center"
+        />
+        <div aria-hidden="true" className="absolute inset-0 bg-black/55 sm:bg-black/40" />
 
-          <div className="relative z-10 w-full px-7 py-12 sm:px-12 sm:py-14 lg:px-14">
-            <div className="flex max-w-xl flex-col items-start gap-4">
-              <div className="flex flex-wrap items-center gap-2.5">
+        <div className="content-container relative z-10 w-full pb-12 pt-24 sm:pb-16">
+          <div className="flex max-w-2xl flex-col items-start gap-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className="ms-eyebrow text-[11px] font-medium text-white/75"
+                style={{ ...eyebrow, alignSelf: eyebrowAlign }}
+              >
+                {hero.eyebrow}
+              </span>
+              {hero.badge && (
                 <span
-                  className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-400"
-                  style={eyebrow}
-                >
-                  {hero.eyebrow}
-                </span>
-                {hero.badge && (
-                  <span
-                    className="rounded-lg px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm"
-                    style={{
-                      backgroundColor:
-                        "var(--ms-hero-dark-badge-bg, rgba(255, 255, 255, 0.14))",
-                      color: "var(--ms-hero-dark-badge-fg, #FFFFFF)",
-                      border:
-                        "1px solid var(--ms-hero-dark-badge-border, rgba(255, 255, 255, 0.26))",
-                    }}
-                  >
-                    {hero.badge}
-                  </span>
-                )}
-              </div>
-              <h1
-                className="text-3xl font-semibold leading-[1.07] tracking-tight text-white text-balance sm:text-4xl lg:text-[48px]"
-                style={{ ...headline, alignSelf: headlineAlign }}
-              >
-                {hero.headline}
-              </h1>
-              <p
-                className="max-w-md text-sm leading-relaxed text-zinc-300 sm:text-base"
-                style={{ ...subheadline, alignSelf: subheadlineAlign }}
-              >
-                {hero.subheadline}
-              </p>
-              <div
-                className="flex flex-wrap items-center gap-4 pt-2"
-                style={{ alignSelf: ctaAlign }}
-              >
-                <LocalizedClientLink
-                  href={hero.cta_href || "/mystore"}
-                  data-testid="hero-cta-button"
-                  className="group/cta inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#09090B] shadow-sm transition-[background-color,transform] duration-200 hover:bg-zinc-100 active:scale-[0.98]"
+                  className="ms-eyebrow px-2.5 py-1 text-[10.5px] font-medium"
                   style={{
-                    borderRadius: "var(--ms-button-radius, 9999px)",
-                    ...cta,
+                    borderRadius: "var(--ms-radius-sm, 0px)",
+                    backgroundColor:
+                      "var(--ms-hero-dark-badge-bg, rgba(255, 255, 255, 0.14))",
+                    color: "var(--ms-hero-dark-badge-fg, #FFFFFF)",
+                    border:
+                      "1px solid var(--ms-hero-dark-badge-border, rgba(255, 255, 255, 0.26))",
                   }}
                 >
-                  <span>{hero.cta_label}</span>
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-1" />
-                </LocalizedClientLink>
-                <a
-                  href="#featured-products"
-                  className="inline-flex items-center px-2 py-2 text-sm font-medium text-zinc-300 underline-offset-4 transition-colors hover:text-white hover:underline"
-                >
-                  Ver destaques
-                </a>
-              </div>
+                  {hero.badge}
+                </span>
+              )}
+            </div>
+            <h1
+              className="ms-heading text-[40px] text-white text-balance sm:text-[56px] lg:text-[68px]"
+              style={{ ...headline, alignSelf: headlineAlign }}
+            >
+              {hero.headline}
+            </h1>
+            <p
+              className="max-w-md text-[15px] leading-relaxed text-white/80 sm:text-base"
+              style={{ ...subheadline, alignSelf: subheadlineAlign }}
+            >
+              {hero.subheadline}
+            </p>
+            <div
+              className="flex flex-wrap items-center gap-5 pt-2"
+              style={{ alignSelf: ctaAlign }}
+            >
+              <LocalizedClientLink
+                href={hero.cta_href || "/mystore"}
+                data-testid="hero-cta-button"
+                className={`${cta_button} bg-white text-[#0A0A0A] hover:bg-white/90`}
+                style={{
+                  borderRadius: "var(--ms-button-radius, 0px)",
+                  ...cta,
+                }}
+              >
+                <span>{hero.cta_label}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover/cta:translate-x-0.5" />
+              </LocalizedClientLink>
+              <a
+                href="#featured-products"
+                className="text-sm font-medium text-white/80 underline decoration-white/30 underline-offset-[6px] transition-colors hover:text-white hover:decoration-white"
+              >
+                Ver destaques
+              </a>
             </div>
           </div>
         </div>

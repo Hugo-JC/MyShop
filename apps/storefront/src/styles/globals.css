@@ -679,3 +679,52 @@
     transition: none;
   }
 }
+
+/* Unlayered on purpose: these win over utility defaults (e.g. Heading's
+   font-semibold / text-2xl line-height) while inline element overrides still win. */
+/* Theme style-profile primitives (see lib/theme-engine/style-profiles.ts) */
+.ms-heading {
+  font-family: var(--ms-font-display);
+  font-weight: var(--ms-heading-weight, 600);
+  letter-spacing: var(--ms-heading-tracking, -0.02em);
+  line-height: var(--ms-heading-leading, 1.08);
+}
+
+.ms-eyebrow {
+  text-transform: var(--ms-eyebrow-transform, none);
+  letter-spacing: var(--ms-eyebrow-tracking, 0em);
+}
+
+.ms-nav-link {
+  font-size: var(--ms-nav-size, 13px);
+  text-transform: var(--ms-nav-transform, none);
+  letter-spacing: var(--ms-nav-tracking, 0em);
+}
+
+.ms-media {
+  background-color: var(--ms-media-bg, var(--ms-bg-subtle));
+  border-radius: var(--ms-radius-lg, var(--ms-radius));
+}
+
+
+/* Horizontal scroll rows on phones (collection links, chips). */
+.ms-scroll-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1.5rem;
+}
+.ms-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+.ms-scroll-row > * {
+  scroll-snap-align: start;
+}
+
+/* Never let a stray wide element create sideways scrolling on phones. */
+@media (max-width: 639px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}

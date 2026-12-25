@@ -116,10 +116,10 @@ export default function FavoriteButton({
           : `Marcar ${productTitle} como favorito`
       }
       data-testid="favorite-button"
-      className={`relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex items-center justify-center border cursor-pointer select-none transition-[colors,transform,border-color,background-color] duration-200 ease-out-expo hover:scale-[1.08] active:scale-[0.88] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
+      className={`relative z-30 pointer-events-auto h-10 w-10 rounded-full inline-flex items-center justify-center border cursor-pointer select-none transition-[colors,transform,border-color,background-color] duration-200 ease-out-expo active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-fg-primary)] ${
         isFavorite
-          ? "bg-white border-rose-200 text-rose-600 shadow-sm"
-          : "bg-white/90 backdrop-blur-sm border-black/[0.06] text-zinc-700 shadow-sm hover:bg-white hover:text-[#09090B] hover:border-black/15"
+          ? "bg-white border-transparent text-rose-600"
+          : "bg-white border-transparent text-zinc-700 hover:text-[#0A0A0A]"
       } ${className}`}
     >
       <span

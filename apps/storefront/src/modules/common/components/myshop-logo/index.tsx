@@ -35,7 +35,7 @@ export default function MyShopLogo({
         <span
           className={clx(
             "font-semibold tracking-[-0.025em] truncate",
-            size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
+            size === "sm" ? "text-[17px]" : "text-[18px] sm:text-[22px]",
             inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
           )}
           style={nameStyle}
@@ -50,7 +50,7 @@ export default function MyShopLogo({
     <span
       className={clx(
         "inline-flex items-center min-w-0 select-none",
-        size === "sm" ? "gap-2.5" : "gap-3",
+        size === "sm" ? "gap-2.5" : "gap-2 sm:gap-3",
         className
       )}
     >
@@ -62,7 +62,7 @@ export default function MyShopLogo({
         aria-hidden="true"
         className={clx(
           "shrink-0 transition-transform duration-200 ease-out-expo group-hover:scale-[1.03]",
-          size === "sm" ? "h-8 w-8" : "h-9 w-9"
+          size === "sm" ? "h-8 w-8" : "h-8 w-8 sm:h-9 sm:w-9"
         )}
       >
         <rect
@@ -97,7 +97,7 @@ export default function MyShopLogo({
       <span
         className={clx(
           "font-semibold tracking-[-0.025em] leading-none truncate",
-          size === "sm" ? "text-[17px]" : "text-[20px] sm:text-[22px]",
+          size === "sm" ? "text-[17px]" : "text-[18px] sm:text-[22px]",
           inverted ? "text-white" : "text-[var(--ms-fg-primary)]"
         )}
         style={nameStyle}

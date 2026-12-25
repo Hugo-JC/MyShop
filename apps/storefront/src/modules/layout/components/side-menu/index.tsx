@@ -116,7 +116,7 @@ const SideMenu = ({
                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.2 }}
                   onClick={close}
-                  className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
+                  className="fixed inset-0 bg-black/65"
                   data-testid="side-menu-backdrop"
                 />
 

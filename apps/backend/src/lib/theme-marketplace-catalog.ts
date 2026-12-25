@@ -37,7 +37,7 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     name: "Obsidian Noir",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Tema insignia monocromatico de alto contraste com hero em largura total, tipografia Outfit + DM Sans e vitrine editorial para marcas urbanas e tecnologia.",
+      "Tema galeria em preto e branco puro: hero de ponta a ponta, cantos retos, navegação em maiúsculas e grelha de produtos sem molduras.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 24500,
     price_label: "Gratuito",
@@ -47,11 +47,11 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     category: "Editorial & Alto Contraste",
     cover_image: "/images/themes/obsidian-noir.jpg",
     highlights: [
-      "Hero em largura total com camada de contraste",
-      "Badges de colecao e barra de anuncio superior",
-      "Paleta WCAG AA validada automaticamente",
+      "Hero de ponta a ponta, sem cantos",
+      "Grelha de produtos limpa, sem molduras",
+      "Contraste WCAG AA validado",
     ],
-    preview_tags: ["Full Bleed Hero", "Outfit + DM", "Contraste AA"],
+    preview_tags: ["Galeria", "Cantos retos", "Outfit + DM"],
     default_layout_variant: "full_bleed",
   },
   {
@@ -60,7 +60,7 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     name: "Sky Blue",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Atmosfera luminosa em branco porcelana e azul cobalto inspirada em lojas DTC modernas, otimizada para conversao rapida e leitura cristalina no telemovel.",
+      "Tema leve e amigável em branco e azul suave, com cantos arredondados, botões em pílula e muito espaço para os produtos respirarem no telemóvel.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 19500,
     price_label: "Gratuito",
@@ -70,11 +70,11 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     category: "Luminoso & Comercial",
     cover_image: "/images/themes/sky-blue.jpg",
     highlights: [
-      "Cartao hero em arco com destaque para campanhas",
-      "Cabecalho em 3 zonas com pesquisa imediata",
-      "Ideal para moda, beleza, lifestyle e retalho geral",
+      "Hero em cartão arredondado e centrado",
+      "Cores suaves e botões em pílula",
+      "Ideal para moda, beleza e lifestyle",
     ],
-    preview_tags: ["Ribbon Hero", "Plus Jakarta", "Mobile First"],
+    preview_tags: ["Suave", "Arredondado", "Plus Jakarta"],
     default_layout_variant: "ribbon_card",
   },
   {
@@ -83,7 +83,7 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     name: "Slate Minimal",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Estetica noturna em tons de ardosia com acento azul glacial, estrutura assimetrica em duas colunas e foco em produtos premium de engenharia, moda ou casa.",
+      "Tema escuro em grafite e creme com títulos em serifa, cantos quase retos e hero assimétrico para marcas premium de moda, casa ou design.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 29000,
     price_label: "Gratuito",
@@ -93,11 +93,11 @@ export const THEME_MARKETPLACE_CATALOG: MarketplaceThemeConfigEntry[] = [
     category: "Arquitetonico & Escuro",
     cover_image: "/images/themes/slate-minimal.jpg",
     highlights: [
-      "Hero dividido em showcase editorial 50/50",
-      "Superficies escuras com leitura de alto contraste",
-      "Cantos arquitetonicos e selo discreto de marca",
+      "Hero assimétrico com imagem alta",
+      "Grafite quente com acento creme",
+      "Títulos em serifa editorial",
     ],
-    preview_tags: ["Split Showcase", "Slate Dark", "Editorial"],
+    preview_tags: ["Escuro", "Serifa", "Cantos precisos"],
     default_layout_variant: "split_showcase",
   },
 ]

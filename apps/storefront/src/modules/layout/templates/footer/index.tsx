@@ -32,10 +32,14 @@ export default async function Footer({
   return (
     <footer
       data-testid="mindshop-footer"
-      className="border-t border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-muted)] w-full mt-auto"
+      className="border-t text-[var(--ms-fg-muted)] w-full mt-auto"
+      style={{
+        backgroundColor: "var(--ms-footer-bg, var(--ms-bg-surface))",
+        borderColor: "var(--ms-footer-border, var(--ms-border-subtle))",
+      }}
     >
       <div className="content-container flex flex-col w-full">
-        <div className="py-14 grid grid-cols-1 sm:grid-cols-2 small:grid-cols-12 gap-10">
+        <div className="py-16 grid grid-cols-1 sm:grid-cols-2 small:grid-cols-12 gap-10">
           <div className="small:col-span-5 flex flex-col gap-3 max-w-xs">
             <LocalizedClientLink
               href="/"
@@ -50,7 +54,7 @@ export default async function Footer({
             </LocalizedClientLink>
             {settings.brand.tagline && (
               <p
-                className="text-xs leading-relaxed text-[var(--ms-fg-muted)]"
+                className="text-[13px] leading-relaxed text-[var(--ms-fg-muted)]"
                 style={elementTextStyle(settings.elements, "footer.tagline")}
               >
                 {settings.brand.tagline}
@@ -60,10 +64,10 @@ export default async function Footer({
 
           <div className="small:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8">
             <div className="flex flex-col gap-y-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-fg-muted)]">
-                Colecoes
+              <span className="ms-eyebrow text-[11px] font-medium text-[var(--ms-fg-muted)]">
+                Coleções
               </span>
-              <ul className="grid grid-cols-1 gap-2.5 text-xs text-[var(--ms-fg-primary)]">
+              <ul className="grid grid-cols-1 gap-3 text-[13px] text-[var(--ms-fg-primary)]">
                 {(collections || []).slice(0, 3).map((c) => (
                   <li key={c.id}>
                     <LocalizedClientLink
@@ -79,18 +83,18 @@ export default async function Footer({
                     className="hover:opacity-70 transition-opacity"
                     href="/mystore"
                   >
-                    Todo o catalogo
+                    Todo o catálogo
                   </LocalizedClientLink>
                 </li>
               </ul>
             </div>
 
             <div className="flex flex-col gap-y-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-fg-muted)]">
+              <span className="ms-eyebrow text-[11px] font-medium text-[var(--ms-fg-muted)]">
                 Categorias
               </span>
               <ul
-                className="grid grid-cols-1 gap-2.5 text-xs text-[var(--ms-fg-primary)]"
+                className="grid grid-cols-1 gap-3 text-[13px] text-[var(--ms-fg-primary)]"
                 data-testid="footer-categories"
               >
                 {topCategories.map((c) => (
@@ -116,10 +120,10 @@ export default async function Footer({
             </div>
 
             <div className="flex flex-col gap-y-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-fg-muted)]">
-                Politicas &amp; Studio
+              <span className="ms-eyebrow text-[11px] font-medium text-[var(--ms-fg-muted)]">
+                Políticas &amp; Studio
               </span>
-              <ul className="grid grid-cols-1 gap-y-2.5 text-xs text-[var(--ms-fg-primary)]">
+              <ul className="grid grid-cols-1 gap-y-3 text-[13px] text-[var(--ms-fg-primary)]">
                 <li>
                   <LocalizedClientLink
                     className="hover:opacity-70 transition-opacity"
@@ -133,7 +137,7 @@ export default async function Footer({
                     className="hover:opacity-70 transition-opacity"
                     href="/returns"
                   >
-                    Devolucoes
+                    Devoluções
                   </LocalizedClientLink>
                 </li>
                 <li>
@@ -158,7 +162,7 @@ export default async function Footer({
                     href="/theme-studio"
                     data-testid="footer-studio-link"
                   >
-                    Estudio de Temas
+                    Estúdio de Temas
                   </LocalizedClientLink>
                 </li>
               </ul>

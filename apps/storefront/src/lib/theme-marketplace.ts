@@ -24,7 +24,7 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     name: "Obsidian Noir",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Tema insignia monocromatico de alto contraste com hero em largura total, tipografia Outfit + DM Sans e vitrine editorial para marcas urbanas e tecnologia.",
+      "Tema galeria em preto e branco puro: hero de ponta a ponta, cantos retos, navegação em maiúsculas e grelha de produtos sem molduras.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 24500,
     price_label: "Gratuito",
@@ -33,9 +33,9 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     billing_mode: "phase_1_free",
     cover_image: "/images/themes/obsidian-noir.jpg",
     highlights: [
-      "Hero Full Bleed de alto contraste",
-      "Badges e barra superior configuraveis",
-      "Validacao automatica WCAG AA",
+      "Hero de ponta a ponta, sem cantos",
+      "Grelha de produtos limpa, sem molduras",
+      "Contraste WCAG AA validado",
     ],
   },
   {
@@ -44,7 +44,7 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     name: "Sky Blue",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Atmosfera luminosa em branco porcelana e azul cobalto inspirada em lojas DTC modernas, otimizada para conversao rapida no telemovel.",
+      "Tema leve e amigável em branco e azul suave, com cantos arredondados, botões em pílula e muito espaço para os produtos respirarem no telemóvel.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 19500,
     price_label: "Gratuito",
@@ -53,9 +53,9 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     billing_mode: "phase_1_free",
     cover_image: "/images/themes/sky-blue.jpg",
     highlights: [
-      "Hero em arco luminoso (Ribbon Card)",
-      "Cabecalho 3 zonas com pesquisa rapida",
-      "Ideal para moda, beleza e retalho",
+      "Hero em cartão arredondado e centrado",
+      "Cores suaves e botões em pílula",
+      "Ideal para moda, beleza e lifestyle",
     ],
   },
   {
@@ -64,7 +64,7 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     name: "Slate Minimal",
     creator_name: MARKETPLACE_DEFAULT_CREATOR,
     description:
-      "Estetica noturna em tons de ardosia com acento azul glacial, estrutura assimetrica em duas colunas e leitura premium.",
+      "Tema escuro em grafite e creme com títulos em serifa, cantos quase retos e hero assimétrico para marcas premium de moda, casa ou design.",
     price_aoa: PHASE_ONE_FREE_PRICE_AOA,
     future_price_aoa: 29000,
     price_label: "Gratuito",
@@ -73,9 +73,9 @@ export const STOREFRONT_MARKETPLACE_CATALOG: StorefrontMarketplaceThemeConfig[] 
     billing_mode: "phase_1_free",
     cover_image: "/images/themes/slate-minimal.jpg",
     highlights: [
-      "Hero editorial dividido em 2 colunas",
-      "Superficies escuras com contraste limpo",
-      "Selo discreto de marca Mindshop",
+      "Hero assimétrico com imagem alta",
+      "Grafite quente com acento creme",
+      "Títulos em serifa editorial",
     ],
   },
 ]

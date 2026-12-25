@@ -34,10 +34,16 @@ export default async function Nav({
 
   return (
     <div className="sticky top-0 inset-x-0 z-50 group">
-      <header className="relative h-[68px] mx-auto bg-[var(--ms-bg-surface)] border-b border-[var(--ms-border-subtle)]/80 transition-colors duration-200">
-        <nav className="content-container flex items-center justify-between gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
+      <header
+        className="relative mx-auto border-b bg-[var(--ms-bg-canvas)] transition-colors duration-200"
+        style={{
+          height: "var(--ms-header-height, 68px)",
+          borderColor: "var(--ms-header-border, var(--ms-border-subtle))",
+        }}
+      >
+        <nav className="content-container flex items-center justify-between gap-2 sm:gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
           {/* Zona 1: Menu mobile icon + Logo MyShop */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-none small:flex-1 small:basis-0 h-full min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-1 small:basis-0 h-full min-w-0">
             <div className="h-full flex items-center">
               <SideMenu
                 regions={regions}
@@ -50,7 +56,7 @@ export default async function Nav({
 
             <LocalizedClientLink
               href="/"
-              className="inline-flex items-center hover:opacity-85 transition-opacity min-w-0"
+              className="inline-flex items-center hover:opacity-85 transition-opacity min-w-0 overflow-hidden"
               data-testid="nav-store-link"
             >
               <MyShopLogo
@@ -63,14 +69,14 @@ export default async function Nav({
 
           {/* Zona 2: Links de navegacao canonicos (3 a 5 links) */}
           <ul
-            className="hidden small:flex items-center justify-center gap-x-7 h-full"
+            className="hidden small:flex items-center justify-center gap-x-8 h-full"
             data-testid="nav-center-links"
           >
             {navLinks.map((link, idx) => (
               <li key={buildNavLinkKey(link, idx)} className="shrink-0">
                 <LocalizedClientLink
                   href={link.href}
-                  className="relative py-1 text-[13px] font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-[var(--ms-fg-primary)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200 after:ease-out"
+                  className="ms-nav-link relative py-1 font-medium text-[var(--ms-fg-muted)] hover:text-[var(--ms-fg-primary)] transition-colors duration-150 whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--ms-fg-primary)] after:scale-x-0 hover:after:scale-x-100 after:origin-left after:transition-transform after:duration-200 after:ease-out"
                 >
                   {link.label}
                 </LocalizedClientLink>
@@ -79,7 +85,7 @@ export default async function Nav({
           </ul>
 
           {/* Zona 3: Acoes essenciais com icones Lucide */}
-          <div className="flex items-center gap-x-2 sm:gap-x-3.5 h-full flex-none small:flex-1 small:basis-0 justify-end">
+          <div className="flex items-center gap-x-1 sm:gap-x-3.5 h-full flex-none small:flex-1 small:basis-0 justify-end">
             {settings.header.show_search && <Search />}
             <WishlistNavLink />
             <div className="hidden small:flex items-center h-full">
@@ -95,7 +101,7 @@ export default async function Nav({
             <Suspense
               fallback={
                 <LocalizedClientLink
-                  className="relative inline-flex items-center gap-3 h-10 px-2.5 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
+                  className="relative inline-flex items-center gap-3 h-10 px-2 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
                   href="/cart"
                   aria-label="Carrinho (vazio)"
                   data-testid="nav-cart-link"

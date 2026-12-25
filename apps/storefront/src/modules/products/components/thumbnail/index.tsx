@@ -29,7 +29,7 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   return (
     <div
       className={clx(
-        "relative overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-500 ease-smooth",
+        "relative overflow-hidden rounded-[var(--ms-radius-lg,var(--ms-radius))] bg-[var(--ms-media-bg,var(--ms-bg-subtle))]",
         className,
         {
           "aspect-[16/9] w-full": size === "wide",
@@ -68,7 +68,7 @@ const ImageOrPlaceholder = ({
   const paddingClass =
     isFeatured || size === "wide"
       ? "object-contain p-5 sm:p-6"
-      : "object-contain p-4 sm:p-5"
+      : "object-cover"
 
   return primaryImage ? (
     <>
@@ -81,8 +81,8 @@ const ImageOrPlaceholder = ({
           "absolute inset-0 transition-[transform,opacity] duration-500 ease-smooth will-change-transform",
           paddingClass,
           secondaryImage
-            ? "group-hover:opacity-0 group-hover:scale-[1.03]"
-            : "group-hover:scale-[1.06]"
+            ? "group-hover:opacity-0"
+            : "group-hover:scale-[1.03]"
         )}
         draggable={false}
         quality={82}
@@ -95,7 +95,7 @@ const ImageOrPlaceholder = ({
           alt="Thumbnail vista alternativa"
           loading="lazy"
           className={clx(
-            "absolute inset-0 opacity-0 scale-100 transition-[transform,opacity] duration-500 ease-smooth will-change-transform group-hover:opacity-100 group-hover:scale-[1.06]",
+            "absolute inset-0 opacity-0 scale-100 transition-[transform,opacity] duration-500 ease-smooth will-change-transform group-hover:opacity-100",
             paddingClass
           )}
           draggable={false}
