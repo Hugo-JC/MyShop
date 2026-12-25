@@ -11,8 +11,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
-const PUBLISHABLE_KEY =
-  process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "pk_mock"
+const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 
 function extractGuestIdFromSetCookie(setCookies: string[]): string | null {
   for (const header of setCookies) {
@@ -106,7 +105,7 @@ export async function proxyWishlistRequest(
 
     const data = await upstream.json().catch(() => ({}))
 
-    if (!upstream.ok && upstream.status >= 500) {
+    if (!upstream.ok && upstream.status >= 500 && shouldUseMockMyStore()) {
       return runMockFallback(200)
     }
 
@@ -137,6 +136,12 @@ export async function proxyWishlistRequest(
 
     return response
   } catch {
-    return runMockFallback(200)
+    if (shouldUseMockMyStore()) {
+      return runMockFallback(200)
+    }
+    return NextResponse.json(
+      { ok: false, message: "Wishlist service unavailable" },
+      { status: 502, headers: { "Cache-Control": "private, no-store" } }
+    )
   }
 }

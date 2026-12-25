@@ -1,23 +1,23 @@
 import { EllipseMiniSolid } from "@medusajs/icons"
 import { Label, RadioGroup, Text, clx } from "@modules/common/components/ui"
-type FilterRadioGroupProps = {
+type FilterRadioGroupProps<T extends string = string> = {
   title: string
   items: {
-    value: string
+    value: T
     label: string
   }[]
-  value: string
-  handleChange: (value: string) => void
+  value: T
+  handleChange: (value: T) => void
   "data-testid"?: string
 }
 
-const FilterRadioGroup = ({
+const FilterRadioGroup = <T extends string = string>({
   title,
   items,
   value,
   handleChange,
   "data-testid": dataTestId,
-}: FilterRadioGroupProps) => {
+}: FilterRadioGroupProps<T>) => {
   return (
     <div className="flex gap-x-3 flex-col gap-y-3">
       <Text className="txt-compact-small-plus text-ui-fg-muted">{title}</Text>

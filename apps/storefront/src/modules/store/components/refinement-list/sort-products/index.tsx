@@ -10,7 +10,7 @@ type SortProductsProps = {
   "data-testid"?: string
 }
 
-const sortOptions = [
+const sortOptions: { value: SortOptions; label: string }[] = [
   {
     value: "created_at",
     label: "Mais recentes",

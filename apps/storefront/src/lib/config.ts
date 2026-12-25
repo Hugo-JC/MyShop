@@ -1,3 +1,4 @@
+import { getRequiredSecret } from "@lib/env"
 import { getLocaleHeader } from "@lib/util/get-locale-header"
 import { normalizeTenantSlug } from "@lib/tenant"
 import { mockMyStoreFetch, shouldUseMockMyStore } from "@lib/mock-mystore"
@@ -13,7 +14,7 @@ if (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL) {
 export const sdk = new Medusa({
   baseUrl: MYSTORE_BACKEND_URL,
   debug: false,
-  publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "pk_mock",
+  publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
 })
 
 const originalFetch = sdk.client.fetch.bind(sdk.client)
@@ -24,6 +25,16 @@ sdk.client.fetch = async <T>(
 ): Promise<T> => {
   if (shouldUseMockMyStore()) {
     return mockMyStoreFetch<T>(input, init)
+  }
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    (!process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
+      !process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY)
+  ) {
+    throw new Error(
+      "Storefront misconfigured: NEXT_PUBLIC_MEDUSA_BACKEND_URL and NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY are required in production."
+    )
   }
 
   const headers = init?.headers ?? {}
@@ -44,23 +55,29 @@ sdk.client.fetch = async <T>(
     headers["x-medusa-locale"] ??= localeHeader["x-medusa-locale"]
   } catch {}
 
-  try {
-    const { headers: getNextHeaders } = await import("next/headers")
-    const reqHeaders = await getNextHeaders()
-    const tenant = reqHeaders.get("x-mystore-tenant")?.trim().toLowerCase()
-    if (tenant) {
-      tenantHeader = { "x-mystore-tenant": tenant }
+  if (typeof window === "undefined") {
+    let reqHeaders: { get(name: string): string | null } | null = null
+    try {
+      const { headers: getNextHeaders } = await import("next/headers")
+      reqHeaders = await getNextHeaders()
+    } catch {
+      reqHeaders = null
     }
-    const clientIp =
-      reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      reqHeaders.get("x-real-ip")?.trim()
-    ssrHeaders = {
-      "x-mystore-ssr-auth":
-        process.env.MYSHOP_SSR_SECRET?.trim() ||
-        "mystore-dev-ssr-secret-change-me",
-      ...(clientIp ? { "x-mystore-client-ip": clientIp } : {}),
+
+    if (reqHeaders) {
+      const tenant = reqHeaders.get("x-mystore-tenant")?.trim().toLowerCase()
+      if (tenant) {
+        tenantHeader = { "x-mystore-tenant": tenant }
+      }
+      const clientIp =
+        reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        reqHeaders.get("x-real-ip")?.trim()
+      ssrHeaders = {
+        "x-mystore-ssr-auth": getRequiredSecret("MYSHOP_SSR_SECRET"),
+        ...(clientIp ? { "x-mystore-client-ip": clientIp } : {}),
+      }
     }
-  } catch {}
+  }
 
   const newHeaders = {
     ...localeHeader,
@@ -86,7 +103,7 @@ sdk.client.fetch = async <T>(
       (err instanceof TypeError ||
         err?.cause?.code === "ECONNREFUSED" ||
         err?.message?.includes("fetch failed"))
-    if (isNetworkError) {
+    if (isNetworkError && shouldUseMockMyStore()) {
       return mockMyStoreFetch<T>(input, init)
     }
     throw error

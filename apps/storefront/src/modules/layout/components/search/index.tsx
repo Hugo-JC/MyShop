@@ -3,8 +3,7 @@
 import { Search as SearchIcon } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
-import type { SearchClient } from "instantsearch.js"
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react"
 import {
   Configure,
   InstantSearch,
@@ -23,6 +22,7 @@ import SearchHit, { ProductHit } from "./hit"
 
 const HITS_PER_PAGE = 12
 const DEBOUNCE_MS = 250
+type InstantSearchClient = ComponentProps<typeof InstantSearch>["searchClient"]
 
 const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   const timer = useRef<number | undefined>(undefined)
@@ -140,7 +140,7 @@ const Search = () => {
       <SearchDrawer isOpen={isOpen} close={close}>
         <InstantSearch
           indexName={PRODUCT_INDEX_NAME}
-          searchClient={searchClient as unknown as SearchClient}
+          searchClient={searchClient as unknown as InstantSearchClient}
           future={{ preserveSharedStateOnUnmount: true }}
         >
           <Configure hitsPerPage={HITS_PER_PAGE} />

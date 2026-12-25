@@ -8,6 +8,39 @@ checkEnvVariables()
 const S3_HOSTNAME = process.env.MEDUSA_CLOUD_S3_HOSTNAME
 const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
 
+function buildReportOnlyCsp() {
+  const backendOrigin = (() => {
+    try {
+      const raw = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
+      if (!raw) return null
+      const url = new URL(raw)
+      return `${url.protocol}//${url.host}`
+    } catch {
+      return null
+    }
+  })()
+
+  const connectSources = ["'self'", "https:", "http://localhost:*"]
+  if (backendOrigin && !connectSources.includes(backendOrigin)) {
+    connectSources.push(backendOrigin)
+  }
+
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
+    "style-src 'self' 'unsafe-inline' https:",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https:",
+    `connect-src ${connectSources.join(" ")}`,
+    "frame-src 'self' https:",
+    "media-src 'self' blob: https:",
+    "form-action 'self' https:",
+  ].join("; ")
+}
+
 /**
  * @type {import('next').NextConfig}
  */
@@ -36,7 +69,24 @@ const nextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [{ key: "Link", value: '</.well-known/ucp>; rel="ucp"' }],
+        headers: [
+          { key: "Link", value: '</.well-known/ucp>; rel="ucp"' },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: buildReportOnlyCsp(),
+          },
+        ],
       },
       {
         source: "/:countryCode/products/:handle",
@@ -63,9 +113,6 @@ const nextConfig = {
     fetches: {
       fullUrl: false,
     },
-  },
-  typescript: {
-    ignoreBuildErrors: true,
   },
   images: {
     unoptimized: false,

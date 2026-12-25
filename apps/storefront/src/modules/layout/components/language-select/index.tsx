@@ -122,7 +122,6 @@ const LanguageSelect = ({
             {current && (
               <span className="txt-compact-small flex items-center gap-x-2 text-zinc-100 font-medium">
                 {current.countryCode && (
-                  /* @ts-expect-error ReactCountryFlag types mismatch */
                   <ReactCountryFlag
                     svg
                     style={{
@@ -157,7 +156,6 @@ const LanguageSelect = ({
                   className="py-2.5 hover:bg-zinc-100 px-3 cursor-pointer flex items-center gap-x-2"
                 >
                   {o.countryCode ? (
-                    /* @ts-expect-error ReactCountryFlag types mismatch */
                     <ReactCountryFlag
                       svg
                       style={{

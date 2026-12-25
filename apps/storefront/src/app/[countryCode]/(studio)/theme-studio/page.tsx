@@ -4,7 +4,7 @@ import {
   getActiveTenantIdentifier,
 } from "@lib/data/themes"
 import { loadStudioCatalog } from "@lib/data/studio-catalog"
-import { mockMyStoreFetch } from "@lib/mock-mystore"
+import { mockMyStoreFetch, shouldUseMockMyStore } from "@lib/mock-mystore"
 import { readConnectedApps } from "@lib/mcp-apps-cookie"
 import { probeMcpServer, toMcpEndpointUrl } from "@lib/mcp-status"
 import { getSiteOrigin } from "@lib/util/site"
@@ -40,7 +40,10 @@ export default async function ThemeStudioPage(props: {
       listAdminTenantStores(),
       listOfficialThemes(),
     ])
-  } catch {
+  } catch (error) {
+    if (!shouldUseMockMyStore()) {
+      throw error
+    }
     const [mockStoresRes, mockThemesRes] = await Promise.all([
       mockMyStoreFetch<{ stores: AdminMyshopStoreDTO[] }>("/admin/mystore/stores"),
       mockMyStoreFetch<{ themes: AdminThemeReleaseDTO[] }>("/admin/mystore/themes"),
