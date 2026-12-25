@@ -1,0 +1,21 @@
+{
+  "name": "@myshop/tenant-rules",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Regras partilhadas de slugs e nomes de loja (backend Medusa e storefront Next.js)",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "scripts": {
+    "test": "bun test"
+  }
+}

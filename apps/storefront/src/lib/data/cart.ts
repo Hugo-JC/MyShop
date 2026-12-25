@@ -17,10 +17,7 @@ import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
 import { resolveTenantTheme } from "./themes"
 import { shouldUseMockMyStore } from "@lib/mock-mystore"
-import {
-  getConfiguredTenantSlugs,
-  normalizeTenantSlug,
-} from "@lib/tenant"
+import { normalizeTenantSlug } from "@lib/tenant"
 
 async function safeRevalidateTag(tagName: string) {
   const tag = await getCacheTag(tagName)
@@ -440,10 +437,7 @@ export async function placeOrder(cartId?: string, tenantSlug?: string) {
   const activeTenantSlug =
     tenantSlug === undefined ? await getCurrentTenantSlug() : tenantSlug
   const normalizedTenantSlug = normalizeTenantSlug(activeTenantSlug)
-  if (
-    !normalizedTenantSlug ||
-    !getConfiguredTenantSlugs().includes(normalizedTenantSlug)
-  ) {
+  if (!normalizedTenantSlug) {
     throw new Error("Cannot place an order for an unconfigured tenant")
   }
 

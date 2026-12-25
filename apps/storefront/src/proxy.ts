@@ -1,18 +1,13 @@
 import { getRequiredSecret } from "@lib/env"
 import { MOCK_REGIONS } from "@lib/mock-mystore"
 import { stripInternalHeaders } from "@lib/request-headers"
+import { getRegionMapCacheState, isRegionMapFresh } from "@lib/proxy-cache"
+import { getTenantDirectory } from "@lib/tenant-directory"
 import {
-  getCachedTenantCheck,
-  getRegionMapCacheState,
-  isRegionMapFresh,
-  setCachedTenantCheck,
-} from "@lib/proxy-cache"
-import {
-  DEFAULT_TENANT_SLUG,
+  getConfiguredDefaultTenantSlug,
   getConfiguredTenantSlugs,
   normalizeTenantSlug,
   resolveTenantPath,
-  resolveTenantSlug,
 } from "@lib/tenant"
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
@@ -83,83 +78,6 @@ async function getRegionMap(request?: NextRequest) {
   return state.regionMap
 }
 
-async function resolveKnownTenantSlug(
-  candidateSlug: string | null,
-  request?: NextRequest
-): Promise<{ exists: boolean; defaultCountryCode?: string }> {
-  if (!candidateSlug) {
-    return { exists: false }
-  }
-
-  const cached = getCachedTenantCheck(candidateSlug)
-  if (cached) {
-    return cached
-  }
-
-  if (BACKEND_URL && PUBLISHABLE_API_KEY) {
-    try {
-      const response = await fetch(
-        `${BACKEND_URL}/store/myshop/stores/${encodeURIComponent(candidateSlug)}`,
-        {
-          method: "GET",
-          headers: buildBackendProxyHeaders(request),
-          cache: "no-store",
-        }
-      )
-
-      if (response.ok) {
-        const data = (await response.json()) as {
-          exists?: boolean
-          store?: { default_country_code?: string }
-        }
-        const exists = data?.exists !== false
-        const result = {
-          exists,
-          defaultCountryCode: data?.store?.default_country_code?.toLowerCase(),
-        }
-        setCachedTenantCheck(candidateSlug, result)
-        return result
-      }
-
-      if (response.status === 404 || response.status === 403) {
-        setCachedTenantCheck(candidateSlug, { exists: false })
-        return { exists: false }
-      }
-    } catch {
-      // Fallback below if backend is unreachable
-    }
-  }
-
-  const isMockConfigured = getConfiguredTenantSlugs().includes(candidateSlug)
-  return { exists: isMockConfigured }
-}
-
-async function resolveFallbackActiveTenant(): Promise<string> {
-  if (BACKEND_URL && PUBLISHABLE_API_KEY) {
-    try {
-      const response = await fetch(`${BACKEND_URL}/store/myshop/stores`, {
-        method: "GET",
-        headers: {
-          "x-publishable-api-key": PUBLISHABLE_API_KEY,
-        },
-        cache: "no-store",
-      })
-      if (response.ok) {
-        const json = (await response.json()) as {
-          stores?: { slug?: string }[]
-        }
-        const firstSlug = normalizeTenantSlug(json?.stores?.[0]?.slug)
-        if (firstSlug) {
-          return firstSlug
-        }
-      }
-    } catch {
-      // Use default below
-    }
-  }
-  return DEFAULT_TENANT_SLUG
-}
-
 function rewriteStoreNotFound(
   request: NextRequest,
   slug?: string,
@@ -178,8 +96,8 @@ function rewriteStoreNotFound(
 }
 
 /**
- * Proxy middleware for root landing routing, dynamic tenant store resolution,
- * and fail-closed unknown store handling.
+ * Proxy middleware for root landing routing, dynamic tenant store resolution
+ * (driven by the backend store directory), and fail-closed unknown store handling.
  */
 export async function proxy(request: NextRequest) {
   const sanitizedRequestHeaders = stripInternalHeaders(request.headers)
@@ -211,18 +129,10 @@ export async function proxy(request: NextRequest) {
   const firstSegment = segments[0]?.toLowerCase()
   const normalizedFirst = normalizeTenantSlug(firstSegment)
 
-  let knownTenants = getConfiguredTenantSlugs()
-  let resolvedStoreDefaultCountry: string | undefined
-
-  if (normalizedFirst && !countryCodes.has(firstSegment)) {
-    const check = await resolveKnownTenantSlug(normalizedFirst, request)
-    if (check.exists) {
-      knownTenants = Array.from(new Set([...knownTenants, normalizedFirst]))
-      resolvedStoreDefaultCountry = check.defaultCountryCode
-    } else {
-      knownTenants = knownTenants.filter((t) => t !== normalizedFirst)
-    }
-  }
+  const directory = await getTenantDirectory()
+  const knownTenantSet = new Set<string>(getConfiguredTenantSlugs())
+  directory?.forEach((_, slug) => knownTenantSet.add(slug))
+  const knownTenants = Array.from(knownTenantSet)
 
   const pathResolution = resolveTenantPath(
     segments,
@@ -272,26 +182,31 @@ export async function proxy(request: NextRequest) {
     const cookieSlug = normalizeTenantSlug(
       request.cookies.get("_mystore_tenant")?.value
     )
-    if (cookieSlug) {
-      const cookieCheck = await resolveKnownTenantSlug(cookieSlug, request)
-      if (cookieCheck.exists) {
-        tenantSlug = cookieSlug
-      }
-    }
-    if (!tenantSlug) {
-      tenantSlug =
-        resolveTenantSlug([request.cookies.get("_mystore_tenant")?.value], knownTenants) ||
-        (await resolveFallbackActiveTenant())
+    if (cookieSlug && knownTenantSet.has(cookieSlug)) {
+      tenantSlug = cookieSlug
     }
   }
+  if (!tenantSlug) {
+    const configuredDefault = getConfiguredDefaultTenantSlug()
+    if (configuredDefault && knownTenantSet.has(configuredDefault)) {
+      tenantSlug = configuredDefault
+    }
+  }
+  if (!tenantSlug) {
+    // No explicit tenant, valid cookie, directory entry, or configured default:
+    // send legacy/unscoped paths to the landing page instead of guessing a store.
+    return NextResponse.redirect(new URL("/", request.url), { status: 307 })
+  }
+
+  const resolvedStoreDefaultCountry = directory?.get(
+    tenantSlug
+  )?.defaultCountryCode
 
   const previewParam = request.nextUrl.searchParams.get("preview")?.trim().toLowerCase()
   const previewTokenParam = request.nextUrl.searchParams.get("preview_token")?.trim()
 
   const requestHeaders = sanitizedRequestHeaders
-  if (tenantSlug) {
-    requestHeaders.set("x-mystore-tenant", tenantSlug)
-  }
+  requestHeaders.set("x-mystore-tenant", tenantSlug)
   if (previewParam === "draft") {
     requestHeaders.set("x-mystore-preview", "draft")
   }
@@ -324,7 +239,7 @@ export async function proxy(request: NextRequest) {
       : pathResolution.kind === "legacy" && pathResolution.countryCode
         ? pathResolution.countryCode
         : preferredCountry
-  const canonicalTenant = tenantSlug || DEFAULT_TENANT_SLUG
+  const canonicalTenant = tenantSlug
 
   if (pathResolution.kind === "tenant") {
     const hasNonCanonicalCase =
@@ -399,12 +314,10 @@ export async function proxy(request: NextRequest) {
       maxAge: 60 * 60 * 24,
     })
   }
-  if (tenantSlug) {
-    redirectRes.cookies.set("_mystore_tenant", tenantSlug, {
-      ...cookieFlags,
-      maxAge: 60 * 60 * 24 * 30,
-    })
-  }
+  redirectRes.cookies.set("_mystore_tenant", tenantSlug, {
+    ...cookieFlags,
+    maxAge: 60 * 60 * 24 * 30,
+  })
   return redirectRes
 }
 

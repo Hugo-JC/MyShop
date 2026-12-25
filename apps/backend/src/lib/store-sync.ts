@@ -14,6 +14,7 @@ import {
   invalidateCachePrefix,
 } from "./cache"
 import { notifyStorefrontRevalidate } from "./storefront-revalidate"
+import { PUBLIC_DIRECTORY_CACHE_KEYS } from "./store-directory"
 import {
   deriveUniqueStoreSlug,
   findDuplicateStoreName,
@@ -117,7 +118,7 @@ export async function invalidateStoreCaches(
     bumpCacheNamespaceVersion("admin-stores"),
     bumpCacheNamespaceVersion("catalog"),
     invalidateCachePrefix("mystore:tenant-resolve:"),
-    deleteCachedKey("myshop:store:public-directory"),
+    ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
     notifyStorefrontRevalidate({
       storeId,
       storeSlug,

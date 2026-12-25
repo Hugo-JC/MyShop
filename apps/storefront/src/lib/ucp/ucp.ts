@@ -19,7 +19,18 @@ export const UCP_CAPABILITIES = {
 
 export type CapabilityName = keyof typeof UCP_CAPABILITIES
 
-export type UcpResult = { status: number; body: Record<string, unknown> }
+export const UCP_CATALOG_SEARCH: CapabilityName =
+  "dev.ucp.shopping.catalog.search"
+export const UCP_CATALOG_LOOKUP: CapabilityName =
+  "dev.ucp.shopping.catalog.lookup"
+export const UCP_CART: CapabilityName = "dev.ucp.shopping.cart"
+export const UCP_CHECKOUT: CapabilityName = "dev.ucp.shopping.checkout"
+
+export type UcpResult = {
+  status: number
+  body: Record<string, unknown>
+  headers?: Record<string, string>
+}
 
 export const UCP_PRODUCT_FIELDS =
   "id,title,handle,description,thumbnail,*images,*options,*variants,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,*variants.calculated_price,*variants.options"
@@ -78,8 +89,11 @@ export const ucpError = (
     status
   )
 
-export const toResponse = ({ status, body }: UcpResult) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } })
+export const toResponse = ({ status, body, headers }: UcpResult) =>
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store", ...headers },
+  })
 
 export const readJsonBody = async (
   request: Request

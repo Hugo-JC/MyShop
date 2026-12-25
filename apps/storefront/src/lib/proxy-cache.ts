@@ -1,60 +1,39 @@
 import type { HttpTypes } from "@medusajs/types"
 
-export const STORE_LOOKUP_TTL_OK_MS = 10_000
-export const STORE_LOOKUP_TTL_MISS_MS = 3_000
+export const TENANT_DIRECTORY_TTL_MS = 60_000
 export const REGION_MAP_TTL_MS = 300_000
 
-export type CachedTenantCheck = {
-  exists: boolean
-  defaultCountryCode?: string
-  expiresAt: number
+export type CachedTenantEntry = {
+  defaultCountryCode: string
 }
 
-const tenantLookupCache = new Map<string, CachedTenantCheck>()
+const tenantDirectoryCache = {
+  entries: new Map<string, CachedTenantEntry>(),
+  expiresAt: 0,
+}
 
 const regionMapCache = {
   regionMap: new Map<string, HttpTypes.StoreRegion>(),
   regionMapUpdated: 0,
 }
 
-export function getCachedTenantCheck(
-  slug: string,
+export function getCachedTenantDirectory(
   now = Date.now()
-): { exists: boolean; defaultCountryCode?: string } | null {
-  const normalized = slug.trim().toLowerCase()
-  const cached = tenantLookupCache.get(normalized)
-  if (!cached) {
+): Map<string, CachedTenantEntry> | null {
+  if (tenantDirectoryCache.expiresAt <= now) {
     return null
   }
-  if (cached.expiresAt <= now) {
-    tenantLookupCache.delete(normalized)
-    return null
-  }
-  return {
-    exists: cached.exists,
-    defaultCountryCode: cached.defaultCountryCode,
-  }
+  return tenantDirectoryCache.entries
 }
 
-export function setCachedTenantCheck(
-  slug: string,
-  value: { exists: boolean; defaultCountryCode?: string },
-  now = Date.now()
+export function setCachedTenantDirectory(
+  entries: Map<string, CachedTenantEntry>,
+  options?: { now?: number; ttlMs?: number }
 ): void {
-  const normalized = slug.trim().toLowerCase()
-  if (tenantLookupCache.size > 500) {
-    for (const [key, entry] of tenantLookupCache.entries()) {
-      if (entry.expiresAt <= now) {
-        tenantLookupCache.delete(key)
-      }
-    }
-  }
-  tenantLookupCache.set(normalized, {
-    exists: value.exists,
-    defaultCountryCode: value.defaultCountryCode,
-    expiresAt:
-      now + (value.exists ? STORE_LOOKUP_TTL_OK_MS : STORE_LOOKUP_TTL_MISS_MS),
-  })
+  const now = options?.now ?? Date.now()
+  tenantDirectoryCache.entries = new Map(entries)
+  tenantDirectoryCache.expiresAt =
+    now + (options?.ttlMs ?? TENANT_DIRECTORY_TTL_MS)
 }
 
 export function getRegionMapCacheState() {
@@ -71,17 +50,12 @@ export function isRegionMapFresh(now = Date.now()): boolean {
 export function invalidateProxyCaches(options?: {
   storeSlug?: string
   purgeRegions?: boolean
-}): { purgedTenants: number; purgedRegions: boolean } {
-  let purgedTenants = 0
-  if (options?.storeSlug) {
-    const key = options.storeSlug.trim().toLowerCase()
-    if (tenantLookupCache.delete(key)) {
-      purgedTenants = 1
-    }
-  } else {
-    purgedTenants = tenantLookupCache.size
-    tenantLookupCache.clear()
-  }
+}): { purgedDirectory: boolean; purgedRegions: boolean } {
+  const purgedDirectory =
+    tenantDirectoryCache.expiresAt > 0 ||
+    tenantDirectoryCache.entries.size > 0
+  tenantDirectoryCache.entries = new Map()
+  tenantDirectoryCache.expiresAt = 0
 
   let purgedRegions = false
   if (options?.purgeRegions) {
@@ -90,5 +64,5 @@ export function invalidateProxyCaches(options?: {
     purgedRegions = true
   }
 
-  return { purgedTenants, purgedRegions }
+  return { purgedDirectory, purgedRegions }
 }

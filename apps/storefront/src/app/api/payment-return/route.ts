@@ -7,10 +7,7 @@ import {
   setCartId,
 } from "@lib/data/cookies"
 import { resolveTenantTheme } from "@lib/data/themes"
-import {
-  getConfiguredTenantSlugs,
-  normalizeTenantSlug,
-} from "@lib/tenant"
+import { normalizeTenantSlug } from "@lib/tenant"
 import { HttpTypes } from "@medusajs/types"
 import { unstable_rethrow } from "next/navigation"
 import { NextRequest, NextResponse } from "next/server"
@@ -29,14 +26,13 @@ export async function GET(req: NextRequest) {
     requestedTenant === null
       ? await getCurrentTenantSlug()
       : normalizeTenantSlug(requestedTenant)
-  if (
-    !tenantSlug ||
-    !getConfiguredTenantSlugs().includes(tenantSlug)
-  ) {
+  if (!tenantSlug) {
     return new NextResponse("Not Found", { status: 404 })
   }
-  const tenantTheme = await resolveTenantTheme({ tenant: tenantSlug })
-  if (tenantTheme.store.slug !== tenantSlug) {
+  const tenantTheme = await resolveTenantTheme({ tenant: tenantSlug }).catch(
+    () => null
+  )
+  if (!tenantTheme || tenantTheme.store.slug !== tenantSlug) {
     return new NextResponse("Not Found", { status: 404 })
   }
   const paymentIntent = searchParams.get("payment_intent")

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  RESERVED_STORE_SLUGS,
   findDuplicateStoreName,
+  isReservedTenantSlug,
+  normalizeTenantSlug,
   resolveTenantPath,
   slugifyStoreName,
   validateExplicitStoreSlug,
@@ -54,4 +57,25 @@ test("resolveTenantPath canonicalizes lowercase store routes and marks unknown r
     reason: "missing",
     requestedSlug: "capshop",
   })
+})
+
+test("every slug reserved by the shared rules list is rejected by the storefront", () => {
+  const countries = new Set(["dk", "ao"])
+  assert.ok(RESERVED_STORE_SLUGS.size > 50)
+
+  for (const slug of RESERVED_STORE_SLUGS) {
+    assert.equal(isReservedTenantSlug(slug), true)
+    assert.equal(normalizeTenantSlug(slug), null)
+    assert.equal(validateExplicitStoreSlug(slug).valid, false)
+    assert.notEqual(
+      resolveTenantPath([slug, "dk"], countries, [slug]).kind,
+      "tenant"
+    )
+  }
+})
+
+test("slugifyStoreName shares the backend fallback rules for empty and reserved names", () => {
+  assert.equal(slugifyStoreName(""), "loja-01")
+  assert.equal(slugifyStoreName("MyShop"), "loja-myshop")
+  assert.equal(validateExplicitStoreSlug("").valid, false)
 })

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-  getCachedTenantCheck,
+  TENANT_DIRECTORY_TTL_MS,
+  getCachedTenantDirectory,
   invalidateProxyCaches,
-  setCachedTenantCheck,
+  setCachedTenantDirectory,
 } from "../proxy-cache"
 import {
   classifyStoreResolutionError,
@@ -15,29 +16,28 @@ import { OBSIDIAN_NOIR_DEFAULT_SETTINGS } from "../theme-engine/themes/obsidian-
 import { validateMindshopTheme } from "../theme-engine/validator"
 import { STOREFRONT_MARKETPLACE_CATALOG } from "../theme-marketplace"
 
-test("proxy-cache stores, expires, and purges tenant lookups per store slug", () => {
+test("proxy-cache stores, expires, and invalidates the tenant directory", () => {
   invalidateProxyCaches({ purgeRegions: true })
 
-  setCachedTenantCheck(
-    "CapShop",
-    { exists: true, defaultCountryCode: "ao" },
-    1_000
+  setCachedTenantDirectory(
+    new Map([["capshop", { defaultCountryCode: "ao" }]]),
+    { now: 1_000 }
   )
-  assert.deepEqual(getCachedTenantCheck("capshop", 5_000), {
-    exists: true,
+  assert.deepEqual(getCachedTenantDirectory(5_000)?.get("capshop"), {
     defaultCountryCode: "ao",
   })
-  // Expires after STORE_LOOKUP_TTL_OK_MS (10s)
-  assert.equal(getCachedTenantCheck("capshop", 15_000), null)
-
-  setCachedTenantCheck(
-    "aurora-cove",
-    { exists: true, defaultCountryCode: "dk" },
-    20_000
+  assert.equal(
+    getCachedTenantDirectory(1_000 + TENANT_DIRECTORY_TTL_MS + 1),
+    null
   )
-  const purged = invalidateProxyCaches({ storeSlug: "aurora-cove" })
-  assert.equal(purged.purgedTenants, 1)
-  assert.equal(getCachedTenantCheck("aurora-cove", 21_000), null)
+
+  setCachedTenantDirectory(
+    new Map([["aurora-cove", { defaultCountryCode: "dk" }]]),
+    { now: 20_000 }
+  )
+  const purged = invalidateProxyCaches()
+  assert.equal(purged.purgedDirectory, true)
+  assert.equal(getCachedTenantDirectory(21_000), null)
 })
 
 test("classifyStoreResolutionError distinguishes 404/403 from 429/5xx transient outages", () => {

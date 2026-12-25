@@ -5,7 +5,8 @@
   "workspaces": [
     "apps/backend",
     "apps/storefront",
-    "apps/myshop"
+    "apps/myshop",
+    "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=apps/storefront",

@@ -11,6 +11,7 @@ import {
   invalidateCachePrefix,
 } from "../lib/cache"
 import { notifyStorefrontRevalidate } from "../lib/storefront-revalidate"
+import { PUBLIC_DIRECTORY_CACHE_KEYS } from "../lib/store-directory"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
 
@@ -42,7 +43,7 @@ const updateStoreStatusStep = createStep(
     await Promise.all([
       invalidateCachePrefix("mystore:tenant-resolve:"),
       invalidateCachePrefix(`mystore:theme:${existing.id}`),
-      deleteCachedKey("myshop:store:public-directory"),
+      ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
       bumpCacheNamespaceVersion("admin-stores"),
       notifyStorefrontRevalidate({
         storeSlug: existing.slug,
@@ -67,7 +68,7 @@ const updateStoreStatusStep = createStep(
     await Promise.all([
       invalidateCachePrefix("mystore:tenant-resolve:"),
       invalidateCachePrefix(`mystore:theme:${previous.id}`),
-      deleteCachedKey("myshop:store:public-directory"),
+      ...PUBLIC_DIRECTORY_CACHE_KEYS.map((key) => deleteCachedKey(key)),
       bumpCacheNamespaceVersion("admin-stores"),
     ])
   }
