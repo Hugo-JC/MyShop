@@ -92,7 +92,7 @@ export default function QuickCartButton({
         data-testid="quick-cart-button"
         data-status={status}
         data-expanded={isExpanded ? "true" : "false"}
-        className={`group/qcart absolute right-0 top-0 z-20 h-10 rounded-full bg-[#09090B] text-white hover:bg-[#18181B] shadow-sm inline-flex items-center overflow-hidden cursor-pointer select-none transition-[width,background-color,transform] duration-300 ease-out-expo active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09090B] focus-visible:ring-offset-2 ${
+        className={`group/qcart absolute right-0 top-0 z-20 h-10 rounded-[var(--ms-button-radius,9999px)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] inline-flex items-center overflow-hidden cursor-pointer select-none transition-[width,background-color,transform] duration-300 ease-out-expo active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-accent)] focus-visible:ring-offset-2 ${
           status === "idle"
             ? "w-10 hover:w-[134px] focus-visible:w-[134px] justify-start"
             : "w-10 justify-center"

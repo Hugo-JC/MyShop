@@ -2,6 +2,10 @@ import {
   FONT_PAIR_CONFIG,
   ThemeSettings,
 } from "@lib/theme-engine/contracts"
+import {
+  buildStyleProfileVars,
+  resolveStyleProfile,
+} from "@lib/theme-engine/style-profiles"
 import React from "react"
 
 type ThemeWrapperProps = {
@@ -67,7 +71,9 @@ export default function ThemeWrapper({
     ? "rgba(255, 255, 255, 0.26)"
     : "rgba(255, 255, 255, 0.18)"
 
+  const styleProfile = resolveStyleProfile(themeId)
   const cssVariables = {
+    ...buildStyleProfileVars(themeId, settings.tokens.border_radius_px),
     "--ms-bg-canvas": settings.tokens.bg_canvas,
     "--ms-bg-surface": settings.tokens.bg_surface,
     "--ms-bg-subtle": settings.tokens.bg_subtle,
@@ -108,6 +114,7 @@ export default function ThemeWrapper({
       style={cssVariables}
       data-mindshop-theme={`${themeId}@${themeVersion}`}
       data-mindshop-tenant={storeSlug}
+      data-ms-style={styleProfile.id}
       className="min-h-screen flex flex-col bg-[var(--ms-bg-canvas)] text-[var(--ms-fg-primary)] transition-colors duration-200"
     >
       {children}

@@ -58,21 +58,21 @@ export default async function ProductPreview({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5 pt-4 px-1.5 pb-1">
+        <div className="flex flex-col gap-1 pt-3.5">
           <div className="min-w-0 flex flex-col">
-            <span className="block text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--ms-fg-muted)] leading-tight truncate">
+            <span className="ms-eyebrow block text-[11px] font-medium text-[var(--ms-fg-muted)] leading-tight truncate">
               {eyebrowLabel}
             </span>
             <LocalizedClientLink
               href={`/products/${product.handle}`}
-              className="text-[15px] sm:text-base font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate mt-0.5 transition-colors duration-300"
+              className="text-[15px] font-medium tracking-[-0.01em] text-[var(--ms-fg-primary)] leading-snug truncate mt-1 underline-offset-4 decoration-[var(--ms-border-subtle)] group-hover:underline"
               data-testid="product-title"
             >
               {product.title}
             </LocalizedClientLink>
           </div>
 
-          <div className="flex items-center justify-between gap-3 min-h-[40px]">
+          <div className="flex items-center justify-between gap-3 min-h-[36px]">
             <div className="flex items-center gap-x-2 tabular-nums min-w-0">
               {cheapestPrice && (
                 <>

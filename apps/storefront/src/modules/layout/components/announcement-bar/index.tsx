@@ -1,4 +1,4 @@
-import { ArrowRightMini, SparklesMiniSolid } from "@medusajs/icons"
+import { ArrowRightMini } from "@medusajs/icons"
 import type {
   ElementStyleMap,
   ThemeSettings,
@@ -27,30 +27,23 @@ export default function AnnouncementBar({
   return (
     <div
       data-testid="mindshop-announcement-bar"
-      className="w-full py-2 px-4 bg-[var(--ms-announcement-bg)] text-[var(--ms-announcement-fg)] text-[11px] font-medium tracking-normal"
+      className="ms-eyebrow w-full py-2.5 px-4 bg-[var(--ms-announcement-bg)] text-[var(--ms-announcement-fg)] text-[11.5px] font-medium"
     >
       <div className="content-container flex items-center justify-center">
         {(() => {
-          const badgeStyle = {
-            backgroundColor:
-              "var(--ms-announcement-badge-bg, rgba(255, 255, 255, 0.16))",
-            color: "var(--ms-announcement-badge-fg, var(--ms-announcement-fg))",
-            border:
-              "1px solid var(--ms-announcement-badge-border, rgba(255, 255, 255, 0.24))",
-            ...elementButtonStyle(elements, "announcement.badge"),
-          }
+          const badgeStyle = elementButtonStyle(elements, "announcement.badge")
           const textStyle = elementTextStyle(elements, "announcement.text")
           const inner = (
             <>
-              {announcement.badge ? (
-                <span
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold"
-                  style={badgeStyle}
-                >
-                  {announcement.badge}
-                </span>
-              ) : (
-                <SparklesMiniSolid className="w-3.5 h-3.5 shrink-0 opacity-85" />
+              {announcement.badge && (
+                <>
+                  <span className="shrink-0 font-semibold" style={badgeStyle}>
+                    {announcement.badge}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 opacity-40">
+                    ·
+                  </span>
+                </>
               )}
               <span className="truncate" style={textStyle}>
                 {announcement.text}

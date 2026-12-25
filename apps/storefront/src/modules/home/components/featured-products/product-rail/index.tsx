@@ -43,21 +43,21 @@ export default function ProductRail({
   const resolvedColumns = columns ?? (layout === "grid-2" ? 2 : 3)
   const gridClasses =
     resolvedColumns === 4
-      ? "grid grid-cols-1 gap-6 sm:grid-cols-2 small:grid-cols-4 lg:gap-7"
+      ? "grid grid-cols-2 gap-x-4 gap-y-10 small:grid-cols-4 lg:gap-x-6"
       : resolvedColumns === 2
-        ? "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:gap-7"
-        : "grid grid-cols-1 gap-6 sm:grid-cols-2 small:grid-cols-3 lg:gap-7"
+        ? "grid grid-cols-2 gap-x-4 gap-y-10 lg:gap-x-6"
+        : "grid grid-cols-2 gap-x-4 gap-y-10 small:grid-cols-3 lg:gap-x-6"
 
   return (
     <div
       className="content-container"
       style={{ paddingBlock: "var(--ms-section-y, 56px)" }}
     >
-      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="flex flex-col gap-1.5">
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-2">
           {eyebrow && (
             <span
-              className="text-xs font-medium text-[var(--ms-fg-muted)]"
+              className="ms-eyebrow text-xs font-medium text-[var(--ms-fg-muted)]"
               style={elementTextStyle(elements, "catalog.eyebrow")}
             >
               {eyebrow}
@@ -73,7 +73,7 @@ export default function ProductRail({
           )}
           <Heading
             level="h3"
-            className="text-2xl font-semibold tracking-tight text-[var(--ms-fg-primary)] sm:text-[28px]"
+            className="ms-heading text-[28px] text-[var(--ms-fg-primary)] sm:text-[34px]"
             style={elementTextStyle(elements, "catalog.title")}
           >
             {title}
