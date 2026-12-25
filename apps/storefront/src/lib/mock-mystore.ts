@@ -687,7 +687,6 @@ function recalculateCart(cart: HttpTypes.StoreCart): HttpTypes.StoreCart {
     subtotal: itemSubtotal,
     shipping_subtotal: shippingSubtotal,
     shipping_total: shippingSubtotal,
-    discount_subtotal: discountSubtotal,
     discount_total: discountSubtotal,
     tax_total: taxTotal,
     total,
@@ -866,6 +865,9 @@ function runMyStoreSearchQuery(queryObj: Record<string, unknown>) {
 }
 
 export function shouldUseMockMyStore(): boolean {
+  if (process.env.NODE_ENV === "production") {
+    return false
+  }
   return (
     !process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
     !process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -1220,7 +1222,7 @@ export async function mockMyStoreFetch<T>(
         subtotal: cart.subtotal,
         item_subtotal: cart.item_subtotal,
         shipping_subtotal: cart.shipping_subtotal,
-        discount_subtotal: cart.discount_subtotal,
+        discount_total: cart.discount_total,
         tax_total: cart.tax_total,
         items: cart.items,
         shipping_address: cart.shipping_address,

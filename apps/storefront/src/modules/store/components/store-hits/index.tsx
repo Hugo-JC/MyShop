@@ -8,7 +8,6 @@ import useSearchSettled from "@lib/hooks/use-search-settled"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { ProductCard, Text } from "@modules/common/components/ui"
 import FavoriteButton from "@modules/products/components/favorite-button"
-import QuickCartButton from "@modules/products/components/quick-cart-button"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
@@ -115,10 +114,6 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
                           <HitPrice hit={hit} currencyCode={currencyCode} />
                         </div>
 
-                        <QuickCartButton
-                          productHandle={hit.handle}
-                          productTitle={hit.title || "Produto"}
-                        />
                       </div>
                     </div>
                   </ProductCard>

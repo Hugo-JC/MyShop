@@ -1,6 +1,7 @@
 "use client"
 
-import type { Hit as HitType, SearchClient } from "instantsearch.js"
+import type { Hit as HitType } from "instantsearch.js"
+import type { ComponentProps } from "react"
 import {
   Configure,
   InstantSearch,
@@ -22,7 +23,6 @@ import SmartImage from "@modules/common/components/smart-image"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import { ProductCard } from "@modules/common/components/ui"
 import FavoriteButton from "@modules/products/components/favorite-button"
-import QuickCartButton from "@modules/products/components/quick-cart-button"
 
 type IndexedProductHit = HitType<{
   id: string
@@ -236,10 +236,6 @@ function StoreProductResults({ currencyCode }: { currencyCode: string }) {
                           <span />
                         )}
 
-                        <QuickCartButton
-                          productHandle={hit.handle}
-                          productTitle={hit.title}
-                        />
                       </div>
                     </div>
                   </ProductCard>
@@ -284,7 +280,11 @@ export default function StoreTemplate({
     >
       <InstantSearch
         indexName={PRODUCT_INDEX_NAME}
-        searchClient={searchClient as unknown as SearchClient}
+        searchClient={
+          searchClient as unknown as ComponentProps<
+            typeof InstantSearch
+          >["searchClient"]
+        }
         future={{ preserveSharedStateOnUnmount: true }}
       >
         <Configure hitsPerPage={12} />

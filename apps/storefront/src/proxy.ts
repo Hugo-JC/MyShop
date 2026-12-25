@@ -1,4 +1,6 @@
+import { getRequiredSecret } from "@lib/env"
 import { MOCK_REGIONS } from "@lib/mock-mystore"
+import { stripInternalHeaders } from "@lib/request-headers"
 import {
   getCachedTenantCheck,
   getRegionMapCacheState,
@@ -21,13 +23,11 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL?.replace(
 )
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
 const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
-const SSR_SECRET =
-  process.env.MYSHOP_SSR_SECRET?.trim() || "mystore-dev-ssr-secret-change-me"
 
 function buildBackendProxyHeaders(request?: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {
     "x-publishable-api-key": PUBLISHABLE_API_KEY || "",
-    "x-mystore-ssr-auth": SSR_SECRET,
+    "x-mystore-ssr-auth": getRequiredSecret("MYSHOP_SSR_SECRET"),
   }
   const clientIp =
     request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -182,8 +182,10 @@ function rewriteStoreNotFound(
  * and fail-closed unknown store handling.
  */
 export async function proxy(request: NextRequest) {
+  const sanitizedRequestHeaders = stripInternalHeaders(request.headers)
+
   if (request.nextUrl.pathname.includes(".")) {
-    return NextResponse.next()
+    return NextResponse.next({ request: { headers: sanitizedRequestHeaders } })
   }
 
   const segments = request.nextUrl.pathname.split("/").filter(Boolean)
@@ -196,7 +198,7 @@ export async function proxy(request: NextRequest) {
       (segments[0].toLowerCase() === "lndpage" ||
         segments[0].toLowerCase() === "loja-nao-encontrada"))
   ) {
-    return NextResponse.next()
+    return NextResponse.next({ request: { headers: sanitizedRequestHeaders } })
   }
 
   const cacheIdCookie =
@@ -229,7 +231,7 @@ export async function proxy(request: NextRequest) {
   )
 
   if (pathResolution.kind === "root" || pathResolution.kind === "landing" || pathResolution.kind === "store-not-found-page") {
-    return NextResponse.next()
+    return NextResponse.next({ request: { headers: sanitizedRequestHeaders } })
   }
 
   if (pathResolution.kind === "not-found") {
@@ -286,7 +288,7 @@ export async function proxy(request: NextRequest) {
   const previewParam = request.nextUrl.searchParams.get("preview")?.trim().toLowerCase()
   const previewTokenParam = request.nextUrl.searchParams.get("preview_token")?.trim()
 
-  const requestHeaders = new Headers(request.headers)
+  const requestHeaders = sanitizedRequestHeaders
   if (tenantSlug) {
     requestHeaders.set("x-mystore-tenant", tenantSlug)
   }

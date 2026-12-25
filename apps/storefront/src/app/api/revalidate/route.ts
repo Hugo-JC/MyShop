@@ -1,12 +1,11 @@
 import crypto from "crypto"
+import { getRequiredSecret } from "@lib/env"
 import { invalidateProxyCaches } from "@lib/proxy-cache"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { NextRequest, NextResponse } from "next/server"
 
 function verifyBearerSecret(authHeader: string | null): boolean {
-  const expected =
-    process.env.REVALIDATE_SECRET?.trim() ||
-    "mystore-dev-revalidate-secret-change-me"
+  const expected = getRequiredSecret("REVALIDATE_SECRET")
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return false
   }
