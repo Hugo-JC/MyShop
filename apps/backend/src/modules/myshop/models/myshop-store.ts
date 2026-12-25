@@ -9,6 +9,10 @@ const MyshopStore = model.define("myshop_store", {
   medusa_store_id: model.text().nullable(),
   sales_channel_id: model.text().nullable(),
   default_country_code: model.text().default("dk"),
+  // Admin user (Medusa `user.id`) that owns the store. Nullable only for
+  // legacy rows created before ownership existed; see
+  // migration-scripts/assign-store-owners.ts.
+  owner_user_id: model.text().nullable(),
 })
 
 export default MyshopStore

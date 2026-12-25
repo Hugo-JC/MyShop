@@ -11,6 +11,7 @@ import { MCP_MODULE } from "../../../../../modules/mcp"
 import McpModuleService from "../../../../../modules/mcp/service"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import { getAdminActorId } from "../../../../../lib/store-ownership"
 
 const ALLOWED_STATUSES = new Set([
   "pending",
@@ -56,7 +57,8 @@ export async function GET(
       take,
       order: { created_at: "DESC" },
     }),
-    myshopService.listMyshopStores({}, { take: 200 }),
+    myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200 }),
   ])
 
   const storeMap = new Map(stores.map((s) => [s.id, s]))

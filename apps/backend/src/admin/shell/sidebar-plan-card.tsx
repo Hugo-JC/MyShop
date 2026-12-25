@@ -14,6 +14,7 @@ import {
   Store,
   Sun,
   UserCircle,
+  Users,
 } from "../components/icons"
 import { readActiveStoreId, subscribeActiveStoreChange } from "../lib/active-store"
 
@@ -220,6 +221,15 @@ export const SidebarPlanCard = ({ showPlan = true }: { showPlan?: boolean }) => 
           >
             <UserCircle aria-hidden="true" />
             Definições do perfil
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="myshop-account-menu__item"
+            onClick={() => go("/app/settings/accounts")}
+          >
+            <Users aria-hidden="true" />
+            Gerir contas
           </button>
 
           <div className="myshop-account-menu__divider" role="separator" />

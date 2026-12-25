@@ -27,6 +27,7 @@ import { MCP_MODULE } from "../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../modules/mcp/service"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../modules/myshop/service"
+import { getAdminActorId } from "../../../../../../lib/store-ownership"
 
 const ConsentQuerySchema = z.object({
   client_id: z.string().trim().min(1).max(300),
@@ -145,7 +146,8 @@ export async function GET(
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
 
   const [stores, auths] = await Promise.all([
-    myshopService.listMyshopStores({}, { take: 200, order: { name: "ASC" } }),
+    myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200, order: { name: "ASC" } }),
     mcpService.listMcpStoreAuthorizations({ enabled: true }, { take: 200 }),
   ])
 

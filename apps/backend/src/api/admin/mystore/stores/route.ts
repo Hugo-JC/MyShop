@@ -8,6 +8,7 @@ import {
   setCachedJson,
 } from "../../../../lib/cache"
 import { clampPagination } from "../../../../lib/catalog-cache"
+import { getAdminActorId } from "../../../../lib/store-ownership"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import provisionMyshopStoreWorkflow from "../../../../workflows/provision-myshop-store"
@@ -41,10 +42,15 @@ export async function GET(
   const includeInstallation = query.include_installation !== "false"
 
   const normalizedSlug = slug ? slug.toLowerCase() : null
+  const ownerUserId = getAdminActorId(req)
+  if (!ownerUserId) {
+    return res.status(401).json({ message: "Sessão inválida." })
+  }
   const cacheVersion = await getCacheNamespaceVersion("admin-stores")
   const cacheKey = [
     "mystore:admin:stores",
     `v${cacheVersion}`,
+    `owner:${ownerUserId}`,
     status ?? "all",
     normalizedSlug ?? "all",
     String(limit),
@@ -64,7 +70,7 @@ export async function GET(
     return res.status(200).json(cached)
   }
 
-  const storeFilters: Record<string, string> = {}
+  const storeFilters: Record<string, string> = { owner_user_id: ownerUserId }
   if (status) {
     storeFilters.status = status
   }
@@ -144,9 +150,24 @@ export async function POST(
   req: AuthenticatedMedusaRequest<ProvisionStoreSchema>,
   res: MedusaResponse
 ) {
+  const ownerUserId = getAdminActorId(req)
+  if (!ownerUserId) {
+    return res.status(401).json({ message: "Sessão inválida." })
+  }
+
   const { result } = await provisionMyshopStoreWorkflow(req.scope).run({
     input: req.validatedBody,
   })
+
+  const created = (result as { store?: { id?: string } })?.store
+  if (created?.id) {
+    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+    await myshopService.updateMyshopStores({
+      id: created.id,
+      owner_user_id: ownerUserId,
+    })
+    ;(created as Record<string, unknown>).owner_user_id = ownerUserId
+  }
 
   return res.status(200).json(result)
 }
