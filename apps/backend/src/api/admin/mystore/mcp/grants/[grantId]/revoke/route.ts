@@ -7,6 +7,7 @@ import { recordMcpAudit } from "../../../../../../../lib/mcp/audit"
 import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
 import { MCP_MODULE } from "../../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../../modules/mcp/service"
+import { getAdminActorId } from "../../../../../../../lib/store-ownership"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
@@ -20,12 +21,18 @@ export async function POST(
   }
 
   const grantId = req.params.grantId
-  const actorId = req.auth_context?.actor_id || "admin"
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
   const existing = await mcpService
     .retrieveMcpClientGrant(grantId)
     .catch(() => null)
   if (!existing) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ligacao MCP nao encontrada.")
+  }
+  if (existing.owner_user_id !== actorId) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ligacao MCP nao encontrada.")
   }
 

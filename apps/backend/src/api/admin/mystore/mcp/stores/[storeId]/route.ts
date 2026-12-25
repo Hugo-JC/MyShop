@@ -145,7 +145,7 @@ export async function DELETE(
 
   // Clear active_store_id from any grant pointing at this removed store.
   const grants = await mcpService.listMcpClientGrants(
-    { active_store_id: storeId },
+    { owner_user_id: actorId, active_store_id: storeId },
     { take: 200 }
   )
   for (const grant of grants) {

@@ -23,9 +23,16 @@ export async function GET(
 
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    return res.status(401).json({ message: "Sessao invalida." })
+  }
 
   const [grants, clients, stores] = await Promise.all([
-    mcpService.listMcpClientGrants({}, { take: 100, order: { created_at: "DESC" } }),
+    mcpService.listMcpClientGrants(
+      { owner_user_id: actorId },
+      { take: 100, order: { created_at: "DESC" } }
+    ),
     mcpService.listMcpOauthClients({}, { take: 200 }),
     myshopService.listMyshopStores(
     { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200 }),

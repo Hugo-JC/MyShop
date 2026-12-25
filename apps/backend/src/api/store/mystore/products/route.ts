@@ -30,12 +30,27 @@ const CATALOG_CACHE_TTL_SECONDS = 60
 const REGION_CURRENCY_TTL_SECONDS = 300
 const PRICE_SORT_SCAN_WINDOW = 250
 
+function isExclusiveToSalesChannel(
+  row: unknown,
+  salesChannelId: string
+): boolean {
+  const channels = (row as {
+    sales_channels?: Array<{ id?: string | null }> | null
+  })?.sales_channels
+  return (
+    Array.isArray(channels) &&
+    channels.length === 1 &&
+    channels[0]?.id === salesChannelId
+  )
+}
+
 const BASE_PRODUCT_FIELDS = [
   "id",
   "title",
   "subtitle",
   "handle",
   "thumbnail",
+  "sales_channels.id",
   "status",
   "created_at",
   "categories.id",
@@ -122,7 +137,9 @@ export async function GET(
   let tenant = (req as TenantScopedRequest).myshop_tenant ?? null
   if (!tenant && validated.tenant) {
     const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-    const resolved = await resolveTenantBySlug(myshopService, validated.tenant)
+    const resolved = await resolveTenantBySlug(myshopService, validated.tenant, {
+      scope: req.scope,
+    })
     if (!resolved.ok) {
       throw new MedusaError(
         resolved.status === "suspended"
@@ -263,9 +280,9 @@ export async function GET(
       },
     })
 
-    const mapped = (data ?? []).map((row) =>
-      summarizeProductRow(row, currencyCode)
-    )
+    const mapped = (data ?? [])
+      .filter((row) => isExclusiveToSalesChannel(row, salesChannelId))
+      .map((row) => summarizeProductRow(row, currencyCode))
     const sorted = sortCatalogSummaries(mapped, sort)
     summarized = sorted.slice(offset, offset + limit)
     totalCount =
@@ -292,9 +309,9 @@ export async function GET(
       },
     })
 
-    summarized = (data ?? []).map((row) =>
-      summarizeProductRow(row, currencyCode)
-    )
+    summarized = (data ?? [])
+      .filter((row) => isExclusiveToSalesChannel(row, salesChannelId))
+      .map((row) => summarizeProductRow(row, currencyCode))
     totalCount =
       typeof metadata?.count === "number" ? metadata.count : summarized.length
   }

@@ -262,7 +262,11 @@ export function resolveTenantPath(
   if (secondIsCountry) {
     return {
       kind: "not-found",
-      reason: tenantSlug ? "missing" : "invalid",
+      reason: isReservedTenantSlug(first)
+        ? "reserved"
+        : tenantSlug
+          ? "missing"
+          : "invalid",
       requestedSlug: first,
     }
   }

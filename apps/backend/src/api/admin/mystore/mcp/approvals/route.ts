@@ -2,6 +2,7 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
 import {
   MCP_RISK_LABELS_PT,
@@ -51,6 +52,10 @@ export async function GET(
 
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
 
   const [actions, stores] = await Promise.all([
     mcpService.listMcpPendingActions(filters, {
@@ -58,15 +63,23 @@ export async function GET(
       order: { created_at: "DESC" },
     }),
     myshopService.listMyshopStores(
-    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200 }),
+    { owner_user_id: actorId },
+    { take: 10_000 }
+    ),
   ])
 
   const storeMap = new Map(stores.map((s) => [s.id, s]))
+  const ownedActions = actions.filter(
+    (action) =>
+      action.requested_by_user_id === actorId &&
+      action.store_id &&
+      storeMap.has(action.store_id)
+  )
   const now = new Date()
   let pendingCount = 0
 
   const enriched = await Promise.all(
-    actions.map(async (action) => {
+    ownedActions.map(async (action) => {
       let effectiveStatus = action.status
       const isExpired = new Date(action.expires_at) <= now
       if (action.status === "pending" && isExpired) {

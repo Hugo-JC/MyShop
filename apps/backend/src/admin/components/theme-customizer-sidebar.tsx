@@ -1,5 +1,5 @@
 import { toast } from "@medusajs/ui"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import {
   CheckCircle2,
   Eye,
@@ -148,6 +148,8 @@ export const ThemeCustomizerSidebar = ({
 }: ThemeCustomizerSidebarProps) => {
   const [uploadingTarget, setUploadingTarget] = useState<"logo" | "hero" | "editorial" | null>(null)
   const [openPanel, setOpenPanel] = useState<string | null>(mode === "palette" ? "palette" : "brand")
+  const storeSlugRef = useRef(storeSlug)
+  storeSlugRef.current = storeSlug
 
   const set = <K extends keyof ThemeSettingsShape>(key: K, patch: Partial<ThemeSettingsShape[K]>) =>
     onChange({ ...settings, [key]: { ...settings[key], ...patch } })
@@ -156,6 +158,11 @@ export const ThemeCustomizerSidebar = ({
 
   const handleUploadAsset = async (target: "logo" | "hero" | "editorial", file: File | null) => {
     if (!file) return
+    if (!storeSlug) {
+      toast.error("Selecione uma loja antes de enviar imagens.")
+      return
+    }
+    const uploadStoreSlug = storeSlug
     setUploadingTarget(target)
     try {
       const preset = target === "logo" ? "logo" : "banner"
@@ -168,10 +175,14 @@ export const ThemeCustomizerSidebar = ({
           filename: optimized.name,
           mime_type: optimized.type || "image/webp",
           content_base64: dataUrl,
-          store_slug: storeSlug || "shared",
+          store_slug: uploadStoreSlug,
           folder,
         },
       })
+      if (storeSlugRef.current !== uploadStoreSlug) {
+        toast.error("A loja mudou durante o envio; a imagem não foi aplicada.")
+        return
+      }
       if (target === "logo") set("brand", { logo_url: res.url })
       else if (target === "hero") set("hero", { image_url: res.url })
       else set("editorial", { image_url: res.url })

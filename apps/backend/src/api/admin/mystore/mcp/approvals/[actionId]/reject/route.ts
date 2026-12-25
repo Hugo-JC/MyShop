@@ -8,6 +8,9 @@ import { recordMcpAudit } from "../../../../../../../lib/mcp/audit"
 import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
 import { MCP_MODULE } from "../../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../../modules/mcp/service"
+import { getAdminActorId } from "../../../../../../../lib/store-ownership"
+import { MYSHOP_MODULE } from "../../../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../../../modules/myshop/service"
 
 const RejectSchema = z
   .object({
@@ -29,7 +32,10 @@ export async function POST(
   const parsed = RejectSchema.safeParse(req.body)
   const reason = parsed.success ? parsed.data?.reason : undefined
   const actionId = req.params.actionId
-  const actorId = req.auth_context?.actor_id || "admin"
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
 
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
   const action = await mcpService
@@ -37,6 +43,23 @@ export async function POST(
     .catch(() => null)
 
   if (!action) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "Pedido de aprovacao nao encontrado."
+    )
+  }
+  if (!action.store_id || action.requested_by_user_id !== actorId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "Pedido de aprovacao nao encontrado."
+    )
+  }
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { id: action.store_id, owner_user_id: actorId },
+    { select: ["id", "owner_user_id"], take: 1 }
+  )
+  if (!store || store.owner_user_id !== actorId) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       "Pedido de aprovacao nao encontrado."

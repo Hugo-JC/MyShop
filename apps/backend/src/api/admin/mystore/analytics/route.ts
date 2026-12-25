@@ -11,6 +11,7 @@ import {
 } from "../../../../lib/admin-analytics"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import { resolveTenantBySlug } from "../../../../lib/tenant-resolution"
 import type { AnalyticsQuerySchema } from "../middlewares"
 import { getAdminActorId } from "../../../../lib/store-ownership"
 
@@ -76,6 +77,34 @@ export async function GET(
     })
   }
 
+  const tenantChecks = await Promise.all(
+    stores.map((store) =>
+      resolveTenantBySlug(myshopService, store.slug, {
+        allowSuspended: true,
+        scope: req.scope,
+      })
+    )
+  )
+  if (
+    tenantChecks.some(
+      (tenant, index) => !tenant.ok || tenant.store.id !== stores[index].id
+    )
+  ) {
+    return res.status(409).json({
+      type: "store_channel_conflict",
+      message:
+        "Uma ou mais lojas precisam de um canal de vendas exclusivo antes de consultar os dados.",
+    })
+  }
+
+  const salesChannelIds = Array.from(
+    new Set(
+      stores
+        .map((store) => store.sales_channel_id)
+        .filter((id): id is string => Boolean(id))
+    )
+  )
+
   const now = new Date()
   const { previousStart, currentEnd } = getAnalyticsDateWindow(range, now)
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as QueryGraph
@@ -94,13 +123,14 @@ export async function GET(
     },
   }
 
-  let shouldQueryOrders = true
-  if (selectedStore) {
-    if (!selectedStore.sales_channel_id) {
-      shouldQueryOrders = false
-    } else {
-      orderFilters.sales_channel_id = selectedStore.sales_channel_id
-    }
+  const selectedChannelIds = selectedStore
+    ? selectedStore.sales_channel_id
+      ? [selectedStore.sales_channel_id]
+      : []
+    : salesChannelIds
+  const shouldQueryOrders = selectedChannelIds.length > 0
+  if (shouldQueryOrders) {
+    orderFilters.sales_channel_id = selectedChannelIds
   }
 
   const collectedOrders: AnalyticsOrderInput[] = []

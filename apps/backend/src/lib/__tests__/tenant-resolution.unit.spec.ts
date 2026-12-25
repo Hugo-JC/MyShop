@@ -7,6 +7,12 @@ import {
   resolveTenantPath,
   resolveTenantSlug,
 } from "../../../../storefront/src/lib/tenant"
+import MyshopModuleService from "../../modules/myshop/service"
+
+jest.mock("../cache", () => ({
+  getCachedJson: jest.fn().mockResolvedValue(null),
+  setCachedJson: jest.fn().mockResolvedValue(undefined),
+}))
 
 describe("resolveTenantContext", () => {
   const activeStore = {
@@ -16,8 +22,13 @@ describe("resolveTenantContext", () => {
     status: "active",
     sales_channel_id: "sc_1",
     primary_domain: "aurora.example",
+    medusa_store_id: null,
+    default_country_code: "dk",
   }
   const listMyshopStores = jest.fn()
+  const myshopService = {
+    listMyshopStores,
+  } as unknown as MyshopModuleService
   const scope = {
     resolve: <T>(name: string) =>
       (name === ContainerRegistrationKeys.QUERY
@@ -29,10 +40,29 @@ describe("resolveTenantContext", () => {
   beforeEach(() => {
     listMyshopStores.mockReset()
     graph.mockReset()
-    graph.mockResolvedValue({
-      data: [
-        { id: activeStore.id, sales_channel: [{ id: activeStore.sales_channel_id }] },
-      ],
+    graph.mockImplementation(async ({ entity }: { entity: string }) => {
+      if (entity === "myshop_store") {
+        return {
+          data: [
+            {
+              id: activeStore.id,
+              sales_channel: [{ id: activeStore.sales_channel_id }],
+            },
+          ],
+        }
+      }
+      if (entity === "sales_channel") {
+        return {
+          data: [
+            {
+              id: activeStore.sales_channel_id,
+              description:
+                "Dedicated sales channel for MyShop tenant aurora-cove",
+            },
+          ],
+        }
+      }
+      return { data: [] }
     })
   })
 
@@ -40,10 +70,15 @@ describe("resolveTenantContext", () => {
     listMyshopStores.mockResolvedValue([activeStore])
 
     await expect(
-      resolveTenantContext(scope, null, {
-        "x-mystore-tenant": "  AURORA-COVE ",
+      resolveTenantContext(myshopService, {
+        headerSlug: "  AURORA-COVE ",
+        scope,
       })
-    ).resolves.toEqual(activeStore)
+    ).resolves.toMatchObject({
+      ok: true,
+      status: "active",
+      store: activeStore,
+    })
     expect(listMyshopStores).toHaveBeenCalledWith(
       { slug: "aurora-cove" },
       expect.objectContaining({ take: 1 })
@@ -54,19 +89,27 @@ describe("resolveTenantContext", () => {
     listMyshopStores.mockResolvedValue([activeStore])
 
     await expect(
-      resolveTenantContext(scope, "other-tenant", {
-        "x-mystore-tenant": "aurora-cove",
+      resolveTenantContext(myshopService, {
+        slug: "other-tenant",
+        headerSlug: "aurora-cove",
+        scope,
       })
-    ).rejects.toThrow("Tenant solicitado nao corresponde ao contexto do pedido")
+    ).resolves.toMatchObject({
+      ok: false,
+      status: "invalid_slug",
+      message: expect.stringContaining(
+        "Tenant solicitado nao corresponde ao contexto do pedido"
+      ),
+    })
   })
 
   it("rejects malformed tenant slugs before querying stores", async () => {
     await expect(
-      resolveTenantContext(scope, "../aurora", {})
-    ).rejects.toThrow("Identificador da loja invalido")
-    await expect(resolveTenantContext(scope, "api", {})).rejects.toThrow(
-      "Identificador da loja invalido"
-    )
+      resolveTenantContext(myshopService, { slug: "../aurora", scope })
+    ).resolves.toMatchObject({ ok: false, status: "invalid_slug" })
+    await expect(
+      resolveTenantContext(myshopService, { slug: "api", scope })
+    ).resolves.toMatchObject({ ok: false, status: "reserved_slug" })
     for (const reservedSlug of [
       "admin",
       "login",
@@ -78,27 +121,27 @@ describe("resolveTenantContext", () => {
       "settings",
     ]) {
       await expect(
-        resolveTenantContext(scope, reservedSlug, {})
-      ).rejects.toThrow("Identificador da loja invalido")
+        resolveTenantContext(myshopService, { slug: reservedSlug, scope })
+      ).resolves.toMatchObject({ ok: false, status: "reserved_slug" })
     }
-    await expect(resolveTenantContext(scope, "", {})).rejects.toThrow(
-      "Identificador da loja invalido"
-    )
+    await expect(
+      resolveTenantContext(myshopService, { slug: "", scope })
+    ).resolves.toMatchObject({ ok: false, status: "not_found" })
     expect(listMyshopStores).not.toHaveBeenCalled()
   })
 
   it("fails closed for missing or inactive tenants", async () => {
     listMyshopStores.mockResolvedValue([])
     await expect(
-      resolveTenantContext(scope, "unknown-tenant", {})
-    ).rejects.toThrow("Loja nao encontrada ou suspensa")
+      resolveTenantContext(myshopService, { slug: "unknown-tenant", scope })
+    ).resolves.toMatchObject({ ok: false, status: "not_found" })
 
     listMyshopStores.mockResolvedValue([
       { ...activeStore, status: "suspended" },
     ])
     await expect(
-      resolveTenantContext(scope, "aurora-cove", {})
-    ).rejects.toThrow("Loja nao encontrada ou suspensa")
+      resolveTenantContext(myshopService, { slug: "aurora-cove", scope })
+    ).resolves.toMatchObject({ ok: false, status: "suspended" })
   })
 
   it("fails closed when the stored sales channel is not linked to the store", async () => {
@@ -108,8 +151,12 @@ describe("resolveTenantContext", () => {
     })
 
     await expect(
-      resolveTenantContext(scope, "aurora-cove", {})
-    ).rejects.toThrow("Canal de vendas nao associado a esta loja")
+      resolveTenantContext(myshopService, { slug: "aurora-cove", scope })
+    ).resolves.toMatchObject({
+      ok: false,
+      status: "channel_conflict",
+      message: expect.stringContaining("Canal de vendas nao associado a esta loja"),
+    })
   })
 
   it("fails closed if a sales channel is assigned to multiple tenants", async () => {
@@ -118,8 +165,41 @@ describe("resolveTenantContext", () => {
       .mockResolvedValueOnce([activeStore, { ...activeStore, id: "store_2" }])
 
     await expect(
-      resolveTenantContext(scope, "aurora-cove", {})
-    ).rejects.toThrow("Canal de vendas associado a mais de uma loja")
+      resolveTenantContext(myshopService, { slug: "aurora-cove", scope })
+    ).resolves.toMatchObject({
+      ok: false,
+      status: "channel_conflict",
+      message: expect.stringContaining(
+        "Canal de vendas associado a mais de uma loja"
+      ),
+    })
+  })
+
+  it("fails closed when a store is linked to a non-dedicated global channel", async () => {
+    listMyshopStores.mockResolvedValue([activeStore])
+    graph.mockImplementation(async ({ entity }: { entity: string }) => {
+      if (entity === "myshop_store") {
+        return {
+          data: [
+            { id: activeStore.id, sales_channel: [{ id: activeStore.sales_channel_id }] },
+          ],
+        }
+      }
+      if (entity === "sales_channel") {
+        return {
+          data: [{ id: activeStore.sales_channel_id, name: "Default Sales Channel" }],
+        }
+      }
+      return { data: [] }
+    })
+
+    await expect(
+      resolveTenantContext(myshopService, { slug: "aurora-cove", scope })
+    ).resolves.toMatchObject({
+      ok: false,
+      status: "channel_conflict",
+      message: expect.stringContaining("Canal de vendas nao e exclusivo desta loja"),
+    })
   })
 
   it("distinguishes canonical, legacy, reserved, and unknown tenant paths", () => {

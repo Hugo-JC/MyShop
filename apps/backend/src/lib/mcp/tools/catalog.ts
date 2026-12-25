@@ -57,7 +57,9 @@ async function assertProductBelongsToStore(
   if (!product) {
     return { ok: false as const, code: MCP_ERROR_CODES.NOT_FOUND, message: "Produto nao encontrado." }
   }
-  const belongs = (product.sales_channels ?? []).some((sc) => sc?.id === salesChannelId)
+  const channels = product.sales_channels ?? []
+  const belongs =
+    channels.length === 1 && channels[0]?.id === salesChannelId
   if (!belongs) {
     return {
       ok: false as const,
@@ -117,6 +119,7 @@ export function registerCatalogTools(server: McpServer, env: McpToolEnv) {
               "status",
               "thumbnail",
               "created_at",
+              "sales_channels.id",
               "variants.id",
               "variants.title",
               "variants.sku",
@@ -130,10 +133,19 @@ export function registerCatalogTools(server: McpServer, env: McpToolEnv) {
               order: { created_at: "DESC" },
             },
           })
+          const products = (data ?? []).filter((product) => {
+            const channels = (
+              product as { sales_channels?: Array<{ id?: string | null }> }
+            ).sales_channels ?? []
+            return (
+              channels.length === 1 &&
+              channels[0]?.id === store!.sales_channel_id
+            )
+          })
           return mcpOk({
             store_slug: store!.slug,
-            count: metadata?.count ?? data?.length ?? 0,
-            products: data ?? [],
+            count: metadata?.count ?? products.length,
+            products,
           })
         }
       )
@@ -201,9 +213,10 @@ export function registerCatalogTools(server: McpServer, env: McpToolEnv) {
           if (!product) {
             return mcpErr(MCP_ERROR_CODES.NOT_FOUND, "Produto nao encontrado.")
           }
-          const belongs = (product.sales_channels ?? []).some(
-            (sc) => sc?.id === store!.sales_channel_id
-          )
+          const channels = product.sales_channels ?? []
+          const belongs =
+            channels.length === 1 &&
+            channels[0]?.id === store!.sales_channel_id
           if (!belongs) {
             return mcpErr(
               MCP_ERROR_CODES.CROSS_TENANT_FORBIDDEN,
@@ -273,6 +286,10 @@ export function registerCatalogTools(server: McpServer, env: McpToolEnv) {
                   thumbnail: safeImages[0],
                   images: safeImages.map((url) => ({ url })),
                   sales_channels: [{ id: store!.sales_channel_id }],
+                  metadata: {
+                    myshop_store_id: store!.id,
+                    myshop_store_slug: store!.slug,
+                  },
                   collection_id: args.collection_id,
                   category_ids: args.category_ids,
                   options: [{ title: "Opcao", values: ["Padrao"] }],

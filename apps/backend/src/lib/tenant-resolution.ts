@@ -2,6 +2,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getCachedJson, setCachedJson } from "./cache"
 import { isTrustedHost, normalizeSafeHost } from "./security"
 import { validateStoreSlug } from "./tenant-slug"
+import { isDedicatedSalesChannelForStore } from "./store-cleanup"
 import MyshopModuleService from "../modules/myshop/service"
 
 export type TenantResolutionStrategy = "slug" | "domain"
@@ -106,39 +107,85 @@ async function verifySalesChannelIsolation(
   }
 
   if (scope?.resolve) {
-    try {
-      const query = scope.resolve<GraphQueryable>(ContainerRegistrationKeys.QUERY)
-      if (query?.graph) {
-        const { data } = await query.graph({
-          entity: "myshop_store",
-          fields: ["id", "sales_channel.id"],
-          filters: { id: store.id },
-        })
-        const linked = (data?.[0] as
-          | {
-              id?: string
-              sales_channel?:
-                | { id?: string | null }
-                | { id?: string | null }[]
-                | null
-            }
-          | undefined)?.sales_channel
+    const query = scope.resolve<GraphQueryable>(ContainerRegistrationKeys.QUERY)
+    if (!query?.graph) {
+      return {
+        ok: false,
+        message: "Nao foi possivel verificar o canal de vendas da loja.",
+      }
+    }
 
-        if (linked !== undefined && linked !== null) {
-          const linkedList = Array.isArray(linked) ? linked : [linked]
-          if (
-            linkedList.length > 0 &&
-            !linkedList.some((sc) => sc?.id === store.sales_channel_id)
-          ) {
-            return {
-              ok: false,
-              message: "Canal de vendas nao associado a esta loja.",
-            }
+    try {
+      const { data } = await query.graph({
+        entity: "myshop_store",
+        fields: ["id", "sales_channel.id"],
+        filters: { id: store.id },
+      })
+      const linked = (data?.[0] as
+        | {
+            id?: string
+            sales_channel?:
+              | { id?: string | null }
+              | { id?: string | null }[]
+              | null
           }
+        | undefined)?.sales_channel
+
+      const linkedList = Array.isArray(linked)
+        ? linked
+        : linked
+          ? [linked]
+          : []
+      if (
+        linkedList.length === 0 ||
+        !linkedList.some((sc) => sc?.id === store.sales_channel_id)
+      ) {
+        return {
+          ok: false,
+          message: "Canal de vendas nao associado a esta loja.",
         }
       }
+
+      const { data: channels } = await query.graph({
+        entity: "sales_channel",
+        fields: ["id", "name", "description"],
+        filters: { id: store.sales_channel_id },
+      })
+      const channel = channels?.[0] as
+        | { id: string; name?: string | null; description?: string | null }
+        | undefined
+      if (
+        isDedicatedSalesChannelForStore(channel, {
+          name: store.name,
+          slug: store.slug,
+        })
+      ) {
+        return { ok: true }
+      }
+
+      if (store.medusa_store_id) {
+        const { data: medusaStores } = await query.graph({
+          entity: "store",
+          fields: ["id", "default_sales_channel_id"],
+          filters: { id: store.medusa_store_id },
+        })
+        const medusaStore = medusaStores?.[0] as
+          | { default_sales_channel_id?: string | null }
+          | undefined
+        if (medusaStore?.default_sales_channel_id === store.sales_channel_id) {
+          return { ok: true }
+        }
+      }
+
+      return {
+        ok: false,
+        message: "Canal de vendas nao e exclusivo desta loja.",
+      }
     } catch {
-      // Link graph may be unavailable outside full Medusa container
+      return {
+        ok: false,
+        message: "Nao foi possivel verificar o canal de vendas da loja.",
+      }
     }
   }
 

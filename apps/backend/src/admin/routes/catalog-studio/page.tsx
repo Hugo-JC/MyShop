@@ -20,7 +20,6 @@ import { PageHeader } from "../../components/shared/page-header"
 import { ResourceCard } from "../../components/shared/resource-card"
 import { RichTextEditor } from "../../components/shared/rich-text-editor"
 import { Button } from "../../components/ui/button"
-import { Checkbox } from "../../components/ui/checkbox"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
 import {
@@ -75,7 +74,6 @@ const CatalogStudioPage = () => {
   const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
     readActiveStoreId()
   )
-  const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([])
   const [invSearch, setInvSearch] = useState("")
   const [invStockFilter, setInvStockFilter] = useState<"all" | "low" | "ok">("all")
   const [draftOnHand, setDraftOnHand] = useState<Record<string, number>>({})
@@ -92,29 +90,10 @@ const CatalogStudioPage = () => {
       sdk.client.fetch<{ stores: AdminMystoreStore[] }>("/admin/mystore/stores"),
   })
 
-  const { data: marketsData } = useQuery({
-    queryKey: ["polaris-markets"],
-    queryFn: () => adminApi.getMarketsData(),
-  })
-
   const activeStore = useMemo(() => {
     const stores = storesData?.stores ?? []
     return stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
   }, [storesData?.stores, activeStoreId])
-
-  const salesChannels = useMemo(
-    () => (marketsData?.salesChannels ?? []).filter((sc) => !sc.is_disabled),
-    [marketsData?.salesChannels]
-  )
-
-  useEffect(() => {
-    if (selectedChannelIds.length > 0) return
-    if (activeStore?.sales_channel_id) {
-      setSelectedChannelIds([activeStore.sales_channel_id])
-    } else if (salesChannels[0]?.id) {
-      setSelectedChannelIds([salesChannels[0].id])
-    }
-  }, [activeStore?.sales_channel_id, salesChannels, selectedChannelIds.length])
 
   const {
     register,
@@ -144,22 +123,33 @@ const CatalogStudioPage = () => {
     },
   })
 
+  useEffect(() => {
+    reset()
+    setImages([])
+    setVideoUrls([])
+  }, [activeStore?.id, reset])
+
   const watched = watch()
   const marginAoa = Math.max(0, (watched.price_aoa || 0) - (watched.cost_aoa || 0))
   const marginPct =
     watched.price_aoa > 0 ? Math.round((marginAoa / watched.price_aoa) * 100) : 0
 
   const { data: inventory = [], isLoading: invLoading } = useQuery({
-    queryKey: ["polaris-inventory"],
-    queryFn: () => adminApi.listInventory(),
+    queryKey: ["polaris-inventory", activeStore?.id],
+    queryFn: () =>
+      activeStore?.id ? adminApi.listInventory(activeStore.id) : Promise.resolve([]),
+    enabled: Boolean(activeStore?.id),
   })
 
   const createProductMutation = useMutation({
     mutationFn: (values: ProductFormValues) => {
-      const selectedChannelNames = salesChannels
-        .filter((sc) => selectedChannelIds.includes(sc.id))
-        .map((sc) => sc.name)
+      if (!activeStore?.id || !activeStore.sales_channel_id) {
+        throw new Error(
+          "Selecione uma loja com canal de vendas configurado antes de adicionar produtos."
+        )
+      }
       return adminApi.createProduct({
+        store_id: activeStore.id,
         title: values.title,
         description: values.description || "",
         status: values.status,
@@ -179,8 +169,6 @@ const CatalogStudioPage = () => {
         sku: values.sku,
         inventory_quantity: values.inventory_quantity,
         weight_grams: values.weight_grams,
-        sales_channels: selectedChannelNames,
-        sales_channel_ids: selectedChannelIds,
         seo_title: values.seo_title || values.title,
         seo_description: values.seo_description || values.description || "",
       })
@@ -200,16 +188,18 @@ const CatalogStudioPage = () => {
 
   const updateInventoryMutation = useMutation({
     mutationFn: ({
+      storeId,
       id,
       locationId,
       onHand,
     }: {
+      storeId: string
       id: string
       locationId?: string | null
       onHand: number
       committed: number
       productTitle: string
-    }) => adminApi.updateInventoryOnHand(id, onHand, locationId),
+    }) => adminApi.updateInventoryOnHand(storeId, id, onHand, locationId),
     onSuccess: (_data, vars) => {
       const rowKey = `${vars.id}:${vars.locationId ?? "default"}`
       setDraftOnHand((prev) => {
@@ -229,7 +219,9 @@ const CatalogStudioPage = () => {
       } else {
         toast.success("Estoque atualizado.")
       }
-      queryClient.invalidateQueries({ queryKey: ["polaris-inventory"] })
+      queryClient.invalidateQueries({
+        queryKey: ["polaris-inventory", activeStore?.id],
+      })
     },
     onError: (err: Error) => {
       toast.error(err.message || "Não foi possível atualizar o estoque.")
@@ -378,7 +370,8 @@ const CatalogStudioPage = () => {
                   type="button"
                   aria-label="Aplicar estoque"
                   onClick={() =>
-                    updateInventoryMutation.mutate({
+                    activeStore?.id && updateInventoryMutation.mutate({
+                      storeId: activeStore.id,
                       id: row.original.id,
                       locationId: row.original.location_id,
                       onHand: val,
@@ -396,16 +389,8 @@ const CatalogStudioPage = () => {
         },
       },
     ],
-    [draftOnHand, updateInventoryMutation]
+    [activeStore?.id, draftOnHand, updateInventoryMutation]
   )
-
-  const toggleChannel = (channelId: string) => {
-    setSelectedChannelIds((prev) =>
-      prev.includes(channelId)
-        ? prev.filter((c) => c !== channelId)
-        : [...prev, channelId]
-    )
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -416,12 +401,17 @@ const CatalogStudioPage = () => {
         dirty={activeTab === "product" && isDirty}
         saving={createProductMutation.isPending}
         onDiscard={() => reset()}
-        onSave={handleSubmit((values) => createProductMutation.mutate(values))}
+        onSave={
+          activeStore?.sales_channel_id
+            ? handleSubmit((values) => createProductMutation.mutate(values))
+            : undefined
+        }
         primaryAction={
           activeTab === "product" ? (
             <Button
               variant="primary"
               size="md"
+              disabled={!activeStore?.sales_channel_id}
               loading={createProductMutation.isPending}
               onClick={handleSubmit((values) => createProductMutation.mutate(values))}
             >
@@ -662,26 +652,19 @@ const CatalogStudioPage = () => {
                 />
               </ResourceCard>
 
-              <ResourceCard title="Publicação (Canais de vendas)">
-                {salesChannels.length === 0 ? (
+              <ResourceCard title="Loja do produto">
+                {activeStore?.sales_channel_id ? (
                   <p className="text-[12.5px] text-[var(--fg-subtle)]">
-                    Nenhum canal de vendas ativo encontrado na base de dados.
+                    Este produto ficará exclusivo de{" "}
+                    <span className="font-medium text-[var(--fg-base)]">
+                      {activeStore.name}
+                    </span>
+                    . O canal é atribuído pelo servidor.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-2.5">
-                    {salesChannels.map((ch) => (
-                      <label
-                        key={ch.id}
-                        className="flex items-center gap-2.5 text-[13px] text-[var(--fg-base)] cursor-pointer"
-                      >
-                        <Checkbox
-                          checked={selectedChannelIds.includes(ch.id)}
-                          onCheckedChange={() => toggleChannel(ch.id)}
-                        />
-                        <span>{ch.name}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <p className="text-[12.5px] text-[var(--fg-subtle)]">
+                    Selecione uma loja com canal de vendas configurado antes de criar produtos.
+                  </p>
                 )}
               </ResourceCard>
 
