@@ -10,6 +10,45 @@ import { MCP_ERROR_CODES } from "../constants"
 import { evaluateMcpPolicy } from "../policy-engine"
 import { mcpErr, mcpOk, type McpToolEnv, runGuardedTool } from "./helper"
 
+type StoreProductInventory = {
+  sales_channels?: Array<{ id?: string | null }> | null
+  variants?: Array<{
+    inventory_items?: Array<{ inventory_item_id?: string | null }> | null
+  }> | null
+}
+
+async function getStoreInventoryItemIds(
+  container: McpToolEnv["container"],
+  salesChannelId: string
+): Promise<string[]> {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "product",
+    fields: [
+      "sales_channels.id",
+      "variants.inventory_items.inventory_item_id",
+    ],
+    filters: { sales_channels: { id: salesChannelId } },
+    pagination: { take: 10_000 },
+  })
+
+  return Array.from(
+    new Set(
+      ((data ?? []) as StoreProductInventory[])
+        .filter((product) => {
+          const channels = product.sales_channels ?? []
+          return (
+            channels.length === 1 && channels[0]?.id === salesChannelId
+          )
+        })
+        .flatMap((product) => product.variants ?? [])
+        .flatMap((variant) => variant.inventory_items ?? [])
+        .map((item) => item.inventory_item_id)
+        .filter((id): id is string => Boolean(id))
+    )
+  )
+}
+
 export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
   server.registerTool(
     "get_inventory_levels",
@@ -36,6 +75,16 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
         },
         async ({ store }) => {
           const query = env.container.resolve(ContainerRegistrationKeys.QUERY)
+          if (!store!.sales_channel_id) {
+            return mcpOk({ store_slug: store!.slug, inventory_items: [] })
+          }
+          const inventoryItemIds = await getStoreInventoryItemIds(
+            env.container,
+            store!.sales_channel_id
+          )
+          if (inventoryItemIds.length === 0) {
+            return mcpOk({ store_slug: store!.slug, inventory_items: [] })
+          }
           const { data } = await query.graph({
             entity: "inventory_item",
             fields: [
@@ -47,7 +96,10 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
               "location_levels.stocked_quantity",
               "location_levels.reserved_quantity",
             ],
-            filters: args.sku ? { sku: args.sku } : {},
+            filters: {
+              id: inventoryItemIds,
+              ...(args.sku ? { sku: args.sku } : {}),
+            },
             pagination: { take: args.limit },
           })
           return mcpOk({
@@ -83,6 +135,19 @@ export function registerInventoryTools(server: McpServer, env: McpToolEnv) {
           args,
         },
         async ({ store }) => {
+          if (!store!.sales_channel_id) {
+            return mcpErr(MCP_ERROR_CODES.NOT_FOUND, "Loja sem canal de vendas configurado.")
+          }
+          const inventoryItemIds = await getStoreInventoryItemIds(
+            env.container,
+            store!.sales_channel_id
+          )
+          if (!inventoryItemIds.includes(args.inventory_item_id)) {
+            return mcpErr(
+              MCP_ERROR_CODES.CROSS_TENANT_FORBIDDEN,
+              "Este item de inventario nao pertence a loja ativa."
+            )
+          }
           await updateInventoryLevelsWorkflow(env.container).run({
             input: {
               updates: [

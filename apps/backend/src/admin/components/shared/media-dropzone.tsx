@@ -68,6 +68,8 @@ export const MediaDropzone = ({
   className,
 }: MediaDropzoneProps) => {
   const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const storeSlugRef = React.useRef(storeSlug)
+  storeSlugRef.current = storeSlug
   const [urlInput, setUrlInput] = React.useState("")
   const [showUrlField, setShowUrlField] = React.useState(false)
   const [videoInput, setVideoInput] = React.useState("")
@@ -79,6 +81,13 @@ export const MediaDropzone = ({
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || busy) return
+    if (!storeSlug) {
+      const message = "Selecione uma loja antes de enviar imagens."
+      setErrorMessage(message)
+      toast.error(message)
+      return
+    }
+    const uploadStoreSlug = storeSlug
     const files = Array.from(fileList)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
@@ -123,7 +132,7 @@ export const MediaDropzone = ({
                   filename: file.name,
                   mime_type: file.type || "image/webp",
                   content_base64: dataUrl,
-                  store_slug: storeSlug || undefined,
+                  store_slug: uploadStoreSlug,
                   folder,
                 },
               }
@@ -145,12 +154,18 @@ export const MediaDropzone = ({
       }
     }
 
-    if (uploadedUrls.length > 0) {
+    if (uploadedUrls.length > 0 && storeSlugRef.current === uploadStoreSlug) {
       onChange([...images, ...uploadedUrls])
       toast.success(
         uploadedUrls.length === 1
           ? "Imagem comprimida em WebP e enviada com sucesso."
           : `${uploadedUrls.length} imagens comprimidas em WebP e enviadas.`
+      )
+    }
+
+    if (uploadedUrls.length > 0 && storeSlugRef.current !== uploadStoreSlug) {
+      failures.push(
+        "A loja mudou durante o envio; as imagens não foram associadas ao novo rascunho."
       )
     }
 
@@ -252,7 +267,7 @@ export const MediaDropzone = ({
             type="button"
             variant="secondary"
             size="sm"
-            disabled={busy}
+            disabled={busy || !storeSlug}
             onClick={() => fileInputRef.current?.click()}
           >
             {busy ? (
@@ -270,7 +285,7 @@ export const MediaDropzone = ({
             type="button"
             variant="ghost"
             size="sm"
-            disabled={busy}
+            disabled={busy || !storeSlug}
             onClick={() => setShowUrlField((prev) => !prev)}
           >
             <Link2 className="h-3.5 w-3.5" />

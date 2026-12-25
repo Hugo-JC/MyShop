@@ -182,24 +182,15 @@ export default defineMiddlewares({
     // An admin can only open the stores their own account created.
     {
       matcher: "/admin/mystore/stores/*",
-      middlewares: [
-        authenticate("user", ["session", "bearer"]),
-        enforceAdminStoreOwnershipMiddleware,
-      ],
+      middlewares: [enforceAdminStoreOwnershipMiddleware],
     },
     {
       matcher: "/admin/mystore/mcp/stores/*",
-      middlewares: [
-        authenticate("user", ["session", "bearer"]),
-        enforceAdminStoreOwnershipMiddleware,
-      ],
+      middlewares: [enforceAdminStoreOwnershipMiddleware],
     },
     {
       matcher: "/admin/myshop/stores/*",
-      middlewares: [
-        authenticate("user", ["session", "bearer"]),
-        enforceAdminStoreOwnershipMiddleware,
-      ],
+      middlewares: [enforceAdminStoreOwnershipMiddleware],
     },
     {
       method: ["POST"],

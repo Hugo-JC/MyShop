@@ -5,6 +5,8 @@ import type {
 import { isMcpBearerRequest } from "../../../../../lib/mcp/auth"
 import { MCP_MODULE } from "../../../../../modules/mcp"
 import McpModuleService from "../../../../../modules/mcp/service"
+import { MedusaError } from "@medusajs/framework/utils"
+import { getAdminActorId } from "../../../../../lib/store-ownership"
 
 const ALLOWED_DECISIONS = new Set([
   "allowed",
@@ -26,6 +28,10 @@ export async function GET(
       message: "Tokens MCP nao podem aceder aos registos completos de auditoria Admin.",
     })
   }
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
 
   const storeId =
     typeof req.query.store_id === "string" ? req.query.store_id.trim() : ""
@@ -43,7 +49,7 @@ export async function GET(
   const skip =
     Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.floor(rawOffset) : 0
 
-  const filters: Record<string, unknown> = {}
+  const filters: Record<string, unknown> = { owner_user_id: actorId }
   if (storeId) filters.store_id = storeId
   if (clientId) filters.client_id = clientId
   if (toolName) filters.tool_name = toolName

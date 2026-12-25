@@ -382,10 +382,10 @@ export const ThemeEditorShell = ({
   // Real catalogue of the store being edited, so the preview shows what
   // visitors see (same products, photos and AOA prices).
   const productsQuery = useQuery({
-    queryKey: ["theme-editor-preview-products", activeStore.id, activeStore.sales_channel_id ?? null],
+    queryKey: ["theme-editor-preview-products", activeStore.id],
     queryFn: () =>
       adminApi.listProducts({
-        salesChannelId: activeStore.sales_channel_id ?? null,
+        storeId: activeStore.id,
         limit: 24,
       }),
     staleTime: 60_000,

@@ -19,22 +19,37 @@ export async function GET(
   const storeId =
     typeof req.query?.store_id === "string" ? req.query.store_id.trim() : ""
 
-  const [releases, stores, installations] = await Promise.all([
+  const [releases, stores] = await Promise.all([
     myshopService.listThemeReleases(
       { release_status: "published" },
       { order: { theme_id: "ASC", version: "DESC" }, take: 50 }
     ),
     myshopService.listMyshopStores(
-    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { order: { created_at: "DESC" }, take: 50 }),
-    myshopService.listThemeInstallations({}),
+      { owner_user_id: getAdminActorId(req) ?? "__no_owner__" },
+      { order: { created_at: "DESC" }, take: 50 }
+    ),
   ])
+  const installations =
+    stores.length > 0
+      ? await myshopService.listThemeInstallations({
+          store_id: stores.map((store) => store.id),
+        })
+      : []
 
   const installationByStoreId = new Map(
     installations.map((inst) => [inst.store_id, inst])
   )
 
-  const targetStore =
-    (storeId ? stores.find((s) => s.id === storeId) : undefined) ?? stores[0]
+  const requestedStore = storeId
+    ? stores.find((store) => store.id === storeId)
+    : undefined
+  if (storeId && !requestedStore) {
+    return res.status(404).json({
+      type: "not_found",
+      message: "Loja nao encontrada.",
+    })
+  }
+  const targetStore = requestedStore ?? stores[0]
   const activeThemeId = targetStore
     ? installationByStoreId.get(targetStore.id)?.theme_id ?? null
     : null

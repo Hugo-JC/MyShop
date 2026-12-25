@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/env"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import { resolveTenantBySlug } from "../../../../lib/tenant-resolution"
 import type { OverviewQuerySchema } from "../middlewares"
 import { getAdminActorId } from "../../../../lib/store-ownership"
 
@@ -58,15 +59,10 @@ export async function GET(
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as QueryGraph
   const requestedStoreId = req.validatedQuery?.store_id?.trim() || ""
 
-  const [stores, installations, publications] = await Promise.all([
-    myshopService.listMyshopStores(
-    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { order: { created_at: "DESC" }, take: 100 }),
-    myshopService.listThemeInstallations({}),
-    myshopService.listThemePublications(
-      {},
-      { order: { published_at: "DESC" }, take: 20 }
-    ),
-  ])
+  const stores = await myshopService.listMyshopStores(
+    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" },
+    { order: { created_at: "DESC" }, take: 100 }
+  )
 
   const selectedStore =
     requestedStoreId && requestedStoreId !== "all"
@@ -79,6 +75,57 @@ export async function GET(
       message: "Loja não encontrada.",
     })
   }
+
+  const tenantChecks = await Promise.all(
+    stores.map((store) =>
+      resolveTenantBySlug(myshopService, store.slug, {
+        allowSuspended: true,
+        scope: req.scope,
+      })
+    )
+  )
+  if (
+    tenantChecks.some(
+      (tenant, index) => !tenant.ok || tenant.store.id !== stores[index].id
+    )
+  ) {
+    return res.status(409).json({
+      type: "store_channel_conflict",
+      message:
+        "Uma ou mais lojas precisam de um canal de vendas exclusivo antes de consultar os dados.",
+    })
+  }
+
+  const storeIds = stores.map((store) => store.id)
+  const [installations, publicationGroups] =
+    storeIds.length > 0
+      ? await Promise.all([
+          myshopService.listThemeInstallations({ store_id: storeIds }),
+          Promise.all(
+            storeIds.map((storeId) =>
+              myshopService.listThemePublications(
+                { store_id: storeId },
+                { order: { published_at: "DESC" }, take: 5 }
+              )
+            )
+          ),
+        ])
+      : [[], []]
+  const publications = publicationGroups
+    .flat()
+    .sort(
+      (a, b) =>
+        new Date(b.published_at).getTime() -
+        new Date(a.published_at).getTime()
+    )
+    .slice(0, 20)
+  const salesChannelIds = Array.from(
+    new Set(
+      stores
+        .map((store) => store.sales_channel_id)
+        .filter((id): id is string => Boolean(id))
+    )
+  )
 
   const installationByStoreId = new Map(
     installations.map((inst) => [inst.store_id, inst])
@@ -102,11 +149,16 @@ export async function GET(
     shipping_city: string | null
   }> = []
 
-  const shouldQueryOrders = !selectedStore || Boolean(selectedStore.sales_channel_id)
+  const selectedChannelIds = selectedStore
+    ? selectedStore.sales_channel_id
+      ? [selectedStore.sales_channel_id]
+      : []
+    : salesChannelIds
+  const shouldQueryOrders = selectedChannelIds.length > 0
   if (shouldQueryOrders) {
-    const filters: Record<string, unknown> = selectedStore?.sales_channel_id
-      ? { sales_channel_id: selectedStore.sales_channel_id }
-      : {}
+    const filters: Record<string, unknown> = {
+      sales_channel_id: selectedChannelIds,
+    }
 
     let skip = 0
     while (skip < MAX_ORDERS_SCAN) {
@@ -191,11 +243,11 @@ export async function GET(
 
   let productsTotalCount = 0
   let publishedProductsCount = 0
-  const shouldQueryProducts = !selectedStore || Boolean(selectedStore.sales_channel_id)
+  const shouldQueryProducts = selectedChannelIds.length > 0
   if (shouldQueryProducts) {
-    const productFilters: Record<string, unknown> = selectedStore?.sales_channel_id
-      ? { sales_channels: { id: selectedStore.sales_channel_id } }
-      : {}
+    const productFilters: Record<string, unknown> = {
+      sales_channels: { id: selectedChannelIds },
+    }
 
     const [allRes, publishedRes] = await Promise.all([
       query.graph({

@@ -21,6 +21,12 @@ export async function DELETE(
   }
 
   const targetId = req.params.id === "me" ? currentUserId : req.params.id
+  if (targetId !== currentUserId) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "So pode eliminar a propria conta."
+    )
+  }
   const userService = req.scope.resolve(Modules.USER)
   const [target] = await userService.listUsers({ id: targetId }, { take: 1 })
   if (!target) {

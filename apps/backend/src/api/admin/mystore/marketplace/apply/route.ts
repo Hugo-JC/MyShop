@@ -4,6 +4,7 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { getMarketplaceEntry } from "../../../../../lib/theme-marketplace-catalog"
+import { getAdminActorId, isStoreOwnedBy } from "../../../../../lib/store-ownership"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
 import switchStoreThemeWorkflow from "../../../../../workflows/switch-store-theme"
@@ -20,7 +21,18 @@ export async function POST(
     publish_immediately: publishImmediately = true,
   } = req.validatedBody
 
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { id: storeId, owner_user_id: actorId },
+    { select: ["id", "owner_user_id"], take: 1 }
+  )
+  if (!isStoreOwnedBy(store, actorId)) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Loja nao encontrada.")
+  }
   const releases = await myshopService.listThemeReleases(
     {
       theme_id: themeId,
@@ -47,7 +59,6 @@ export async function POST(
     }
     chosenVersion = matched.version
   }
-  const actorId = req.auth_context?.actor_id || "admin"
   const catalogEntry = getMarketplaceEntry(themeId)
 
   const { result } = await switchStoreThemeWorkflow(req.scope).run({

@@ -14,6 +14,8 @@ import {
 } from "../../../../lib/media-validation"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
+import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership"
+import { validateStoreSlug } from "../../../../lib/tenant-slug"
 import type { UploadMediaSchema } from "../middlewares"
 
 function sanitizeSegment(raw: string): string {
@@ -32,11 +34,6 @@ export async function GET(
   return res.status(200).json({
     provider: storage.provider,
     configured: storage.configured,
-    bucket: storage.bucket ?? null,
-    region: storage.region,
-    endpoint: storage.endpoint ?? null,
-    file_url: storage.fileUrl ?? null,
-    force_path_style: storage.forcePathStyle,
     limits: {
       products_max_bytes: MAX_PRODUCT_UPLOAD_BYTES,
       banners_max_bytes: MAX_BANNER_UPLOAD_BYTES,
@@ -56,6 +53,27 @@ export async function POST(
     folder,
   } = req.validatedBody
 
+  const userId = getAdminActorId(req)
+  if (!userId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessão inválida.")
+  }
+
+  const slugCheck = validateStoreSlug(storeSlug)
+  if (!slugCheck.valid) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
+  }
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { slug: slugCheck.normalized, owner_user_id: userId },
+    { select: ["id", "slug", "owner_user_id"], take: 1 }
+  )
+  if (!isStoreOwnedBy(store, userId)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Loja '${slugCheck.normalized}' nao encontrada.`
+    )
+  }
+
   const safeFolder = sanitizeSegment(folder || "brand") || "brand"
   const validated = validateRasterImageUpload({
     mimeType,
@@ -73,22 +91,7 @@ export async function POST(
     throw new MedusaError(MedusaError.Types.INVALID_DATA, validated.message)
   }
 
-  let safeTenant = "shared"
-  if (storeSlug && storeSlug.trim()) {
-    const normalizedSlug = sanitizeSegment(storeSlug.trim())
-    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-    const stores = await myshopService.listMyshopStores(
-      { slug: normalizedSlug },
-      { take: 1 }
-    )
-    if (stores.length === 0) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_FOUND,
-        `Loja '${normalizedSlug}' nao encontrada.`
-      )
-    }
-    safeTenant = normalizedSlug
-  }
+  const safeTenant = store.id
 
   const safeBaseName =
     sanitizeSegment(filename.replace(/\.[^.]+$/, "")) || "asset"

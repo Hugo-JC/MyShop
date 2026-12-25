@@ -44,7 +44,7 @@ export const ListThemesQuerySchema = z.object({
 })
 export type ListThemesQuerySchema = z.infer<typeof ListThemesQuerySchema>
 
-export const ProvisionStoreSchema = z.object({
+export const ProvisionStoreSchema = z.strictObject({
   name: z
     .string()
     .trim()
@@ -80,8 +80,6 @@ export const ProvisionStoreSchema = z.object({
     .transform((val) => val.toLowerCase()),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
-  medusa_store_id: z.string().trim().optional(),
-  sales_channel_id: z.string().trim().optional(),
   default_country_code: z
     .string()
     .trim()
@@ -194,10 +192,77 @@ export const UploadMediaSchema = z.object({
   filename: z.string().trim().min(1).max(160),
   mime_type: z.string().trim().min(3).max(80),
   content_base64: z.string().min(4).max(6_500_000),
-  store_slug: z.string().trim().max(64).optional(),
+  store_slug: z.string().trim().min(2).max(64),
   folder: z.enum(["products", "brand", "hero", "editorial", "themes"]).optional(),
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
+
+export const CreateStoreProductSchema = z.strictObject({
+  store_id: z.string().trim().min(1).max(128),
+  title: z.string().trim().min(2).max(160),
+  handle: z.string().trim().max(160).optional(),
+  description: z.string().trim().max(4000).optional(),
+  status: z.enum(["draft", "published"]).default("draft"),
+  thumbnail: z.string().trim().max(1000).nullable().optional(),
+  images: z.array(z.string().trim().min(1).max(1000)).max(8).default([]),
+  weight_grams: z.number().nonnegative().optional(),
+  vendor: z.string().trim().max(160).optional(),
+  compare_at_aoa: z.number().nonnegative().nullable().optional(),
+  cost_aoa: z.number().nonnegative().nullable().optional(),
+  seo_title: z.string().trim().max(70).optional(),
+  seo_description: z.string().trim().max(160).optional(),
+  video_urls: z
+    .array(
+      z.url().refine((value) => {
+        try {
+          const host = new URL(value).hostname.toLowerCase()
+          return (
+            new URL(value).protocol === "https:" &&
+            [
+              "youtube.com",
+              "www.youtube.com",
+              "m.youtube.com",
+              "youtu.be",
+              "tiktok.com",
+              "www.tiktok.com",
+              "vm.tiktok.com",
+              "vt.tiktok.com",
+              "instagram.com",
+              "www.instagram.com",
+            ].includes(host)
+          )
+        } catch {
+          return false
+        }
+      }, "URL de vídeo não permitido.")
+    )
+    .max(8)
+    .optional(),
+  sku: z.string().trim().max(80).optional(),
+  price_aoa: z.number().nonnegative().default(0),
+})
+export type CreateStoreProductSchema = z.infer<typeof CreateStoreProductSchema>
+
+export const ProductListQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+export type ProductListQuerySchema = z.infer<typeof ProductListQuerySchema>
+
+export const InventoryQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128),
+})
+export type InventoryQuerySchema = z.infer<typeof InventoryQuerySchema>
+
+export const UpdateStoreInventorySchema = z.strictObject({
+  store_id: z.string().trim().min(1).max(128),
+  inventory_item_id: z.string().trim().min(1).max(128),
+  location_id: z.string().trim().min(1).max(128),
+  stocked_quantity: z.number().int().min(0),
+})
+export type UpdateStoreInventorySchema = z.infer<
+  typeof UpdateStoreInventorySchema
+>
 
 export const MarketplaceApplySchema = z.object({
   store_id: z.string().trim().min(1),
@@ -283,7 +348,28 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/admin/mystore/uploads",
     method: "POST",
+    bodyParser: { sizeLimit: "7mb" },
     middlewares: [validateAndTransformBody(UploadMediaSchema)],
+  },
+  {
+    matcher: "/admin/mystore/products",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(ProductListQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/products",
+    method: "POST",
+    middlewares: [validateAndTransformBody(CreateStoreProductSchema)],
+  },
+  {
+    matcher: "/admin/mystore/inventory",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(InventoryQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/inventory",
+    method: "POST",
+    middlewares: [validateAndTransformBody(UpdateStoreInventorySchema)],
   },
   {
     matcher: "/admin/mystore/marketplace/apply",

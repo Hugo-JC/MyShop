@@ -6,7 +6,9 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { OrderNotificationData } from "../../../../../../lib/notifications"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../modules/myshop/service"
+import { resolveTenantBySlug } from "../../../../../../lib/tenant-resolution"
 import type { NotifyOrderSchema } from "../../../middlewares"
+import { getAdminActorId } from "../../../../../../lib/store-ownership"
 
 export async function POST(
   req: AuthenticatedMedusaRequest<NotifyOrderSchema>,
@@ -62,6 +64,28 @@ export async function POST(
     return res.status(404).json({ error: "Encomenda nao encontrada." })
   }
 
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    return res.status(401).json({ error: "Sessao invalida." })
+  }
+  if (!order.sales_channel_id) {
+    return res.status(404).json({ error: "Encomenda nao encontrada." })
+  }
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { sales_channel_id: order.sales_channel_id, owner_user_id: actorId },
+    { select: ["id", "name", "slug", "owner_user_id"], take: 1 }
+  )
+  if (!store || store.owner_user_id !== actorId) {
+    return res.status(404).json({ error: "Encomenda nao encontrada." })
+  }
+  const tenant = await resolveTenantBySlug(myshopService, store.slug, {
+    scope: req.scope,
+  })
+  if (!tenant.ok || tenant.store.id !== store.id) {
+    return res.status(404).json({ error: "Encomenda nao encontrada." })
+  }
+
   const recipient =
     to?.trim() ||
     (channel === "whatsapp"
@@ -89,17 +113,7 @@ export async function POST(
     .join(" ")
     .trim()
 
-  let storeName = "MyShop"
-  if (order.sales_channel_id) {
-    const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-    const stores = await myshopService.listMyshopStores(
-      { sales_channel_id: order.sales_channel_id },
-      { take: 1 }
-    )
-    if (stores[0]?.name) {
-      storeName = stores[0].name
-    }
-  }
+  const storeName = store.name || "MyShop"
 
   const payloadData: OrderNotificationData = {
     orderId: order.id,

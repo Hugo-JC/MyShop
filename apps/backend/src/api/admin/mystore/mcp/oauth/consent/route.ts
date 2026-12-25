@@ -99,6 +99,10 @@ export async function GET(
     })
   }
 
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
   const oauthParams = resolveConsentParams(
     req,
     (req.query || {}) as Record<string, unknown>
@@ -147,7 +151,9 @@ export async function GET(
 
   const [stores, auths] = await Promise.all([
     myshopService.listMyshopStores(
-    { owner_user_id: getAdminActorId(req) ?? "__no_owner__" }, { take: 200, order: { name: "ASC" } }),
+      { owner_user_id: actorId },
+      { take: 200, order: { name: "ASC" } }
+    ),
     mcpService.listMcpStoreAuthorizations({ enabled: true }, { take: 200 }),
   ])
 
@@ -202,6 +208,10 @@ export async function POST(
     })
   }
 
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
   const decisionParsed = ConsentDecisionSchema.safeParse(req.body)
   if (!decisionParsed.success) {
     throw new MedusaError(
@@ -252,8 +262,6 @@ export async function POST(
       "redirect_uri nao autorizado para este cliente."
     )
   }
-
-  const actorId = req.auth_context?.actor_id || "admin"
 
   if (decisionParsed.data.decision === "deny") {
     clearOAuthTxCookie(req, res)
@@ -307,7 +315,15 @@ export async function POST(
     enabledAuths.filter((a) => a.access_mode !== "disabled").map((a) => a.store_id)
   )
 
-  const invalidStore = uniqueRequestedStoreIds.find((id) => !enabledSet.has(id))
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const ownedStores = await myshopService.listMyshopStores(
+    { owner_user_id: actorId },
+    { select: ["id"], take: 10_000 }
+  )
+  const ownedStoreIds = new Set(ownedStores.map((store) => store.id))
+  const invalidStore = uniqueRequestedStoreIds.find(
+    (id) => !ownedStoreIds.has(id) || !enabledSet.has(id)
+  )
   if (invalidStore) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

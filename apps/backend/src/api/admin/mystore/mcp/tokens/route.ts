@@ -10,6 +10,9 @@ import { MCP_SCOPES } from "../../../../../lib/mcp/constants"
 import { generatePatToken } from "../../../../../lib/mcp/crypto"
 import { MCP_MODULE } from "../../../../../modules/mcp"
 import McpModuleService from "../../../../../modules/mcp/service"
+import { getAdminActorId } from "../../../../../lib/store-ownership"
+import { MYSHOP_MODULE } from "../../../../../modules/myshop"
+import MyshopModuleService from "../../../../../modules/myshop/service"
 
 const CreatePatSchema = z.object({
   label: z.string().trim().min(2).max(80),
@@ -48,7 +51,22 @@ export async function POST(
     )
   }
 
-  const actorId = req.auth_context?.actor_id || "admin"
+  const actorId = getAdminActorId(req)
+  if (!actorId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessao invalida.")
+  }
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const ownedStores = await myshopService.listMyshopStores(
+    { owner_user_id: actorId },
+    { select: ["id"], take: 10_000 }
+  )
+  const ownedStoreIds = new Set(ownedStores.map((store) => store.id))
+  if (parsed.data.allowed_store_ids.some((id) => !ownedStoreIds.has(id))) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Uma ou mais lojas selecionadas nao pertencem a esta conta."
+    )
+  }
   const days = Number(parsed.data.expires_in_days)
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
   const token = generatePatToken()

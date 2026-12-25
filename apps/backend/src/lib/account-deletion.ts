@@ -74,7 +74,7 @@ export async function deleteAdminAccount(
   // 2. MCP records tied to the user or to the stores just removed.
   let mcpService: Record<string, unknown> | null = null
   try {
-    mcpService = container.resolve(MCP_MODULE)
+    mcpService = container.resolve<Record<string, unknown>>(MCP_MODULE)
   } catch {
     mcpService = null
   }

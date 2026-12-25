@@ -347,9 +347,10 @@ export async function enforceTenantProductScopeMiddleware(
       | { id: string; sales_channels?: { id?: string | null }[] }
       | undefined
     if (product) {
-      const belongs = (product.sales_channels ?? []).some(
-        (sc) => sc?.id === tenant.sales_channel_id
-      )
+      const channels = product.sales_channels ?? []
+      const belongs =
+        channels.length === 1 &&
+        channels[0]?.id === tenant.sales_channel_id
       if (!belongs) {
         return res.status(404).json({
           type: "not_found",

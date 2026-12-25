@@ -59,18 +59,19 @@ export const adminApi = {
   },
 
   async listProducts(options?: {
-    salesChannelId?: string | null
+    storeId?: string | null
     limit?: number
   }): Promise<{ products: ProductItem[]; source: "live" }> {
-    const queryParams: Record<string, unknown> = {
-      limit: options?.limit ?? 100,
-      fields:
-        "id,title,handle,description,status,thumbnail,weight,updated_at,metadata,collection_id,+collection.title,+type.value,+tags.value,+sales_channels.id,+sales_channels.name,+variants.id,+variants.sku,+variants.inventory_quantity,+variants.prices.amount,+variants.prices.currency_code",
+    if (!options?.storeId) {
+      return { products: [], source: "live" }
     }
-    if (options?.salesChannelId) {
-      queryParams.sales_channel_id = [options.salesChannelId]
-    }
-    const res = await sdk.admin.product.list(queryParams)
+    const query = new URLSearchParams({
+      store_id: options.storeId,
+      limit: String(options.limit ?? 100),
+    })
+    const res = await sdk.client.fetch<{ products: RawRecord[] }>(
+      `/admin/mystore/products?${query.toString()}`
+    )
     clearSandboxFlag()
 
     const items: ProductItem[] = asArray<RawRecord>(res.products).map((p) => {
@@ -124,81 +125,56 @@ export const adminApi = {
   },
 
   async createProduct(
-    input: Partial<ProductItem> & { sales_channel_ids?: string[] }
+    input: Partial<ProductItem> & { store_id: string }
   ): Promise<ProductItem> {
-    const metadata: Record<string, unknown> = {}
-    if (input.vendor) metadata.vendor = input.vendor
-    if (typeof input.compare_at_aoa === "number") {
-      metadata.compare_at_aoa = input.compare_at_aoa
-    }
-    if (typeof input.cost_aoa === "number") {
-      metadata.cost_aoa = input.cost_aoa
-    }
-    if (input.seo_title) metadata.seo_title = input.seo_title
-    if (input.seo_description) metadata.seo_description = input.seo_description
-    if (Array.isArray(input.video_urls) && input.video_urls.length > 0) {
-      metadata.video_urls = input.video_urls
-    }
-
     const galleryImages = Array.isArray(input.images)
       ? input.images.filter((url): url is string => Boolean(url && url.trim()))
       : []
 
-    const body: Record<string, unknown> = {
-      title: input.title,
-      handle: input.handle || undefined,
-      description: input.description || undefined,
-      status: input.status || "draft",
-      thumbnail: input.thumbnail || galleryImages[0] || undefined,
-      images:
-        galleryImages.length > 0
-          ? galleryImages.map((url) => ({ url }))
-          : undefined,
-      weight:
-        typeof input.weight_grams === "number" && input.weight_grams > 0
-          ? input.weight_grams
-          : undefined,
-      metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
-      options: [{ title: "Padrão", values: ["Único"] }],
-      variants: [
-        {
-          title: "Padrão",
-          sku: input.sku || undefined,
-          prices: [
-            {
-              currency_code: "aoa",
-              amount: Math.max(0, Number(input.price_aoa ?? 0)),
-            },
-          ],
-        },
-      ],
-    }
-
-    if (input.sales_channel_ids && input.sales_channel_ids.length > 0) {
-      body.sales_channels = input.sales_channel_ids.map((id) => ({ id }))
-    }
-
-    const created = await sdk.admin.product.create(
-      body as unknown as Parameters<typeof sdk.admin.product.create>[0]
-    )
+    const created = await sdk.client.fetch<{
+      product: Record<string, unknown>
+    }>("/admin/mystore/products", {
+      method: "POST",
+      body: {
+        store_id: input.store_id,
+        title: input.title,
+        handle: input.handle || undefined,
+        description: input.description || undefined,
+        status: input.status || "draft",
+        thumbnail: input.thumbnail || galleryImages[0] || undefined,
+        images: galleryImages,
+        weight_grams:
+          typeof input.weight_grams === "number" && input.weight_grams > 0
+            ? input.weight_grams
+            : undefined,
+        vendor: input.vendor || undefined,
+        compare_at_aoa: input.compare_at_aoa ?? undefined,
+        cost_aoa: input.cost_aoa ?? undefined,
+        seo_title: input.seo_title,
+        seo_description: input.seo_description,
+        video_urls: input.video_urls,
+        sku: input.sku || undefined,
+        price_aoa: Math.max(0, Number(input.price_aoa ?? 0)),
+      },
+    })
     clearSandboxFlag()
     const p = created.product
-    const firstVariant = p.variants?.[0]
+    const firstVariant = asArray<RawRecord>(p.variants)[0]
     return {
-      id: p.id,
-      title: p.title,
-      handle: p.handle ?? "",
-      description: p.description ?? "",
+      id: String(p.id ?? ""),
+      title: String(p.title ?? ""),
+      handle: String(p.handle ?? ""),
+      description: String(p.description ?? ""),
       status: (p.status as ProductItem["status"]) ?? "draft",
-      thumbnail: p.thumbnail ?? null,
+      thumbnail: typeof p.thumbnail === "string" ? p.thumbnail : null,
       vendor: input.vendor || "",
       product_type: input.product_type || "",
       tags: input.tags ?? [],
       price_aoa: Number(input.price_aoa ?? 0),
-      sku: firstVariant?.sku ?? input.sku ?? "",
+      sku: String(firstVariant?.sku ?? input.sku ?? ""),
       inventory_quantity: Number(input.inventory_quantity ?? 0),
       sales_channels: input.sales_channels ?? [],
-      variants_count: p.variants?.length ?? 1,
+      variants_count: asArray(p.variants).length || 1,
       updated_at: String(p.updated_at ?? new Date().toISOString()),
     }
   },
@@ -218,16 +194,14 @@ export const adminApi = {
     }))
   },
 
-  async listInventory(): Promise<InventoryRow[]> {
-    const res = await sdk.admin.inventoryItem.list({
-      limit: 100,
-      fields:
-        "id,sku,title,stocked_quantity,reserved_quantity,updated_at,+location_levels.id,+location_levels.location_id,+location_levels.stocked_quantity,+location_levels.reserved_quantity,+location_levels.incoming_quantity,+location_levels.available_quantity,+location_levels.stock_locations.name",
-    })
+  async listInventory(storeId: string): Promise<InventoryRow[]> {
+    const res = await sdk.client.fetch<{
+      inventory: RawRecord[]
+    }>(`/admin/mystore/inventory?store_id=${encodeURIComponent(storeId)}`)
     clearSandboxFlag()
 
     const rows: InventoryRow[] = []
-    for (const raw of asArray<RawRecord>(res.inventory_items)) {
+    for (const raw of asArray<RawRecord>(res.inventory)) {
       const levels = asArray<RawRecord>(raw.location_levels)
       if (levels.length > 0) {
         for (const lvl of levels) {
@@ -280,26 +254,27 @@ export const adminApi = {
   },
 
   async updateInventoryOnHand(
+    storeId: string,
     id: string,
     onHand: number,
     locationId?: string | null
   ): Promise<InventoryRow[]> {
-    let targetLocationId = locationId ?? null
-    if (!targetLocationId) {
-      const levelsRes = await sdk.admin.inventoryItem.listLevels(id)
-      const firstLevel = levelsRes.inventory_levels?.[0]
-      targetLocationId = firstLevel?.location_id ?? null
-    }
-    if (!targetLocationId) {
+    if (!locationId) {
       throw new Error(
         "Este item ainda não tem localização de stock configurada no armazém."
       )
     }
-    await sdk.admin.inventoryItem.updateLevel(id, targetLocationId, {
-      stocked_quantity: Math.max(0, Math.round(onHand)),
+    await sdk.client.fetch("/admin/mystore/inventory", {
+      method: "POST",
+      body: {
+        store_id: storeId,
+        inventory_item_id: id,
+        location_id: locationId,
+        stocked_quantity: Math.max(0, Math.round(onHand)),
+      },
     })
     clearSandboxFlag()
-    return this.listInventory()
+    return this.listInventory(storeId)
   },
 
   async listOrders(options?: {
