@@ -41,9 +41,9 @@ export default async function Nav({
           borderColor: "var(--ms-header-border, var(--ms-border-subtle))",
         }}
       >
-        <nav className="content-container flex items-center justify-between gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
+        <nav className="content-container flex items-center justify-between gap-2 sm:gap-4 w-full h-full text-sm text-[var(--ms-fg-muted)]">
           {/* Zona 1: Menu mobile icon + Logo MyShop */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-none small:flex-1 small:basis-0 h-full min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-1 small:basis-0 h-full min-w-0">
             <div className="h-full flex items-center">
               <SideMenu
                 regions={regions}
@@ -56,7 +56,7 @@ export default async function Nav({
 
             <LocalizedClientLink
               href="/"
-              className="inline-flex items-center hover:opacity-85 transition-opacity min-w-0"
+              className="inline-flex items-center hover:opacity-85 transition-opacity min-w-0 overflow-hidden"
               data-testid="nav-store-link"
             >
               <MyShopLogo
@@ -85,7 +85,7 @@ export default async function Nav({
           </ul>
 
           {/* Zona 3: Acoes essenciais com icones Lucide */}
-          <div className="flex items-center gap-x-2 sm:gap-x-3.5 h-full flex-none small:flex-1 small:basis-0 justify-end">
+          <div className="flex items-center gap-x-1 sm:gap-x-3.5 h-full flex-none small:flex-1 small:basis-0 justify-end">
             {settings.header.show_search && <Search />}
             <WishlistNavLink />
             <div className="hidden small:flex items-center h-full">
@@ -101,7 +101,7 @@ export default async function Nav({
             <Suspense
               fallback={
                 <LocalizedClientLink
-                  className="relative inline-flex items-center gap-3 h-10 px-2.5 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
+                  className="relative inline-flex items-center gap-3 h-10 px-2 sm:px-3 rounded-xl text-[var(--ms-fg-primary)] whitespace-nowrap shrink-0"
                   href="/cart"
                   aria-label="Carrinho (vazio)"
                   data-testid="nav-cart-link"

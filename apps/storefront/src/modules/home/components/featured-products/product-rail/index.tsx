@@ -79,7 +79,7 @@ export default function ProductRail({
             {title}
           </Heading>
           {collections && collections.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[var(--ms-fg-muted)]">
+            <div className="ms-scroll-row -mx-6 flex items-center gap-x-4 overflow-x-auto whitespace-nowrap px-6 pt-1 text-xs text-[var(--ms-fg-muted)] sm:mx-0 sm:flex-wrap sm:gap-y-1.5 sm:overflow-visible sm:px-0">
               {collections.map((c, index) => (
                 <span key={c.id} className="inline-flex items-center gap-4">
                   <LocalizedClientLink

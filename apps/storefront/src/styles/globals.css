@@ -706,3 +706,25 @@
   border-radius: var(--ms-radius-lg, var(--ms-radius));
 }
 
+
+/* Horizontal scroll rows on phones (collection links, chips). */
+.ms-scroll-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1.5rem;
+}
+.ms-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+.ms-scroll-row > * {
+  scroll-snap-align: start;
+}
+
+/* Never let a stray wide element create sideways scrolling on phones. */
+@media (max-width: 639px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}

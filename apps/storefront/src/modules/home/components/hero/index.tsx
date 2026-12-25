@@ -204,7 +204,7 @@ const Hero = ({
           quality={85}
           className="object-cover object-center"
         />
-        <div aria-hidden="true" className="absolute inset-0 bg-black/40" />
+        <div aria-hidden="true" className="absolute inset-0 bg-black/55 sm:bg-black/40" />
 
         <div className="content-container relative z-10 w-full pb-12 pt-24 sm:pb-16">
           <div className="flex max-w-2xl flex-col items-start gap-5">
