@@ -15,6 +15,10 @@ export type RequestRateLimitResult = {
 const MAX_BUCKETS = 10_000
 const buckets = new Map<string, { count: number; resetAt: number }>()
 
+export function getRequestRateLimitBucketCount(): number {
+  return buckets.size
+}
+
 export function getRequestClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")
   const first = forwarded?.split(",")[0]?.trim()
@@ -43,6 +47,12 @@ export function checkRequestRateLimit(
 
   const key = `${options.scope}:${getRequestClientIp(request)}`
   const existing = buckets.get(key)
+  if (!existing && buckets.size >= MAX_BUCKETS) {
+    // Live buckets still fill the table after the prune: drop the oldest key so
+    // rotating client addresses cannot grow memory without bound.
+    const oldestKey = buckets.keys().next().value
+    if (oldestKey !== undefined) buckets.delete(oldestKey)
+  }
   const bucket =
     existing && existing.resetAt > now
       ? { count: existing.count + 1, resetAt: existing.resetAt }

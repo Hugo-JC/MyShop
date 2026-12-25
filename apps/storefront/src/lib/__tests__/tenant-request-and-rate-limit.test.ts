@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   checkRequestRateLimit,
   getRequestClientIp,
+  getRequestRateLimitBucketCount,
   resetRequestRateLimits,
 } from "../request-rate-limit"
 import { parseTenantDirectoryPayload } from "../tenant-directory"
@@ -76,5 +77,21 @@ test("checkRequestRateLimit limits per scope and IP and resets after the window"
 
   assert.equal(checkRequestRateLimit(other, options, 200).allowed, true)
   assert.equal(checkRequestRateLimit(request, options, 1_001).allowed, true)
+  resetRequestRateLimits()
+})
+
+test("checkRequestRateLimit keeps the bucket table bounded under address rotation", () => {
+  resetRequestRateLimits()
+  const options = { scope: "rotation", max: 5, windowMs: 60_000 }
+
+  for (let index = 0; index < 10_050; index += 1) {
+    checkRequestRateLimit(
+      requestWithHeaders({ "x-forwarded-for": `198.51.100.${index}` }),
+      options,
+      1_000
+    )
+  }
+
+  assert.equal(getRequestRateLimitBucketCount(), 10_000)
   resetRequestRateLimits()
 })
