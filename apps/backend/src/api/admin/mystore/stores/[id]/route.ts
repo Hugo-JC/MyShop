@@ -15,6 +15,7 @@ import {
 } from "../../../../../lib/tenant-slug"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import { repairStoreSalesChannel } from "../../../../../lib/store-channel-repair"
 import deleteMyshopStoreWorkflow from "../../../../../workflows/delete-myshop-store"
 import updateMyshopStoreWorkflow from "../../../../../workflows/update-myshop-store"
 import type {
@@ -176,6 +177,16 @@ export async function PATCH(
         existing.medusa_store_id,
         patch.name
       )
+    }
+  }
+
+  if (typeof patch.name === "string" || typeof patch.slug === "string") {
+    // Keep the store's sales channel named after its current name/slug so the
+    // storefront keeps recognising it as this store's own channel.
+    try {
+      await repairStoreSalesChannel(req.scope, existing.id)
+    } catch {
+      // The storefront resolver retries the repair on its next lookup.
     }
   }
 

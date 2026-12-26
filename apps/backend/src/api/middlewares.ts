@@ -14,6 +14,11 @@ import {
   storeTenantContextMiddleware,
 } from "../lib/tenant-guard"
 import { enforceAdminStoreOwnershipMiddleware } from "../lib/store-ownership"
+import {
+  scopeAdminOrdersMiddleware,
+  scopeAdminProductsMiddleware,
+  scopeAdminSalesChannelsMiddleware,
+} from "../lib/admin-tenant-scope"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
 import { adminMystoreMiddlewares } from "./admin/mystore/middlewares"
 import { storeMyshopMiddlewares } from "./store/myshop/middlewares"
@@ -178,6 +183,37 @@ export default defineMiddlewares({
     {
       matcher: "/admin/myshop*",
       middlewares: [adminMystoreRateLimiter],
+    },
+    // Core admin catalog/orders are scoped to the admin's active store
+    // (its dedicated sales channel). Registered without a method so they run
+    // before Medusa's own validators. See lib/admin-tenant-scope.ts.
+    {
+      matcher: "/admin/products*",
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scopeAdminProductsMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/orders*",
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scopeAdminOrdersMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/draft-orders*",
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scopeAdminOrdersMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/sales-channels*",
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scopeAdminSalesChannelsMiddleware,
+      ],
     },
     // An admin can only open the stores their own account created.
     {

@@ -272,7 +272,27 @@ export const MarketplaceApplySchema = z.object({
 })
 export type MarketplaceApplySchema = z.infer<typeof MarketplaceApplySchema>
 
+export const SetActiveStoreSchema = z.object({
+  store_id: z.string().trim().min(1).max(128),
+})
+export type SetActiveStoreSchema = z.infer<typeof SetActiveStoreSchema>
+
+export const MoveProductStoreSchema = z.object({
+  target_store_id: z.string().trim().min(1).max(128),
+})
+export type MoveProductStoreSchema = z.infer<typeof MoveProductStoreSchema>
+
 export const adminMystoreMiddlewares: MiddlewareRoute[] = [
+  {
+    matcher: "/admin/mystore/active-store",
+    method: "POST",
+    middlewares: [validateAndTransformBody(SetActiveStoreSchema)],
+  },
+  {
+    matcher: "/admin/mystore/products/:id/store",
+    method: "POST",
+    middlewares: [validateAndTransformBody(MoveProductStoreSchema)],
+  },
   {
     matcher: "/admin/mystore/overview",
     method: "GET",

@@ -1,3 +1,5 @@
+import { sdk } from "./client"
+
 const ACTIVE_STORE_KEY = "myshop_active_store_id"
 const ACTIVE_STORE_EVENT = "myshop:active-store-change"
 
@@ -10,12 +12,55 @@ export function readActiveStoreId(): string {
   }
 }
 
+let lastPersisted = ""
+let pending: Promise<void> | null = null
+
+/**
+ * Tells the backend which store this admin is working on. Core Medusa pages
+ * (Produtos, Encomendas…) are scoped to it on the server, which re-checks
+ * that the store belongs to the signed-in account.
+ */
+export function persistActiveStore(id: string): Promise<void> {
+  if (!id || id === lastPersisted) return pending ?? Promise.resolve()
+  pending = sdk.client
+    .fetch("/admin/mystore/active-store", {
+      method: "POST",
+      body: { store_id: id },
+    })
+    .then(() => {
+      lastPersisted = id
+    })
+    .catch(() => {
+      // Network hiccup: the next store switch or page load retries.
+    })
+    .finally(() => {
+      pending = null
+    })
+  return pending
+}
+
+/** Re-sends the stored choice once per page load (e.g. after a new login). */
+export function syncActiveStoreWithServer(): Promise<void> {
+  const id = readActiveStoreId()
+  return id ? persistActiveStore(id) : Promise.resolve()
+}
+
+const CORE_SCOPED_PATHS = /^\/app\/(products|orders|draft-orders|sales-channels)(\/|$)/
+
 export function setActiveStoreId(id: string) {
+  const previous = readActiveStoreId()
   try {
     window.localStorage.setItem(ACTIVE_STORE_KEY, id)
   } catch {
     // Storage can be unavailable in private mode; event still updates live views.
   }
+  void persistActiveStore(id).then(() => {
+    // Core Medusa pages cache their lists; reload them so the new store's
+    // products/orders replace the previous store's right away.
+    if (previous && previous !== id && CORE_SCOPED_PATHS.test(window.location.pathname)) {
+      window.location.reload()
+    }
+  })
   try {
     window.dispatchEvent(
       new CustomEvent(ACTIVE_STORE_EVENT, { detail: { storeId: id } })
