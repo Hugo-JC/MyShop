@@ -45,7 +45,8 @@ export function syncActiveStoreWithServer(): Promise<void> {
   return id ? persistActiveStore(id) : Promise.resolve()
 }
 
-const CORE_SCOPED_PATHS = /^\/app\/(products|orders|draft-orders|sales-channels)(\/|$)/
+const CORE_SCOPED_PATHS =
+  /^\/app\/(products|orders|draft-orders|sales-channels|customers|customer-groups|inventory|reservations|returns|claims|exchanges|settings\/store)(\/|$)/
 
 export function setActiveStoreId(id: string) {
   const previous = readActiveStoreId()

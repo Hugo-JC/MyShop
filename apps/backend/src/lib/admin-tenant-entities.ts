@@ -12,12 +12,14 @@ import type MyshopModuleService from "../modules/myshop/service"
 import {
   adminPathSegments,
   bodyOf,
+  cloneQuery,
   forbidden,
   getAdminStoreContext,
   type GraphQuery,
   noActiveStore,
   notFound,
   orderChannel,
+  setQueryObject,
 } from "./admin-tenant-scope"
 
 /**
@@ -91,15 +93,17 @@ function narrow(
   key: string,
   allowed: string[]
 ): boolean {
-  if (!req.query) (req as { query: Json }).query = {}
-  const ok = narrowQueryFilter(req.query as Json, key, allowed)
+  const nextQuery = cloneQuery(req)
+  const ok = narrowQueryFilter(nextQuery, key, allowed)
   if (!ok) {
     res.status(400).json({
       type: "invalid_data",
       message: `O filtro '${key}' só aceita identificadores.`,
     })
+    return false
   }
-  return ok
+  setQueryObject(req, nextQuery)
+  return true
 }
 
 /**

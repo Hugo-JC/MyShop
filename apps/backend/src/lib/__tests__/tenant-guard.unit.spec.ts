@@ -66,4 +66,27 @@ describe("enforceTenantProductScopeMiddleware", () => {
     expect(next).toHaveBeenCalledTimes(1)
     expect(status).not.toHaveBeenCalled()
   })
+
+  it("scopes /store/products list query even when req.query is an Express 5 getter", async () => {
+    const proto = {
+      get query() {
+        return { limit: "12", sales_channel_id: "sc_other" }
+      },
+    }
+    const req = Object.create(proto) as TenantScopedRequest & MedusaRequest
+    Object.assign(req, {
+      path: "/store/products",
+      params: {},
+      scope: { resolve: () => ({ graph }) },
+      myshop_tenant: { sales_channel_id: "sc_store_a" },
+    })
+
+    await enforceTenantProductScopeMiddleware(req, response, next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect((req.query as Record<string, unknown>).limit).toBe("12")
+    expect((req.query as Record<string, unknown>).sales_channel_id).toEqual([
+      "sc_store_a",
+    ])
+  })
 })

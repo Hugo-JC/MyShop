@@ -117,16 +117,25 @@ export async function enqueueBackgroundJob(
   return { id, driver: "in-process" }
 }
 
+export function resolveQueueDriver(
+  env: { REDIS_URL?: string; REDIS_SUPPORTS_LUA?: string },
+  now = Date.now(),
+  cooldownUntil = bullCooldownUntil
+): "bullmq-redis" | "in-process" {
+  return env.REDIS_SUPPORTS_LUA === "true" &&
+    Boolean(env.REDIS_URL) &&
+    now >= cooldownUntil
+    ? "bullmq-redis"
+    : "in-process"
+}
+
 export async function getQueueHealthSummary() {
   const queueNames: QueueName[] = [
     "theme-snapshots",
     "wishlist-analytics",
     "cart-recovery",
   ]
-  const driver =
-    getBackendEnv().REDIS_URL && Date.now() >= bullCooldownUntil
-      ? "bullmq-redis"
-      : "in-process"
+  const driver = resolveQueueDriver(getBackendEnv())
 
   const details = await Promise.all(
     queueNames.map(async (name) => {

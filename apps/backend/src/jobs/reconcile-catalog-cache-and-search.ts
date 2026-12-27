@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { bumpCacheNamespaceVersion } from "../lib/cache"
+import { dispatchDurableJob } from "../lib/trigger-jobs"
 
 const RECONCILE_WINDOW_MS = 20 * 60 * 1000
 
@@ -42,8 +43,19 @@ export default async function reconcileCatalogCacheAndSearchJob(
 
     if (crossedCount > 0) {
       const nextVersion = await bumpCacheNamespaceVersion("catalog")
+      const dispatchResult = await dispatchDurableJob(
+        "catalog-search-reconcile",
+        {
+          crossedCount,
+          windowStart: windowStart.toISOString(),
+          windowEnd: now.toISOString(),
+        },
+        {
+          idempotencyKey: `catalog-reconcile:${windowStart.toISOString()}:${crossedCount}`,
+        }
+      )
       logger.info(
-        `Catalog cache reconciled after ${crossedCount} price list window transitions (catalog v${nextVersion})`
+        `Catalog cache reconciled after ${crossedCount} price list window transitions (catalog v${nextVersion}, job driver=${dispatchResult.driver})`
       )
     }
   } catch (error) {

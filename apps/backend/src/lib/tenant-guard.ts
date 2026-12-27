@@ -361,9 +361,17 @@ export async function enforceTenantProductScopeMiddleware(
     return next()
   }
 
-  const queryObj = (req.query || {}) as Record<string, unknown>
+  const queryObj: Record<string, unknown> = Object.assign(
+    Object.create(null) as Record<string, unknown>,
+    req.query && typeof req.query === "object" ? req.query : {}
+  )
   queryObj.sales_channel_id = [tenant.sales_channel_id]
-  req.query = queryObj as MedusaRequest["query"]
+  Object.defineProperty(req, "query", {
+    value: queryObj,
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  })
   return next()
 }
 

@@ -18,6 +18,7 @@ import {
   scopeAdminOrdersMiddleware,
   scopeAdminProductsMiddleware,
   scopeAdminSalesChannelsMiddleware,
+  scopeAdminStoresMiddleware,
 } from "../lib/admin-tenant-scope"
 import {
   linkRegisteredCustomerMiddleware,
@@ -248,6 +249,13 @@ export default defineMiddlewares({
       middlewares: [
         authenticate("user", ["session", "bearer", "api-key"]),
         scopeAdminSalesChannelsMiddleware,
+      ],
+    },
+    {
+      matcher: "/admin/stores*",
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scopeAdminStoresMiddleware,
       ],
     },
     // An admin can only open the stores their own account created.

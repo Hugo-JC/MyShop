@@ -4,10 +4,13 @@ import {
   getIntegrationsSummary,
   isAppyPayConfiguredFromEnv,
   isB2ConfiguredFromEnv,
+  isCloudflareSaasConfiguredFromEnv,
   isMeilisearchConfiguredFromEnv,
   isRedisInfraConfiguredFromEnv,
   isResendConfiguredFromEnv,
   isS3ConfiguredFromEnv,
+  isSentryConfiguredFromEnv,
+  isTriggerConfiguredFromEnv,
   isWhatsAppConfiguredFromEnv,
   resolveStorageConfig,
   type IntegrationsSummary,
@@ -143,6 +146,26 @@ const EnvSchema = z.object({
   MCP_ALLOW_DCR: z.enum(["true", "false"]).default("true"),
   MCP_APPROVAL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   MCP_MAX_BULK_ITEMS: z.coerce.number().int().min(1).max(200).default(25),
+
+  // Observabilidade (Sentry)
+  SENTRY_DSN: z.string().trim().optional(),
+  SENTRY_ENVIRONMENT: z.string().trim().optional(),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+
+  // Tarefas duráveis (Trigger.dev)
+  TRIGGER_API_URL: z.string().trim().default("https://api.trigger.dev"),
+  TRIGGER_SECRET_KEY: z.string().trim().optional(),
+
+  // Domínios próprios & cache na borda (Cloudflare for SaaS + Workers KV)
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().optional(),
+  CLOUDFLARE_ZONE_ID: z.string().trim().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().trim().optional(),
+  CLOUDFLARE_SAAS_FALLBACK_ORIGIN: z.string().trim().optional(),
+  CLOUDFLARE_TENANT_KV_NAMESPACE_ID: z.string().trim().optional(),
+
+  // Cache/rate limit HTTP opcional na borda Next.js (Upstash Redis)
+  UPSTASH_REDIS_REST_URL: z.string().trim().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional(),
 })
 
 export type BackendEnv = z.infer<typeof EnvSchema>
@@ -152,6 +175,7 @@ export function toEnvStringRecord(env: BackendEnv): Record<string, string | unde
     ...env,
     MCP_APPROVAL_TTL_SECONDS: String(env.MCP_APPROVAL_TTL_SECONDS),
     MCP_MAX_BULK_ITEMS: String(env.MCP_MAX_BULK_ITEMS),
+    SENTRY_TRACES_SAMPLE_RATE: String(env.SENTRY_TRACES_SAMPLE_RATE),
   }
 }
 
@@ -193,6 +217,21 @@ export function isMeilisearchConfigured(): boolean {
 export function isRedisInfraConfigured(): boolean {
   const env = getBackendEnv()
   return isRedisInfraConfiguredFromEnv(toEnvStringRecord(env))
+}
+
+export function isSentryConfigured(): boolean {
+  const env = getBackendEnv()
+  return isSentryConfiguredFromEnv(toEnvStringRecord(env))
+}
+
+export function isTriggerConfigured(): boolean {
+  const env = getBackendEnv()
+  return isTriggerConfiguredFromEnv(toEnvStringRecord(env))
+}
+
+export function isCloudflareSaasConfigured(): boolean {
+  const env = getBackendEnv()
+  return isCloudflareSaasConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function getBackendIntegrationsSummary(): IntegrationsSummary {

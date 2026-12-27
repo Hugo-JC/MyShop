@@ -177,9 +177,33 @@ export function bodyOf(req: MedusaRequest): Json {
   return req.body && typeof req.body === "object" ? (req.body as Json) : {}
 }
 
+/**
+ * Defines a mutable own `query` object on `req`. Needed on Express 5, where
+ * `req.query` is a prototype getter that re-parses the URL on every read so
+ * in-place mutations are silently lost before Medusa validates the query.
+ */
+export function setQueryObject(req: MedusaRequest, nextQuery: Json) {
+  Object.defineProperty(req, "query", {
+    value: nextQuery,
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  })
+}
+
+export function cloneQuery(req: MedusaRequest): Json {
+  const current = req.query
+  const copy = Object.create(null) as Json
+  if (current && typeof current === "object") {
+    Object.assign(copy, current)
+  }
+  return copy
+}
+
 export function setQuery(req: MedusaRequest, key: string, value: unknown) {
-  const query = (req.query || {}) as Json
+  const query = cloneQuery(req)
   query[key] = value
+  setQueryObject(req, query)
 }
 
 export function notFound(res: MedusaResponse, message: string) {
@@ -445,6 +469,145 @@ export async function scopeAdminSalesChannelsMiddleware(
       }
     }
   }
+
+  return next()
+}
+
+// ---------------------------------------------------------------------------
+// /admin/stores
+
+async function loadActiveSalesChannel(
+  req: MedusaRequest,
+  channelId: string
+): Promise<Json | null> {
+  try {
+    const query = req.scope.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "sales_channel",
+      fields: [
+        "id",
+        "name",
+        "description",
+        "is_disabled",
+        "metadata",
+        "created_at",
+        "updated_at",
+      ],
+      filters: { id: channelId },
+    })
+    const row = data?.[0]
+    return row && typeof row === "object" ? (row as Json) : null
+  } catch {
+    return null
+  }
+}
+
+function applyTenantChannelToStore(
+  store: unknown,
+  channelId: string | null,
+  channelObj: Json | null
+): unknown {
+  if (!store || typeof store !== "object") return store
+  const record = store as Json
+  const next: Json = {
+    ...record,
+    default_sales_channel_id: channelId,
+  }
+  if ("default_sales_channel" in record) {
+    next.default_sales_channel = channelObj
+  }
+  return next
+}
+
+/**
+ * Medusa's built-in admin UI (ProductCreate, Store settings, Sales Channels)
+ * reads `store.default_sales_channel_id` from `/admin/stores` and immediately
+ * fetches `/admin/sales-channels/:id`. In multi-store mode that must point at
+ * the active MyShop store's own channel rather than the global default channel,
+ * or `/admin/sales-channels` responds 404 and breaks product creation.
+ */
+export async function scopeAdminStoresMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const segments = adminPathSegments(req)
+  if (segments[0] !== "stores") return next()
+
+  const ctx = await getAdminStoreContext(req)
+  const channelId = ctx?.store?.sales_channel_id ?? null
+  const method = req.method.toUpperCase()
+
+  if (method === "POST" || method === "PATCH" || method === "PUT") {
+    const body = bodyOf(req)
+    if (body.default_sales_channel_id !== undefined) {
+      if (channelId && body.default_sales_channel_id === channelId) {
+        // Keep the tenant's channel from overwriting the global Medusa store.
+        delete body.default_sales_channel_id
+      } else {
+        return forbidden(
+          res,
+          "Cada loja MyShop usa o seu próprio canal de vendas."
+        )
+      }
+    }
+    return next()
+  }
+
+  if (method !== "GET") return next()
+
+  const original = res.json.bind(res)
+  res.json = ((payload: unknown) => {
+    if (res.statusCode >= 400 || !payload || typeof payload !== "object") {
+      return original(payload)
+    }
+    const body = payload as Json
+    const storesList = Array.isArray(body.stores) ? body.stores : null
+    const singleStore =
+      body.store && typeof body.store === "object" ? body.store : null
+
+    if (!storesList && !singleStore) {
+      return original(payload)
+    }
+
+    const targets = storesList ?? [singleStore]
+    const needsChannelObj = Boolean(
+      channelId &&
+        targets.some(
+          (entry) =>
+            entry &&
+            typeof entry === "object" &&
+            "default_sales_channel" in (entry as Json)
+        )
+    )
+
+    const sendWithChannel = (channelObj: Json | null) => {
+      const nextBody: Json = { ...body }
+      if (storesList) {
+        nextBody.stores = storesList.map((entry) =>
+          applyTenantChannelToStore(entry, channelId, channelObj)
+        )
+      }
+      if (singleStore) {
+        nextBody.store = applyTenantChannelToStore(
+          singleStore,
+          channelId,
+          channelObj
+        )
+      }
+      return original(nextBody)
+    }
+
+    if (!needsChannelObj || !channelId) {
+      return sendWithChannel(null)
+    }
+
+    loadActiveSalesChannel(req, channelId).then(
+      (channelObj) => sendWithChannel(channelObj),
+      () => sendWithChannel(null)
+    )
+    return res
+  }) as MedusaResponse["json"]
 
   return next()
 }

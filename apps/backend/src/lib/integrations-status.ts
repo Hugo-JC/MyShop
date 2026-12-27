@@ -6,6 +6,9 @@ export type IntegrationStatusItem = {
     | "s3_storage"
     | "meilisearch"
     | "redis_infra"
+    | "trigger_dev"
+    | "cloudflare_saas"
+    | "sentry"
   name: string
   category: "payment" | "notification" | "storage" | "search" | "infrastructure"
   configured: boolean
@@ -185,6 +188,28 @@ export function isRedisInfraConfiguredFromEnv(
   )
 }
 
+export function isTriggerConfiguredFromEnv(
+  rawEnv: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(rawEnv.TRIGGER_SECRET_KEY?.trim())
+}
+
+export function isCloudflareSaasConfiguredFromEnv(
+  rawEnv: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(
+    rawEnv.CLOUDFLARE_ZONE_ID?.trim() &&
+      rawEnv.CLOUDFLARE_API_TOKEN?.trim() &&
+      rawEnv.CLOUDFLARE_SAAS_FALLBACK_ORIGIN?.trim()
+  )
+}
+
+export function isSentryConfiguredFromEnv(
+  rawEnv: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(rawEnv.SENTRY_DSN?.trim())
+}
+
 export function getIntegrationsSummary(
   rawEnv: Record<string, string | undefined> = process.env
 ): IntegrationsSummary {
@@ -195,6 +220,10 @@ export function getIntegrationsSummary(
   const s3Ready = storageConfig.configured
   const meilisearchReady = isMeilisearchConfiguredFromEnv(rawEnv)
   const redisReady = isRedisInfraConfiguredFromEnv(rawEnv)
+  const redisLuaReady = rawEnv.REDIS_SUPPORTS_LUA === "true"
+  const triggerReady = isTriggerConfiguredFromEnv(rawEnv)
+  const cloudflareSaasReady = isCloudflareSaasConfiguredFromEnv(rawEnv)
+  const sentryReady = isSentryConfiguredFromEnv(rawEnv)
 
   const appypayHost = (() => {
     try {
@@ -298,12 +327,52 @@ export function getIntegrationsSummary(
         id: "redis_infra",
         name: "Redis Event Bus, Workflows e Locking",
         category: "infrastructure",
-        configured: redisReady,
-        mode: redisReady ? "live" : "fallback",
-        summary: redisReady
-          ? "Event Bus, Workflow Engine e Distributed Locking ligados ao Redis"
-          : "Módulos locais em memória ativos para desenvolvimento",
-        requiredEnvVars: ["REDIS_URL"],
+        configured: redisReady && redisLuaReady,
+        mode: redisReady && redisLuaReady ? "live" : "fallback",
+        summary:
+          redisReady && redisLuaReady
+            ? "Event Bus, Workflow Engine e Distributed Locking ligados ao Redis (Lua ativo)"
+            : redisReady
+              ? "REDIS_URL definido mas REDIS_SUPPORTS_LUA=false (módulos distribuídos em espera)"
+              : "Módulos locais em memória ativos para desenvolvimento",
+        requiredEnvVars: ["REDIS_URL", "REDIS_SUPPORTS_LUA"],
+      },
+      {
+        id: "trigger_dev",
+        name: "Trigger.dev (Tarefas Duráveis)",
+        category: "infrastructure",
+        configured: triggerReady,
+        mode: triggerReady ? "live" : "fallback",
+        summary: triggerReady
+          ? "Dispatcher durável ativo para retries, notificações e reconciliação"
+          : "Fallback para fila local/BullMQ até configurar TRIGGER_SECRET_KEY",
+        requiredEnvVars: ["TRIGGER_SECRET_KEY"],
+      },
+      {
+        id: "cloudflare_saas",
+        name: "Cloudflare for SaaS (Domínios & Edge KV)",
+        category: "infrastructure",
+        configured: cloudflareSaasReady,
+        mode: cloudflareSaasReady ? "live" : "fallback",
+        summary: cloudflareSaasReady
+          ? "Provisionamento SSL e sincronização de domínios próprios ativos"
+          : "Resolução local por base de dados até configurar zona/token Cloudflare",
+        requiredEnvVars: [
+          "CLOUDFLARE_ZONE_ID",
+          "CLOUDFLARE_API_TOKEN",
+          "CLOUDFLARE_SAAS_FALLBACK_ORIGIN",
+        ],
+      },
+      {
+        id: "sentry",
+        name: "Sentry (Monitorização de Erros)",
+        category: "infrastructure",
+        configured: sentryReady,
+        mode: sentryReady ? "live" : "fallback",
+        summary: sentryReady
+          ? `Reportes de erro ativos (${rawEnv.SENTRY_ENVIRONMENT || rawEnv.NODE_ENV || "development"})`
+          : "Sem envio externo até configurar SENTRY_DSN",
+        requiredEnvVars: ["SENTRY_DSN"],
       },
     ],
   }
