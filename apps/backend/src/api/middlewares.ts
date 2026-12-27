@@ -19,6 +19,15 @@ import {
   scopeAdminProductsMiddleware,
   scopeAdminSalesChannelsMiddleware,
 } from "../lib/admin-tenant-scope"
+import {
+  linkRegisteredCustomerMiddleware,
+  scopeAdminCustomerGroupsMiddleware,
+  scopeAdminCustomersMiddleware,
+  scopeAdminInventoryMiddleware,
+  scopeAdminOrderChildrenMiddleware,
+  scopeAdminOrderCustomersMiddleware,
+  scopeAdminVariantsMiddleware,
+} from "../lib/admin-tenant-entities"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
 import { adminMystoreMiddlewares } from "./admin/mystore/middlewares"
 import { storeMyshopMiddlewares } from "./store/myshop/middlewares"
@@ -153,6 +162,10 @@ export default defineMiddlewares({
       middlewares: [cartRateLimiter, enforceTenantCartScopeMiddleware],
     },
     {
+      matcher: "/store/customers",
+      middlewares: [linkRegisteredCustomerMiddleware],
+    },
+    {
       matcher: "/store/orders*",
       middlewares: [enforceTenantOrderScopeMiddleware],
     },
@@ -199,6 +212,7 @@ export default defineMiddlewares({
       middlewares: [
         authenticate("user", ["session", "bearer", "api-key"]),
         scopeAdminOrdersMiddleware,
+        scopeAdminOrderCustomersMiddleware,
       ],
     },
     {
@@ -206,8 +220,29 @@ export default defineMiddlewares({
       middlewares: [
         authenticate("user", ["session", "bearer", "api-key"]),
         scopeAdminOrdersMiddleware,
+        scopeAdminOrderCustomersMiddleware,
       ],
     },
+    // Customers, returns and variants follow the same active-store rules.
+    // See lib/admin-tenant-entities.ts.
+    ...[
+      ["/admin/customers*", scopeAdminCustomersMiddleware],
+      ["/admin/customer-groups*", scopeAdminCustomerGroupsMiddleware],
+      ["/admin/returns*", scopeAdminOrderChildrenMiddleware],
+      ["/admin/claims*", scopeAdminOrderChildrenMiddleware],
+      ["/admin/exchanges*", scopeAdminOrderChildrenMiddleware],
+      ["/admin/order-edits*", scopeAdminOrderChildrenMiddleware],
+      ["/admin/order-changes*", scopeAdminOrderChildrenMiddleware],
+      ["/admin/product-variants*", scopeAdminVariantsMiddleware],
+      ["/admin/inventory-items*", scopeAdminInventoryMiddleware],
+      ["/admin/reservations*", scopeAdminInventoryMiddleware],
+    ].map(([matcher, scope]) => ({
+      matcher: matcher as string,
+      middlewares: [
+        authenticate("user", ["session", "bearer", "api-key"]),
+        scope as typeof scopeAdminCustomersMiddleware,
+      ],
+    })),
     {
       matcher: "/admin/sales-channels*",
       middlewares: [

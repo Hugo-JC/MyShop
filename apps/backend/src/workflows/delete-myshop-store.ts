@@ -6,6 +6,11 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { deleteSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  customerIdsOfStores,
+  groupIdsOfStore,
+  storesOfCustomers,
+} from "../lib/admin-tenant-entities"
 import { isDedicatedSalesChannelForStore } from "../lib/store-cleanup"
 import { invalidateStoreCaches } from "../lib/store-sync"
 import { MYSHOP_MODULE } from "../modules/myshop"
@@ -250,10 +255,53 @@ export const deleteMyshopStoreStep = createStep(
   }
 )
 
+type StoreCustomerData = { customer_ids: string[]; customer_group_ids: string[] }
+
+/** Customers that only belong to this store, and the store's customer groups. */
+export const collectStoreCustomersStep = createStep(
+  "collect-myshop-store-customers",
+  async (input: DeleteMyshopStoreInput, { container }) => {
+    // A failure here stops the deletion before anything is removed.
+    const customerIds = await customerIdsOfStores(container, [input.store_id])
+    const stores = await storesOfCustomers(container, customerIds)
+    const exclusive = customerIds.filter((id) =>
+      (stores.get(id) ?? []).every((storeId) => storeId === input.store_id)
+    )
+    const groups = await groupIdsOfStore(container, input.store_id)
+    return new StepResponse<StoreCustomerData>({
+      customer_ids: exclusive,
+      customer_group_ids: groups,
+    })
+  }
+)
+
+/**
+ * Deletes the store's own customers and groups once the store is gone.
+ * Customers who also buy in another store are kept for that store.
+ */
+export const deleteStoreCustomersStep = createStep(
+  "delete-myshop-store-customers",
+  async (input: StoreCustomerData, { container }) => {
+    const customerService = container.resolve(Modules.CUSTOMER)
+    if (input.customer_group_ids.length) {
+      await customerService.deleteCustomerGroups(input.customer_group_ids)
+    }
+    if (input.customer_ids.length) {
+      await customerService.deleteCustomers(input.customer_ids)
+    }
+    return new StepResponse({
+      deleted_customers: input.customer_ids.length,
+      deleted_customer_groups: input.customer_group_ids.length,
+    })
+  }
+)
+
 export const deleteMyshopStoreWorkflow = createWorkflow(
   "delete-myshop-store",
   function (input: DeleteMyshopStoreInput) {
+    const customers = collectStoreCustomersStep(input)
     const result = deleteMyshopStoreStep(input)
+    deleteStoreCustomersStep(customers)
     return new WorkflowResponse(result)
   }
 )

@@ -1,3 +1,4 @@
+import { backfillCustomerStoreLinks } from "./admin-tenant-entities"
 import { MedusaContainer } from "@medusajs/framework"
 import {
   ContainerRegistrationKeys,
@@ -368,6 +369,16 @@ export async function syncAllStoresWithMedusa(container: MedusaContainer): Promi
     } catch {
       // One broken store must not stop the others from being repaired.
     }
+  }
+
+  // Customers who ordered before store isolation existed get their store.
+  try {
+    await backfillCustomerStoreLinks(container)
+  } catch (error) {
+    // Non-fatal: they become visible once linked on their next order.
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .warn(`[myshop] customer store backfill failed: ${(error as Error)?.message ?? error}`)
   }
 
   await invalidateStoreCaches()

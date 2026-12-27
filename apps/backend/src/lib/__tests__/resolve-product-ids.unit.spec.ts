@@ -1,4 +1,4 @@
-import { resolveProductIds } from "../helpers/resolve-product-ids"
+import { resolveProductIds } from "../../search/helpers/resolve-product-ids"
 
 const ctx = (data: unknown[]) =>
   ({
