@@ -103,6 +103,8 @@ const EnvSchema = z.object({
   B2_BUCKET: z.string().trim().optional(),
   B2_REGION: z.string().trim().default("us-west-004"),
   B2_ENDPOINT: z.string().trim().optional(),
+  /** "local" keeps uploads on disk even when B2/S3 keys are present. */
+  MYSHOP_STORAGE_DRIVER: z.string().trim().optional(),
   B2_KEY_ID: z.string().trim().optional(),
   B2_APPLICATION_KEY: z.string().trim().optional(),
   B2_FILE_URL: z.string().trim().optional(),

@@ -34,15 +34,30 @@ async function relatedProductIds(
 
   for (let i = 0; i < uniqueIds.length; i += RESOLVE_BATCH_SIZE) {
     const batch = uniqueIds.slice(i, i + RESOLVE_BATCH_SIZE)
-    const { data } = await query.graph({
-      entity,
-      fields,
-      filters: { id: batch },
-      withDeleted,
-    })
+    let data: unknown[] = []
+    try {
+      ;({ data } = await query.graph({
+        entity,
+        fields,
+        filters: { id: batch },
+        withDeleted,
+      }))
+    } catch {
+      // The entity is gone for good; nothing left to re-index through it.
+      continue
+    }
 
-    for (const row of data as Record<string, any>[]) {
-      for (const productId of pick(row)) {
+    // A row can be missing (hard-deleted, or removed with its product), so
+    // `data` may hold empty slots; skip them instead of crashing the event.
+    for (const row of (Array.isArray(data) ? data : []) as (Record<string, any> | null | undefined)[]) {
+      if (!row || typeof row !== "object") continue
+      let picked: (string | null | undefined)[] = []
+      try {
+        picked = pick(row) ?? []
+      } catch {
+        picked = []
+      }
+      for (const productId of picked) {
         if (productId) {
           collected.push(productId)
         }

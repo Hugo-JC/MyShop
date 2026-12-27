@@ -16,7 +16,11 @@ import {
   UserCircle,
   Users,
 } from "../components/icons"
-import { readActiveStoreId, subscribeActiveStoreChange } from "../lib/active-store"
+import {
+  readActiveStoreId,
+  subscribeActiveStoreChange,
+  syncActiveStoreWithServer,
+} from "../lib/active-store"
 
 const PRO_PRICE_LABEL = "2.500 Kz"
 const PLAN_HREF = "/app/planos"
@@ -85,6 +89,10 @@ function useAccount() {
   const [activeStoreId, setActiveStoreIdState] = useState<string>(() =>
     readActiveStoreId()
   )
+
+  useEffect(() => {
+    void syncActiveStoreWithServer()
+  }, [])
 
   useEffect(() => {
     return subscribeActiveStoreChange((nextStoreId) => {

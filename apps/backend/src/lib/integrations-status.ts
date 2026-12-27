@@ -64,9 +64,34 @@ function deriveRegionFromB2Endpoint(endpoint?: string): string | undefined {
   return match?.[1]
 }
 
+/** Removes stray wrapping quotes/spaces often pasted into `.env` values. */
+export function cleanEnvValue(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value.trim().replace(/^(['"])(.*)\1$/, "$2").trim()
+  return trimmed || undefined
+}
+
+/**
+ * Backblaze key IDs are hex: 12 chars (master key) or 25 (application key).
+ * Anything else is what B2 answers with "Malformed Access Key Id".
+ */
+export function looksLikeB2KeyId(value: string | undefined): boolean {
+  return Boolean(value && /^(?:[0-9a-f]{12}|[0-9a-f]{25})$/i.test(value))
+}
+
 export function resolveStorageConfig(
-  rawEnv: Record<string, string | undefined> = process.env
+  inputEnv: Record<string, string | undefined> = process.env
 ): ResolvedStorageConfig {
+  const rawEnv: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(inputEnv)) {
+    rawEnv[key] = cleanEnvValue(value)
+  }
+
+  // MYSHOP_STORAGE_DRIVER=local keeps uploads on disk (handy in development).
+  if ((rawEnv.MYSHOP_STORAGE_DRIVER || "").toLowerCase() === "local") {
+    return { configured: false, provider: "local", region: "local", forcePathStyle: false }
+  }
+
   const b2Bucket = rawEnv.B2_BUCKET?.trim()
   const b2KeyId = rawEnv.B2_KEY_ID?.trim()
   const b2AppKey = rawEnv.B2_APPLICATION_KEY?.trim()

@@ -21,6 +21,7 @@ import {
 } from "./tenant-slug"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
+import { repairStoreSalesChannel } from "./store-channel-repair"
 import provisionMyshopStoreWorkflow from "../workflows/provision-myshop-store"
 
 const PLACEHOLDER_STORE_NAMES = new Set([
@@ -353,28 +354,19 @@ export async function syncAllStoresWithMedusa(container: MedusaContainer): Promi
     if (res.action === "updated") updatedCount += 1
   }
 
-  // Repair any MyshopStore missing a dedicated sales_channel_id
-  const allAfter = await myshopService.listMyshopStores({}, { take: 200 })
-  const takenChannels = new Set(
-    allAfter
-      .map((s) => s.sales_channel_id)
-      .filter((id): id is string => Boolean(id))
+  // Give every MyShop store a channel that is truly its own (dedicated,
+  // linked, readable by publishable keys). Oldest stores first so a shared
+  // channel stays with the store that had it first.
+  const allAfter = await myshopService.listMyshopStores(
+    {},
+    { take: 1000, order: { created_at: "ASC" } }
   )
-
   for (const store of allAfter) {
-    if (!store.sales_channel_id) {
-      const channelId = await ensureDedicatedSalesChannelForStore(
-        container,
-        store,
-        takenChannels
-      )
-      await myshopService.updateMyshopStores({
-        id: store.id,
-        sales_channel_id: channelId,
-      })
-      channelRepairedCount += 1
-    } else {
-      await linkChannelToPublishableKeys(container, store.sales_channel_id)
+    try {
+      const result = await repairStoreSalesChannel(container, store.id)
+      if (result.actions.length) channelRepairedCount += 1
+    } catch {
+      // One broken store must not stop the others from being repaired.
     }
   }
 

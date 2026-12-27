@@ -1,0 +1,447 @@
+import type {
+  MedusaNextFunction,
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { MYSHOP_MODULE } from "../modules/myshop"
+import type MyshopModuleService from "../modules/myshop/service"
+import { getAdminActorId } from "./store-ownership"
+
+/**
+ * Multi-store isolation for the core Medusa admin routes
+ * (`/admin/products`, `/admin/orders`, `/admin/draft-orders`,
+ * `/admin/sales-channels`).
+ *
+ * Each MyShop store sells through its own sales channel. The admin works on
+ * one "active store" at a time: the one picked on the store chooser, saved on
+ * the user (`metadata.myshop_active_store_id`) and always re-checked against
+ * `myshop_store.owner_user_id`. These middlewares then:
+ *
+ * - filter every list to the active store's sales channel,
+ * - put new products / draft orders in that channel (whatever the form sent),
+ * - answer 404 for a product, order or channel of any other store.
+ *
+ * They are registered without a method so they run before Medusa's own
+ * validators, which then validate the scoped query/body as usual. Everything
+ * fails closed: no active store means empty lists and refused writes.
+ */
+
+export const ACTIVE_STORE_METADATA_KEY = "myshop_active_store_id"
+
+/** Matches no sales channel, so a list scoped to it is always empty. */
+export const NO_STORE_CHANNEL = "sc_myshop_no_active_store"
+
+export type AdminStoreContext = {
+  userId: string
+  store: {
+    id: string
+    name: string
+    slug: string
+    sales_channel_id: string | null
+  } | null
+  /** Sales channels of every store this admin owns. */
+  ownedChannelIds: string[]
+}
+
+type ScopedRequest = MedusaRequest & {
+  __myshopAdminStore?: Promise<AdminStoreContext | null>
+}
+
+type OwnedStoreRow = {
+  id: string
+  name: string
+  slug: string
+  sales_channel_id?: string | null
+}
+
+/** Picks the active store among the admin's own stores (pure, for tests). */
+export function pickActiveStore<T extends { id: string }>(
+  owned: T[],
+  requestedId: string | null | undefined
+): T | null {
+  if (requestedId) {
+    const match = owned.find((store) => store.id === requestedId)
+    if (match) return match
+  }
+  return owned.length === 1 ? owned[0] : null
+}
+
+async function loadAdminStoreContext(
+  req: MedusaRequest
+): Promise<AdminStoreContext | null> {
+  const userId = getAdminActorId(req)
+  if (!userId) return null
+
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const owned = (await myshopService.listMyshopStores(
+    { owner_user_id: userId },
+    { select: ["id", "name", "slug", "sales_channel_id"], take: 500 }
+  )) as OwnedStoreRow[]
+
+  let requestedId: string | null = null
+  try {
+    const userService = req.scope.resolve(Modules.USER)
+    const user = await userService.retrieveUser(userId, {
+      select: ["id", "metadata"],
+    })
+    const value = (user?.metadata as Record<string, unknown> | null)?.[
+      ACTIVE_STORE_METADATA_KEY
+    ]
+    requestedId = typeof value === "string" ? value : null
+  } catch {
+    requestedId = null
+  }
+
+  const active = pickActiveStore(owned, requestedId)
+  return {
+    userId,
+    store: active
+      ? {
+          id: active.id,
+          name: active.name,
+          slug: active.slug,
+          sales_channel_id: active.sales_channel_id ?? null,
+        }
+      : null,
+    ownedChannelIds: owned
+      .map((store) => store.sales_channel_id)
+      .filter((id): id is string => Boolean(id)),
+  }
+}
+
+/** Active store of the signed-in admin, resolved once per request. */
+export function getAdminStoreContext(
+  req: MedusaRequest
+): Promise<AdminStoreContext | null> {
+  const scoped = req as ScopedRequest
+  if (!scoped.__myshopAdminStore) {
+    scoped.__myshopAdminStore = loadAdminStoreContext(req)
+  }
+  return scoped.__myshopAdminStore
+}
+
+/** Saves the admin's active store after checking they own it. */
+export async function saveActiveStoreForUser(
+  req: MedusaRequest,
+  userId: string,
+  storeId: string
+): Promise<boolean> {
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { id: storeId, owner_user_id: userId },
+    { select: ["id"], take: 1 }
+  )
+  if (!store) return false
+
+  const userService = req.scope.resolve(Modules.USER)
+  const user = await userService.retrieveUser(userId, {
+    select: ["id", "metadata"],
+  })
+  await userService.updateUsers({
+    id: userId,
+    metadata: {
+      ...((user?.metadata as Record<string, unknown> | null) ?? {}),
+      [ACTIVE_STORE_METADATA_KEY]: storeId,
+    },
+  })
+  ;(req as ScopedRequest).__myshopAdminStore = undefined
+  return true
+}
+
+// ---------------------------------------------------------------------------
+// Path helpers
+
+/** `/admin/products/prod_1/variants?x` -> ["products", "prod_1", "variants"] */
+export function adminPathSegments(req: MedusaRequest): string[] {
+  const raw = (req.originalUrl || req.url || "").split("?")[0] || ""
+  return raw
+    .replace(/^\/admin\/?/, "")
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment)
+      } catch {
+        return segment
+      }
+    })
+}
+
+type Json = Record<string, unknown>
+
+function bodyOf(req: MedusaRequest): Json {
+  return req.body && typeof req.body === "object" ? (req.body as Json) : {}
+}
+
+function setQuery(req: MedusaRequest, key: string, value: unknown) {
+  const query = (req.query || {}) as Json
+  query[key] = value
+}
+
+function notFound(res: MedusaResponse, message: string) {
+  return res.status(404).json({ type: "not_found", message })
+}
+
+function noActiveStore(res: MedusaResponse) {
+  return res.status(409).json({
+    type: "no_active_store",
+    message:
+      "Escolha uma loja ativa (menu da conta → Trocar de loja) antes de continuar.",
+  })
+}
+
+function forbidden(res: MedusaResponse, message: string) {
+  return res.status(403).json({ type: "not_allowed", message })
+}
+
+type GraphQuery = {
+  graph: (args: {
+    entity: string
+    fields: string[]
+    filters?: Record<string, unknown>
+    withDeleted?: boolean
+  }) => Promise<{ data?: unknown[] }>
+}
+
+async function productChannels(
+  req: MedusaRequest,
+  productIds: string[]
+): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>()
+  if (!productIds.length) return result
+  const query = req.scope.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "product",
+    fields: ["id", "sales_channels.id"],
+    filters: { id: productIds },
+  })
+  for (const row of (data ?? []) as {
+    id: string
+    sales_channels?: ({ id?: string } | null)[] | null
+  }[]) {
+    if (!row?.id) continue
+    result.set(
+      row.id,
+      (row.sales_channels ?? [])
+        .map((channel) => channel?.id)
+        .filter((id): id is string => Boolean(id))
+    )
+  }
+  return result
+}
+
+/** True when the product is sold in the given channel. */
+export function productBelongsToChannel(
+  channels: string[] | undefined,
+  channelId: string | null
+): boolean {
+  return Boolean(channelId && channels?.includes(channelId))
+}
+
+// ---------------------------------------------------------------------------
+// /admin/products
+
+const PRODUCT_COLLECTION_ACTIONS = new Set(["batch", "export", "import", "imports"])
+
+function forceChannel(target: Json, channelId: string) {
+  target.sales_channels = [{ id: channelId }]
+}
+
+export async function scopeAdminProductsMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const segments = adminPathSegments(req)
+  if (segments[0] !== "products") return next()
+
+  const ctx = await getAdminStoreContext(req)
+  const channelId = ctx?.store?.sales_channel_id ?? null
+  const method = req.method.toUpperCase()
+  const second = segments[1]
+
+  // List / create
+  if (!second) {
+    if (method === "GET") {
+      setQuery(req, "sales_channel_id", [channelId ?? NO_STORE_CHANNEL])
+      return next()
+    }
+    if (method === "POST") {
+      if (!channelId) return noActiveStore(res)
+      forceChannel(bodyOf(req), channelId)
+      return next()
+    }
+    return next()
+  }
+
+  if (PRODUCT_COLLECTION_ACTIONS.has(second)) {
+    if (second === "export") {
+      if (!channelId) return noActiveStore(res)
+      setQuery(req, "sales_channel_id", [channelId])
+      return next()
+    }
+    if (second === "import" || second === "imports") {
+      return forbidden(
+        res,
+        "A importação por CSV ainda não está disponível no modo multi-loja. Crie os produtos pelo formulário da sua loja."
+      )
+    }
+    // batch
+    if (!channelId) return noActiveStore(res)
+    const body = bodyOf(req)
+    const create = Array.isArray(body.create) ? (body.create as Json[]) : []
+    const update = Array.isArray(body.update) ? (body.update as Json[]) : []
+    const remove = Array.isArray(body.delete) ? (body.delete as unknown[]) : []
+    create.forEach((item) => item && forceChannel(item, channelId))
+    update.forEach((item) => {
+      if (item && item.sales_channels !== undefined) forceChannel(item, channelId)
+    })
+    const ids = [
+      ...update.map((item) => item?.id),
+      ...remove,
+    ].filter((id): id is string => typeof id === "string")
+    const channels = await productChannels(req, ids)
+    if (ids.some((id) => !productBelongsToChannel(channels.get(id), channelId))) {
+      return notFound(res, "Produto nao encontrado nesta loja.")
+    }
+    return next()
+  }
+
+  // /admin/products/:id and everything under it
+  if (!channelId) return notFound(res, "Produto nao encontrado nesta loja.")
+  const channels = await productChannels(req, [second])
+  if (!channels.has(second)) return next() // let Medusa answer its own 404
+  if (!productBelongsToChannel(channels.get(second), channelId)) {
+    return notFound(res, "Produto nao encontrado nesta loja.")
+  }
+  if (method === "POST" && segments.length === 2) {
+    const body = bodyOf(req)
+    if (body.sales_channels !== undefined) forceChannel(body, channelId)
+  }
+  return next()
+}
+
+// ---------------------------------------------------------------------------
+// /admin/orders and /admin/draft-orders
+
+async function orderChannel(
+  req: MedusaRequest,
+  orderId: string
+): Promise<{ found: boolean; channelId: string | null }> {
+  const query = req.scope.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "order",
+    fields: ["id", "sales_channel_id"],
+    filters: { id: orderId },
+  })
+  const row = data?.[0] as { id?: string; sales_channel_id?: string | null } | undefined
+  return { found: Boolean(row?.id), channelId: row?.sales_channel_id ?? null }
+}
+
+export async function scopeAdminOrdersMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const segments = adminPathSegments(req)
+  if (segments[0] !== "orders" && segments[0] !== "draft-orders") return next()
+
+  const ctx = await getAdminStoreContext(req)
+  const channelId = ctx?.store?.sales_channel_id ?? null
+  const method = req.method.toUpperCase()
+  const id = segments[1]
+
+  if (!id) {
+    if (method === "GET") {
+      setQuery(req, "sales_channel_id", [channelId ?? NO_STORE_CHANNEL])
+      return next()
+    }
+    if (method === "POST" && segments[0] === "draft-orders") {
+      if (!channelId) return noActiveStore(res)
+      bodyOf(req).sales_channel_id = channelId
+    }
+    return next()
+  }
+
+  // Order exports and other collection actions are scoped like the list.
+  if (id === "export") {
+    if (!channelId) return noActiveStore(res)
+    setQuery(req, "sales_channel_id", [channelId])
+    return next()
+  }
+
+  if (!channelId) return notFound(res, "Encomenda nao encontrada nesta loja.")
+  const order = await orderChannel(req, id)
+  if (!order.found) return next()
+  if (order.channelId !== channelId) {
+    return notFound(res, "Encomenda nao encontrada nesta loja.")
+  }
+  if (method === "POST" && segments.length === 2) {
+    const body = bodyOf(req)
+    if (body.sales_channel_id !== undefined) body.sales_channel_id = channelId
+  }
+  return next()
+}
+
+// ---------------------------------------------------------------------------
+// /admin/sales-channels
+
+export async function scopeAdminSalesChannelsMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const segments = adminPathSegments(req)
+  if (segments[0] !== "sales-channels") return next()
+
+  const ctx = await getAdminStoreContext(req)
+  const channelId = ctx?.store?.sales_channel_id ?? null
+  const method = req.method.toUpperCase()
+  const id = segments[1]
+
+  if (!id) {
+    if (method === "GET") {
+      setQuery(req, "id", [channelId ?? NO_STORE_CHANNEL])
+      return next()
+    }
+    return forbidden(
+      res,
+      "Cada loja MyShop tem o seu próprio canal de vendas. Crie uma nova loja em vez de um canal."
+    )
+  }
+
+  if (!channelId || id !== channelId) {
+    return notFound(res, "Canal de vendas nao encontrado.")
+  }
+
+  if (method === "DELETE" && segments.length === 2) {
+    return forbidden(
+      res,
+      "O canal de vendas da loja não pode ser apagado. Para remover tudo, elimine a loja."
+    )
+  }
+
+  // Adding products to the channel: only products already in one of this
+  // admin's own stores (or in none) may be added.
+  if (segments[2] === "products" && method === "POST") {
+    const body = bodyOf(req)
+    const add = Array.isArray(body.add)
+      ? (body.add as unknown[]).filter((v): v is string => typeof v === "string")
+      : []
+    if (add.length) {
+      const owned = new Set(ctx?.ownedChannelIds ?? [])
+      const channels = await productChannels(req, add)
+      const foreign = add.some((productId) => {
+        const list = channels.get(productId)
+        if (!list) return true
+        return list.some((channel) => !owned.has(channel))
+      })
+      if (foreign) {
+        return notFound(res, "Produto nao encontrado nas suas lojas.")
+      }
+    }
+  }
+
+  return next()
+}

@@ -23,6 +23,22 @@ export const ensureStoreSalesChannelStep = createStep(
   "ensure-store-sales-channel",
   async (input: EnsureStoreSalesChannelInput, { container }) => {
     if (input.sales_channel_id) {
+      // Never hand a new store a channel another MyShop store already sells in.
+      const myshopService = container.resolve<{
+        listMyshopStores: (
+          filters: Record<string, unknown>,
+          config?: Record<string, unknown>
+        ) => Promise<{ id: string }[]>
+      }>("myshop")
+      const taken = await myshopService.listMyshopStores(
+        { sales_channel_id: input.sales_channel_id },
+        { select: ["id"], take: 1 }
+      )
+      if (taken.length) {
+        throw new Error(
+          "Este canal de vendas já pertence a outra loja. Cada loja precisa do seu próprio canal."
+        )
+      }
       return new StepResponse(
         { sales_channel_id: input.sales_channel_id },
         { createdSalesChannelId: null } as EnsureSalesChannelCompensation

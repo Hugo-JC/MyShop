@@ -3,6 +3,7 @@ import { getCachedJson, setCachedJson } from "./cache"
 import { isTrustedHost, normalizeSafeHost } from "./security"
 import { validateStoreSlug } from "./tenant-slug"
 import { isDedicatedSalesChannelForStore } from "./store-cleanup"
+import { repairStoreSalesChannel } from "./store-channel-repair"
 import MyshopModuleService from "../modules/myshop/service"
 
 export type TenantResolutionStrategy = "slug" | "domain"
@@ -84,7 +85,37 @@ function toResolvedStore(row: {
   }
 }
 
+const CHANNEL_REPAIR_THROTTLE_SECONDS = 120
+
+/**
+ * Checks the store's channel; when the check fails, repairs the channel once
+ * (throttled per store) and checks again. Old stores whose channel was shared,
+ * unlinked or renamed used to answer 404 forever; now they heal themselves.
+ */
 async function verifySalesChannelIsolation(
+  myshopService: MyshopModuleService,
+  store: ResolvedMyshopStore,
+  scope?: ResolverScopeLike
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const first = await verifySalesChannelIsolationOnce(myshopService, store, scope)
+  if (first.ok || !scope?.resolve) return first
+
+  const throttleKey = `mystore:channel-repair:${store.id}`
+  if (await getCachedJson<number>(throttleKey)) return first
+  await setCachedJson(throttleKey, Date.now(), CHANNEL_REPAIR_THROTTLE_SECONDS)
+
+  try {
+    const result = await repairStoreSalesChannel(scope as never, store.id)
+    if (result.sales_channel_id) {
+      store.sales_channel_id = result.sales_channel_id
+    }
+  } catch {
+    return first
+  }
+  return verifySalesChannelIsolationOnce(myshopService, store, scope)
+}
+
+async function verifySalesChannelIsolationOnce(
   myshopService: MyshopModuleService,
   store: ResolvedMyshopStore,
   scope?: ResolverScopeLike
