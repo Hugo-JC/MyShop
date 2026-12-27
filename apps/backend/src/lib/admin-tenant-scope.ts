@@ -42,6 +42,8 @@ export type AdminStoreContext = {
   } | null
   /** Sales channels of every store this admin owns. */
   ownedChannelIds: string[]
+  /** Every store this admin owns. */
+  ownedStoreIds: string[]
 }
 
 type ScopedRequest = MedusaRequest & {
@@ -107,6 +109,7 @@ async function loadAdminStoreContext(
     ownedChannelIds: owned
       .map((store) => store.sales_channel_id)
       .filter((id): id is string => Boolean(id)),
+    ownedStoreIds: owned.map((store) => store.id),
   }
 }
 
@@ -170,20 +173,20 @@ export function adminPathSegments(req: MedusaRequest): string[] {
 
 type Json = Record<string, unknown>
 
-function bodyOf(req: MedusaRequest): Json {
+export function bodyOf(req: MedusaRequest): Json {
   return req.body && typeof req.body === "object" ? (req.body as Json) : {}
 }
 
-function setQuery(req: MedusaRequest, key: string, value: unknown) {
+export function setQuery(req: MedusaRequest, key: string, value: unknown) {
   const query = (req.query || {}) as Json
   query[key] = value
 }
 
-function notFound(res: MedusaResponse, message: string) {
+export function notFound(res: MedusaResponse, message: string) {
   return res.status(404).json({ type: "not_found", message })
 }
 
-function noActiveStore(res: MedusaResponse) {
+export function noActiveStore(res: MedusaResponse) {
   return res.status(409).json({
     type: "no_active_store",
     message:
@@ -191,11 +194,11 @@ function noActiveStore(res: MedusaResponse) {
   })
 }
 
-function forbidden(res: MedusaResponse, message: string) {
+export function forbidden(res: MedusaResponse, message: string) {
   return res.status(403).json({ type: "not_allowed", message })
 }
 
-type GraphQuery = {
+export type GraphQuery = {
   graph: (args: {
     entity: string
     fields: string[]
@@ -204,7 +207,7 @@ type GraphQuery = {
   }) => Promise<{ data?: unknown[] }>
 }
 
-async function productChannels(
+export async function productChannels(
   req: MedusaRequest,
   productIds: string[]
 ): Promise<Map<string, string[]>> {
@@ -325,7 +328,7 @@ export async function scopeAdminProductsMiddleware(
 // ---------------------------------------------------------------------------
 // /admin/orders and /admin/draft-orders
 
-async function orderChannel(
+export async function orderChannel(
   req: MedusaRequest,
   orderId: string
 ): Promise<{ found: boolean; channelId: string | null }> {
