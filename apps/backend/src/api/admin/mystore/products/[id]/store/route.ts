@@ -3,11 +3,12 @@ import type {
   MedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import type MyshopModuleService from "../../../../../../modules/myshop/service"
 import { getAdminActorId } from "../../../../../../lib/store-ownership"
 import type { MoveProductStoreSchema } from "../../../middlewares"
+import { moveProductStoreWorkflow } from "../../../../../../workflows/mcp-mutations"
 
 type OwnedStore = { id: string; name: string; slug: string; sales_channel_id?: string | null }
 
@@ -82,22 +83,15 @@ export async function POST(
     return res.status(404).json({ type: "not_found", message: "Produto nao encontrado." })
   }
 
-  const link = req.scope.resolve(ContainerRegistrationKeys.LINK)
   const toDismiss = channels.filter((id) => id !== target.sales_channel_id)
-  if (toDismiss.length) {
-    await link.dismiss(
-      toDismiss.map((sales_channel_id) => ({
-        [Modules.PRODUCT]: { product_id: productId },
-        [Modules.SALES_CHANNEL]: { sales_channel_id },
-      }))
-    )
-  }
-  if (!channels.includes(target.sales_channel_id)) {
-    await link.create({
-      [Modules.PRODUCT]: { product_id: productId },
-      [Modules.SALES_CHANNEL]: { sales_channel_id: target.sales_channel_id },
-    })
-  }
+  await moveProductStoreWorkflow(req.scope).run({
+    input: {
+      product_id: productId,
+      sales_channel_id: target.sales_channel_id,
+      dismiss_sales_channel_ids: toDismiss,
+      create_link: !channels.includes(target.sales_channel_id),
+    },
+  })
 
   return res.status(200).json({ product_id: productId, store: target })
 }

@@ -11,6 +11,7 @@ import McpModuleService from "../../../../../../../modules/mcp/service"
 import { getAdminActorId } from "../../../../../../../lib/store-ownership"
 import { MYSHOP_MODULE } from "../../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../../modules/myshop/service"
+import { updateMcpPendingActionWorkflow } from "../../../../../../../workflows/mcp-mutations"
 
 const RejectSchema = z
   .object({
@@ -73,12 +74,14 @@ export async function POST(
     )
   }
 
-  const updated = await mcpService.updateMcpPendingActions({
-    id: action.id,
-    status: "rejected",
-    decided_by_user_id: actorId,
-    decided_at: new Date(),
-    execution_result_json: reason ? { rejected_reason: reason } : null,
+  const { result: updated } = await updateMcpPendingActionWorkflow(req.scope).run({
+    input: {
+      id: action.id,
+      status: "rejected",
+      decided_by_user_id: actorId,
+      decided_at: new Date(),
+      execution_result_json: reason ? { rejected_reason: reason } : null,
+    },
   })
 
   await recordMcpAudit(req.scope, {

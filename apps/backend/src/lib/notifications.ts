@@ -1,4 +1,5 @@
 import { normalizeAngolaPhone } from "./appypay"
+import { MedusaError } from "@medusajs/framework/utils"
 
 export type NotificationTemplateId =
   | "order-confirmation"
@@ -34,7 +35,10 @@ export function escapeNotificationHtml(raw: unknown): string {
 export function formatWhatsAppRecipient(rawPhone: string): string {
   const trimmed = rawPhone.trim()
   if (!trimmed) {
-    throw new Error("Numero de telefone WhatsApp em falta.")
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Numero de telefone WhatsApp em falta."
+    )
   }
 
   try {
@@ -42,7 +46,8 @@ export function formatWhatsAppRecipient(rawPhone: string): string {
   } catch {
     const digits = trimmed.replace(/\D/g, "")
     if (digits.length < 8 || digits.length > 15) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
         "Numero de telefone WhatsApp invalido. Use formato angolano (ex: 923456789) ou internacional E.164."
       )
     }
@@ -287,7 +292,8 @@ export async function sendWhatsAppCloudMessage(input: {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "")
-    throw new Error(
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
       `WhatsApp Cloud API falhou (HTTP ${response.status}): ${errText.slice(0, 180)}`
     )
   }
@@ -312,7 +318,10 @@ export async function sendResendEmail(input: {
 }): Promise<{ id: string; mode: "live" | "logged" }> {
   const toEmail = input.to.trim()
   if (!toEmail || !toEmail.includes("@")) {
-    throw new Error("Endereco de email de destino invalido.")
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Endereco de email de destino invalido."
+    )
   }
 
   const rendered = renderOrderEmailTemplate(input.template, input.data)
@@ -346,7 +355,8 @@ export async function sendResendEmail(input: {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "")
-    throw new Error(
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
       `Resend API falhou (HTTP ${response.status}): ${errText.slice(0, 180)}`
     )
   }

@@ -61,7 +61,7 @@ export default {
     // Canonical GET cache key avoids query-string cache-busting bypasses.
     const cacheUrl = new URL(url.pathname, url.origin).toString()
     const cacheKey = new Request(cacheUrl, { method: "GET" })
-    const cache = caches.default
+    const cache = (caches as unknown as { default: Cache }).default
 
     const isRangeRequest = request.headers.has("Range")
     if (!isRangeRequest) {

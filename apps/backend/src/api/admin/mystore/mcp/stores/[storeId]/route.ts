@@ -14,6 +14,10 @@ import { MCP_MODULE } from "../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../modules/mcp/service"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../modules/myshop/service"
+import {
+  upsertMcpStoreAuthorizationWorkflow,
+  updateMcpClientGrantWorkflow,
+} from "../../../../../../workflows/mcp-mutations"
 
 const UpdateStoreMcpSchema = z.object({
   enabled: z.boolean(),
@@ -91,12 +95,11 @@ export async function PUT(
     updated_by: actorId,
   }
 
-  const saved = existing
-    ? await mcpService.updateMcpStoreAuthorizations({ id: existing.id, ...payload })
-    : await mcpService.createMcpStoreAuthorizations({
-        store_id: storeId,
-        ...payload,
-      })
+  const { result: saved } = await upsertMcpStoreAuthorizationWorkflow(req.scope).run({
+    input: existing
+      ? { existingId: existing.id, payload }
+      : { existingId: null, payload: { store_id: storeId, ...payload } },
+  })
 
   await recordMcpAudit(req.scope, {
     correlationId: `admin_mcp_store_${Date.now()}`,
@@ -135,11 +138,15 @@ export async function DELETE(
     { take: 1 }
   )
   if (existingRows[0]) {
-    await mcpService.updateMcpStoreAuthorizations({
-      id: existingRows[0].id,
-      enabled: false,
-      access_mode: "disabled",
-      updated_by: actorId,
+    await upsertMcpStoreAuthorizationWorkflow(req.scope).run({
+      input: {
+        existingId: existingRows[0].id,
+        payload: {
+          enabled: false,
+          access_mode: "disabled",
+          updated_by: actorId,
+        },
+      },
     })
   }
 
@@ -149,9 +156,11 @@ export async function DELETE(
     { take: 200 }
   )
   for (const grant of grants) {
-    await mcpService.updateMcpClientGrants({
-      id: grant.id,
-      active_store_id: null,
+    await updateMcpClientGrantWorkflow(req.scope).run({
+      input: {
+        id: grant.id,
+        active_store_id: null,
+      },
     })
   }
 

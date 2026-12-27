@@ -18,6 +18,11 @@ import {
 import { dispatchOAuthCompletionEvent } from "../../../lib/mcp/oauth-webhook"
 import { MCP_MODULE } from "../../../modules/mcp"
 import McpModuleService from "../../../modules/mcp/service"
+import {
+  createMcpClientGrantWorkflow,
+  updateMcpClientGrantWorkflow,
+  updateMcpOauthAuthCodeWorkflow,
+} from "../../../workflows/mcp-mutations"
 
 const AuthCodeGrantSchema = z.object({
   grant_type: z.literal("authorization_code"),
@@ -180,9 +185,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       { take: 1 }
     )
     if (clients[0]?.is_blocked) {
-      await mcpService.updateMcpOauthAuthCodes({
-        id: authCode.id,
-        consumed_at: new Date(),
+      await updateMcpOauthAuthCodeWorkflow(req.scope).run({
+        input: {
+          id: authCode.id,
+          consumed_at: new Date(),
+        },
       })
       return sendOAuthError(
         req,
@@ -195,9 +202,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       )
     }
 
-    await mcpService.updateMcpOauthAuthCodes({
-      id: authCode.id,
-      consumed_at: new Date(),
+    await updateMcpOauthAuthCodeWorkflow(req.scope).run({
+      input: {
+        id: authCode.id,
+        consumed_at: new Date(),
+      },
     })
 
     const scopes = normalizeStringArray(authCode.scopes) as McpScope[]
@@ -207,24 +216,26 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     const refreshFamilyId = generateOpaqueToken("fam_", 12)
     const expiresAt = new Date(Date.now() + MCP_REFRESH_TOKEN_TTL_SECONDS * 1000)
 
-    const grant = await mcpService.createMcpClientGrants({
-      grant_type: "oauth",
-      owner_user_id: authCode.user_id,
-      client_id: authCode.client_id,
-      label: null,
-      token_prefix: null,
-      token_hash: null,
-      refresh_token_hash: refreshHash,
-      refresh_family_id: refreshFamilyId,
-      scopes: scopes as unknown as Record<string, unknown>,
-      allowed_store_mode: "selected",
-      allowed_store_ids: allowedStoreIds as unknown as Record<string, unknown>,
-      active_store_id: allowedStoreIds.length === 1 ? allowedStoreIds[0] : null,
-      expires_at: expiresAt,
-      last_used_at: new Date(),
-      revoked_at: null,
-      revoked_by: null,
-      revoke_reason: null,
+    const { result: grant } = await createMcpClientGrantWorkflow(req.scope).run({
+      input: {
+        grant_type: "oauth",
+        owner_user_id: authCode.user_id,
+        client_id: authCode.client_id,
+        label: null,
+        token_prefix: null,
+        token_hash: null,
+        refresh_token_hash: refreshHash,
+        refresh_family_id: refreshFamilyId,
+        scopes: scopes as unknown as Record<string, unknown>,
+        allowed_store_mode: "selected",
+        allowed_store_ids: allowedStoreIds as unknown as Record<string, unknown>,
+        active_store_id: allowedStoreIds.length === 1 ? allowedStoreIds[0] : null,
+        expires_at: expiresAt,
+        last_used_at: new Date(),
+        revoked_at: null,
+        revoked_by: null,
+        revoke_reason: null,
+      },
     })
 
     const accessToken = await signMcpAccessToken({
@@ -324,10 +335,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       )
     }
     if (parsed.data.client_id && parsed.data.client_id !== grant.client_id) {
-      await mcpService.updateMcpClientGrants({
-        id: grant.id,
-        revoked_at: new Date(),
-        revoke_reason: "refresh_client_mismatch",
+      await updateMcpClientGrantWorkflow(req.scope).run({
+        input: {
+          id: grant.id,
+          revoked_at: new Date(),
+          revoke_reason: "refresh_client_mismatch",
+        },
       })
       return sendOAuthError(
         req,
@@ -345,10 +358,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       { take: 1 }
     )
     if (clients[0]?.is_blocked) {
-      await mcpService.updateMcpClientGrants({
-        id: grant.id,
-        revoked_at: new Date(),
-        revoke_reason: "client_blocked",
+      await updateMcpClientGrantWorkflow(req.scope).run({
+        input: {
+          id: grant.id,
+          revoked_at: new Date(),
+          revoke_reason: "client_blocked",
+        },
       })
       return sendOAuthError(
         req,
@@ -378,11 +393,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     const newRefreshHash = hashSha256(newRawRefresh)
     const newExpiresAt = new Date(Date.now() + MCP_REFRESH_TOKEN_TTL_SECONDS * 1000)
 
-    await mcpService.updateMcpClientGrants({
-      id: grant.id,
-      refresh_token_hash: newRefreshHash,
-      expires_at: newExpiresAt,
-      last_used_at: new Date(),
+    await updateMcpClientGrantWorkflow(req.scope).run({
+      input: {
+        id: grant.id,
+        refresh_token_hash: newRefreshHash,
+        expires_at: newExpiresAt,
+        last_used_at: new Date(),
+      },
     })
 
     const scopes = normalizeStringArray(grant.scopes) as McpScope[]

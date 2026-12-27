@@ -13,6 +13,7 @@ import McpModuleService from "../../../../../modules/mcp/service"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
 import { getAdminActorId } from "../../../../../lib/store-ownership"
+import { updateMcpPendingActionWorkflow } from "../../../../../workflows/mcp-mutations"
 
 const ALLOWED_STATUSES = new Set([
   "pending",
@@ -84,11 +85,12 @@ export async function GET(
       const isExpired = new Date(action.expires_at) <= now
       if (action.status === "pending" && isExpired) {
         effectiveStatus = "expired"
-        await mcpService
-          .updateMcpPendingActions({
+        await updateMcpPendingActionWorkflow(req.scope).run({
+          input: {
             id: action.id,
             status: "expired",
-          })
+          },
+        })
           .catch(() => undefined)
       }
       if (effectiveStatus === "pending") {

@@ -25,6 +25,7 @@ import { dispatchOAuthCompletionEvent } from "../../../../../../lib/mcp/oauth-we
 import { resolveOAuthClient } from "../../../../../../lib/mcp/oauth-clients"
 import { MCP_MODULE } from "../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../modules/mcp/service"
+import { createMcpOauthAuthCodeWorkflow } from "../../../../../../workflows/mcp-mutations"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../modules/myshop/service"
 import { getAdminActorId } from "../../../../../../lib/store-ownership"
@@ -346,17 +347,19 @@ export async function POST(
   const codeHash = hashSha256(rawCode)
   const expiresAt = new Date(Date.now() + MCP_AUTH_CODE_TTL_SECONDS * 1000)
 
-  await mcpService.createMcpOauthAuthCodes({
-    code_hash: codeHash,
-    client_id: client.client_id,
-    user_id: actorId,
-    redirect_uri: oauthParams.redirect_uri,
-    code_challenge: oauthParams.code_challenge,
-    resource: urls.mcpResourceUrl,
-    scopes: scopes as unknown as Record<string, unknown>,
-    allowed_store_ids: uniqueRequestedStoreIds as unknown as Record<string, unknown>,
-    expires_at: expiresAt,
-    consumed_at: null,
+  await createMcpOauthAuthCodeWorkflow(req.scope).run({
+    input: {
+      code_hash: codeHash,
+      client_id: client.client_id,
+      user_id: actorId,
+      redirect_uri: oauthParams.redirect_uri,
+      code_challenge: oauthParams.code_challenge,
+      resource: urls.mcpResourceUrl,
+      scopes: scopes as unknown as Record<string, unknown>,
+      allowed_store_ids: uniqueRequestedStoreIds as unknown as Record<string, unknown>,
+      expires_at: expiresAt,
+      consumed_at: null,
+    },
   })
 
   clearOAuthTxCookie(req, res)

@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
+import { MedusaError } from "@medusajs/framework/utils"
 
 export type AppyPayMethodKind = "GPO" | "REF"
 
@@ -55,7 +56,8 @@ export function normalizeAngolaPhone(raw: string): NormalizedAngolaPhone {
   }
 
   if (!ANGOLA_LOCAL_PHONE_PATTERN.test(local9)) {
-    throw new Error(
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
       "Numero Multicaixa Express invalido. Informe 9 digitos angolanos comecados por 9 (ex: 923 456 789)."
     )
   }
@@ -77,7 +79,10 @@ export function formatAppyPayAmount(amount: number, currencyCode: string): numbe
   const normalizedCurrency = currencyCode.trim().toLowerCase()
   const numeric = Number(amount)
   if (!Number.isFinite(numeric) || numeric <= 0) {
-    throw new Error("O valor do pagamento AppyPay deve ser superior a zero.")
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "O valor do pagamento AppyPay deve ser superior a zero."
+    )
   }
 
   if (normalizedCurrency === "aoa") {
@@ -244,7 +249,8 @@ export class AppyPayClient {
       !this.options.clientSecret ||
       !this.options.resource
     ) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
         "Credenciais AppyPay incompletas (APPYPAY_CLIENT_ID, APPYPAY_CLIENT_SECRET, APPYPAY_RESOURCE)."
       )
     }
@@ -272,7 +278,8 @@ export class AppyPayClient {
     })
 
     if (!response.ok) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
         `Falha na autenticacao OAuth2 AppyPay (HTTP ${response.status}).`
       )
     }
@@ -283,7 +290,10 @@ export class AppyPayClient {
     }
 
     if (!payload.access_token) {
-      throw new Error("AppyPay nao devolveu access_token valido.")
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "AppyPay nao devolveu access_token valido."
+      )
     }
 
     const ttlMs = Math.max(120, Number(payload.expires_in ?? 3600)) * 1000
@@ -339,7 +349,8 @@ export class AppyPayClient {
 
     if (!this.isConfigured()) {
       if (this.options.allowSimulation === false) {
-        throw new Error(
+        throw new MedusaError(
+          MedusaError.Types.UNEXPECTED_STATE,
           "AppyPay nao configurado neste ambiente. Configure as credenciais para processar pagamentos reais."
         )
       }
@@ -404,7 +415,8 @@ export class AppyPayClient {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "")
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
         `AppyPay recusou a cobranca (HTTP ${response.status}): ${errorText.slice(0, 180)}`
       )
     }
@@ -424,7 +436,8 @@ export class AppyPayClient {
     } | undefined)?.reference
 
     if (input.method === "REF" && !refData?.referenceNumber) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
         "AppyPay nao devolveu referenceNumber valido para o Pagamento por Referencia."
       )
     }
@@ -469,7 +482,8 @@ export class AppyPayClient {
     })
 
     if (!response.ok) {
-      throw new Error(
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
         `Falha ao consultar cobranca AppyPay ${chargeId} (HTTP ${response.status}).`
       )
     }

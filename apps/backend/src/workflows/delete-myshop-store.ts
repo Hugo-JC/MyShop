@@ -259,7 +259,7 @@ type StoreCustomerData = { customer_ids: string[]; customer_group_ids: string[] 
 
 /** Customers that only belong to this store, and the store's customer groups. */
 export const collectStoreCustomersStep = createStep(
-  "collect-myshop-store-customers",
+  "collect-store-customers",
   async (input: DeleteMyshopStoreInput, { container }) => {
     // A failure here stops the deletion before anything is removed.
     const customerIds = await customerIdsOfStores(container, [input.store_id])
@@ -280,7 +280,7 @@ export const collectStoreCustomersStep = createStep(
  * Customers who also buy in another store are kept for that store.
  */
 export const deleteStoreCustomersStep = createStep(
-  "delete-myshop-store-customers",
+  "delete-store-customers",
   async (input: StoreCustomerData, { container }) => {
     const customerService = container.resolve(Modules.CUSTOMER)
     if (input.customer_group_ids.length) {

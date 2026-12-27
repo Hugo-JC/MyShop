@@ -2,13 +2,14 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type { OrderNotificationData } from "../../../../../../lib/notifications"
 import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../../modules/myshop/service"
 import { resolveTenantBySlug } from "../../../../../../lib/tenant-resolution"
 import type { NotifyOrderSchema } from "../../../middlewares"
 import { getAdminActorId } from "../../../../../../lib/store-ownership"
+import { createAdminNotificationWorkflow } from "../../../../../../workflows/mcp-mutations"
 
 export async function POST(
   req: AuthenticatedMedusaRequest<NotifyOrderSchema>,
@@ -18,7 +19,6 @@ export async function POST(
   const { channel, template, to } = req.validatedBody
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const notificationService = req.scope.resolve(Modules.NOTIFICATION)
 
   const { data: orders } = await query.graph({
     entity: "order",
@@ -127,11 +127,13 @@ export async function POST(
     referenceNumber: reference?.referenceNumber,
   }
 
-  const sent = await notificationService.createNotifications({
-    to: recipient,
-    channel,
-    template,
-    data: payloadData,
+  const { result: sent } = await createAdminNotificationWorkflow(req.scope).run({
+    input: {
+      to: recipient,
+      channel,
+      template,
+      data: payloadData as unknown as Record<string, unknown>,
+    },
   })
 
   return res.status(200).json({

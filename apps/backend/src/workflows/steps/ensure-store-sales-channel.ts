@@ -1,6 +1,7 @@
 import {
   ContainerRegistrationKeys,
   Modules,
+  MedusaError,
 } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
@@ -35,7 +36,8 @@ export const ensureStoreSalesChannelStep = createStep(
         { select: ["id"], take: 1 }
       )
       if (taken.length) {
-        throw new Error(
+        throw new MedusaError(
+          MedusaError.Types.NOT_ALLOWED,
           "Este canal de vendas já pertence a outra loja. Cada loja precisa do seu próprio canal."
         )
       }

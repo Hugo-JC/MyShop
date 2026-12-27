@@ -3,8 +3,7 @@ import { z } from "@medusajs/framework/zod"
 import { getBackendEnv } from "../../../lib/env"
 import { isValidRedirectUri } from "../../../lib/mcp/cimd"
 import { generateOpaqueToken } from "../../../lib/mcp/crypto"
-import { MCP_MODULE } from "../../../modules/mcp"
-import McpModuleService from "../../../modules/mcp/service"
+import { createMcpOauthClientWorkflow } from "../../../workflows/mcp-mutations"
 
 const DcrSchema = z.object({
   client_name: z.string().trim().min(1).max(80).default("Cliente MCP"),
@@ -54,16 +53,17 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       : null
 
   const clientId = generateOpaqueToken("mcp_cli_", 18)
-  const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
-  await mcpService.createMcpOauthClients({
-    client_id: clientId,
-    registration_type: "dcr",
-    client_name: parsed.data.client_name,
-    redirect_uris: validUris as unknown as Record<string, unknown>,
-    client_uri: clientUri,
-    logo_uri: logoUri,
-    metadata_fetched_at: new Date(),
-    is_blocked: false,
+  await createMcpOauthClientWorkflow(req.scope).run({
+    input: {
+      client_id: clientId,
+      registration_type: "dcr",
+      client_name: parsed.data.client_name,
+      redirect_uris: validUris as unknown as Record<string, unknown>,
+      client_uri: clientUri,
+      logo_uri: logoUri,
+      metadata_fetched_at: new Date(),
+      is_blocked: false,
+    },
   })
 
   return res.status(201).json({

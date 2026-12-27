@@ -13,6 +13,7 @@ import McpModuleService from "../../../../../modules/mcp/service"
 import { getAdminActorId } from "../../../../../lib/store-ownership"
 import { MYSHOP_MODULE } from "../../../../../modules/myshop"
 import MyshopModuleService from "../../../../../modules/myshop/service"
+import { createMcpClientGrantWorkflow } from "../../../../../workflows/mcp-mutations"
 
 const CreatePatSchema = z.object({
   label: z.string().trim().min(2).max(80),
@@ -72,27 +73,29 @@ export async function POST(
   const token = generatePatToken()
   const mcpService = req.scope.resolve<McpModuleService>(MCP_MODULE)
 
-  const grant = await mcpService.createMcpClientGrants({
-    grant_type: "pat",
-    owner_user_id: actorId,
-    client_id: "pat-admin",
-    label: parsed.data.label,
-    token_prefix: token.prefix,
-    token_hash: token.hash,
-    refresh_token_hash: null,
-    refresh_family_id: null,
-    scopes: parsed.data.scopes as unknown as Record<string, unknown>,
-    allowed_store_mode: parsed.data.allowed_store_mode,
-    allowed_store_ids: parsed.data.allowed_store_ids as unknown as Record<string, unknown>,
-    active_store_id:
-      parsed.data.allowed_store_ids.length === 1
-        ? parsed.data.allowed_store_ids[0]
-        : null,
-    expires_at: expiresAt,
-    last_used_at: null,
-    revoked_at: null,
-    revoked_by: null,
-    revoke_reason: null,
+  const { result: grant } = await createMcpClientGrantWorkflow(req.scope).run({
+    input: {
+      grant_type: "pat",
+      owner_user_id: actorId,
+      client_id: "pat-admin",
+      label: parsed.data.label,
+      token_prefix: token.prefix,
+      token_hash: token.hash,
+      refresh_token_hash: null,
+      refresh_family_id: null,
+      scopes: parsed.data.scopes as unknown as Record<string, unknown>,
+      allowed_store_mode: parsed.data.allowed_store_mode,
+      allowed_store_ids: parsed.data.allowed_store_ids as unknown as Record<string, unknown>,
+      active_store_id:
+        parsed.data.allowed_store_ids.length === 1
+          ? parsed.data.allowed_store_ids[0]
+          : null,
+      expires_at: expiresAt,
+      last_used_at: null,
+      revoked_at: null,
+      revoked_by: null,
+      revoke_reason: null,
+    },
   })
 
   await recordMcpAudit(req.scope, {

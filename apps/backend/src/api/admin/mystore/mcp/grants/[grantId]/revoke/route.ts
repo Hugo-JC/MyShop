@@ -8,6 +8,7 @@ import { isMcpBearerRequest } from "../../../../../../../lib/mcp/auth"
 import { MCP_MODULE } from "../../../../../../../modules/mcp"
 import McpModuleService from "../../../../../../../modules/mcp/service"
 import { getAdminActorId } from "../../../../../../../lib/store-ownership"
+import { updateMcpClientGrantWorkflow } from "../../../../../../../workflows/mcp-mutations"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
@@ -45,12 +46,14 @@ export async function POST(
       ? body.reason.trim().slice(0, 200)
       : "Revogado manualmente no painel Admin"
 
-  const updated = await mcpService.updateMcpClientGrants({
-    id: existing.id,
-    revoked_at: new Date(),
-    revoked_by: actorId,
-    revoke_reason: reason,
-    refresh_token_hash: null,
+  const { result: updated } = await updateMcpClientGrantWorkflow(req.scope).run({
+    input: {
+      id: existing.id,
+      revoked_at: new Date(),
+      revoked_by: actorId,
+      revoke_reason: reason,
+      refresh_token_hash: null,
+    },
   })
 
   await recordMcpAudit(req.scope, {

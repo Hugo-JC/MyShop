@@ -3,6 +3,7 @@ import { MCP_PAT_PREFIX } from "../../../lib/mcp/constants"
 import { hashPatToken, hashSha256 } from "../../../lib/mcp/crypto"
 import { MCP_MODULE } from "../../../modules/mcp"
 import McpModuleService from "../../../modules/mcp/service"
+import { updateMcpClientGrantWorkflow } from "../../../workflows/mcp-mutations"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const body =
@@ -20,10 +21,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         { take: 1 }
       )
       if (grants[0] && !grants[0].revoked_at) {
-        await mcpService.updateMcpClientGrants({
-          id: grants[0].id,
-          revoked_at: new Date(),
-          revoke_reason: "oauth_revoke_endpoint",
+        await updateMcpClientGrantWorkflow(req.scope).run({
+          input: {
+            id: grants[0].id,
+            revoked_at: new Date(),
+            revoke_reason: "oauth_revoke_endpoint",
+          },
         })
       }
     } else if (token.startsWith("msmcp_rt_")) {
@@ -33,10 +36,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         { take: 1 }
       )
       if (grants[0] && !grants[0].revoked_at) {
-        await mcpService.updateMcpClientGrants({
-          id: grants[0].id,
-          revoked_at: new Date(),
-          revoke_reason: "oauth_revoke_endpoint",
+        await updateMcpClientGrantWorkflow(req.scope).run({
+          input: {
+            id: grants[0].id,
+            revoked_at: new Date(),
+            revoke_reason: "oauth_revoke_endpoint",
+          },
         })
       }
     }

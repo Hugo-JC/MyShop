@@ -12,6 +12,7 @@ import { getAdminActorId } from "../../../../lib/store-ownership"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 import provisionMyshopStoreWorkflow from "../../../../workflows/provision-myshop-store"
+import { updateMyshopStoreMutationWorkflow } from "../../../../workflows/mcp-mutations"
 import { ListStoresQuerySchema, ProvisionStoreSchema } from "../middlewares"
 
 const ADMIN_STORES_CACHE_TTL_SECONDS = 30
@@ -162,9 +163,11 @@ export async function POST(
   const created = (result as { store?: { id?: string } })?.store
   if (created?.id) {
     const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
-    await myshopService.updateMyshopStores({
-      id: created.id,
-      owner_user_id: ownerUserId,
+    await updateMyshopStoreMutationWorkflow(req.scope).run({
+      input: {
+        id: created.id,
+        owner_user_id: ownerUserId,
+      },
     })
     ;(created as Record<string, unknown>).owner_user_id = ownerUserId
   }

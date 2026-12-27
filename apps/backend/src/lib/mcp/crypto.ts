@@ -24,7 +24,10 @@ function getTokenPepper(): string {
     return env.MCP_TOKEN_PEPPER
   }
   if (env.NODE_ENV === "production") {
-    throw new Error("MCP_TOKEN_PEPPER must be configured in production")
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "MCP_TOKEN_PEPPER must be configured in production"
+    )
   }
   if (!cachedDevPepper) {
     cachedDevPepper = crypto
