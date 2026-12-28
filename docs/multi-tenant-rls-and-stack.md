@@ -1,30 +1,54 @@
-# MyShop — Guia Incremental: Tigris Storage, Vidstack, SSE e Stack Multi-Tenant
+# MyShop — Guia Incremental: Tigris Storage (Bucket Privado), Vidstack, SSE e Stack Multi-Tenant
 
 Este guia resume a ativação e manutenção das camadas atualizadas por cima do **Next.js 16 + Medusa v2.24.2 + PostgreSQL + Cloudflare**.
 
-## 1. Armazenamento Único — Tigris Storage (Zero Egress)
+## 1. Armazenamento Único — Tigris Storage (Bucket Privado + Entrega Pública Segura)
 
-O Backblaze B2 e o Amazon S3 foram removidos e substituídos pelo **Tigris Storage** (`https://t3.storage.dev`, região `auto`).
+O Backblaze B2 e o Amazon S3 foram removidos e substituídos pelo **Tigris Storage** (`https://t3.storage.dev`, região `auto`), com **bucket privado por padrão** (`TIGRIS_BUCKET_VISIBILITY=private`).
 
-- **Bucket público (`TIGRIS_PUBLIC_BUCKET`)**: fotos de produtos, banners e logótipos. Configure um domínio personalizado (`TIGRIS_PUBLIC_URL`, ex.: `https://cdn.sua-plataforma.ao`). Na Cloudflare, o `CNAME` deve ficar em modo **DNS Only (nuvem cinzenta)** para o Tigris emitir o SSL.
-- **Bucket privado (`TIGRIS_PRIVATE_BUCKET`)**: faturas PDF, produtos digitais e documentos restritos. Acesso via URLs pré-assinadas (`POST /admin/mystore/uploads/private-url`) ou Worker em `apps/media-proxy`.
-- **Uploads rápidos na criação de produtos**: o painel comprime imagens em WebP em paralelo, pede URLs pré-assinadas em lote (`POST /admin/mystore/uploads/presign`) e envia o binário diretamente do navegador para o Tigris (com fallback local automático apenas em desenvolvimento quando as chaves Tigris ainda não estiverem definidas).
+- **Separação rigorosa de pastas**:
+  - **Catálogo público** (`products`, `brand`, `hero`, `editorial`, `themes`): armazenado no bucket privado, mas servido publicamente apenas como imagens (`WebP`, `JPEG`, `PNG`) com cache imutável.
+  - **Ficheiros restritos** (`invoices`, `digital`, `documents`): **sempre bloqueados (`HTTP 403`)** nos proxies públicos — acessíveis apenas via links temporários autenticados (`POST /admin/mystore/uploads/private-url`).
+- **Dois modos automáticos para servir imagens ao público**:
+  1. **Proxy embutido do backend (zero setup extra)**: enquanto `TIGRIS_PUBLIC_URL` não estiver definido, o sistema gera automaticamente URLs `MEDUSA_BACKEND_URL/media/myshop/<storeId>/<pasta>/<ficheiro>` (ou `/media/myshop/...`). Funciona fora de `/store/*`, portanto `<img src="...">` carrega normalmente sem `x-publishable-api-key`.
+  2. **Cloudflare Worker em domínio próprio (`apps/media-proxy`)**: quando publicar o Worker e definir `TIGRIS_PUBLIC_URL=https://media.sua-plataforma.ao`, as imagens passam a ser servidas com cache na borda da Cloudflare sem tocar no backend.
+- **Upload rápido em WebP + fallback automático**:
+  - O painel comprime imagens em WebP em paralelo, pede URLs pré-assinadas em lote (`POST /admin/mystore/uploads/presign`) e envia direto ao Tigris.
+  - O cliente S3 usa `requestChecksumCalculation: "WHEN_REQUIRED"` e `responseChecksumValidation: "WHEN_REQUIRED"` (essencial no AWS SDK v3.729+ para evitar parâmetros `x-amz-checksum-crc32` que quebram presigned `PUT` no navegador/Tigris) e assina apenas `Content-Type`.
+  - Se o `PUT` direto falhar (por exemplo, antes de configurar o CORS do bucket no Tigris), o painel faz **fallback automático** para `POST /admin/mystore/uploads` (upload server-side para o Tigris) para que nenhum envio falhe.
 
-Variáveis necessárias em `.env`:
+Variáveis em `.env`:
 - `TIGRIS_ENDPOINT` (padrão `https://t3.storage.dev`)
 - `TIGRIS_REGION` (`auto`)
-- `TIGRIS_PUBLIC_BUCKET`
-- `TIGRIS_PRIVATE_BUCKET`
-- `TIGRIS_PUBLIC_URL` (opcional, domínio próprio)
+- `TIGRIS_BUCKET` (ou `TIGRIS_PRIVATE_BUCKET`)
+- `TIGRIS_BUCKET_VISIBILITY` (`private` por padrão)
+- `TIGRIS_PUBLIC_URL` (opcional — URL do Worker `apps/media-proxy`)
 - `TIGRIS_ACCESS_KEY_ID`
 - `TIGRIS_SECRET_ACCESS_KEY`
 - `TIGRIS_FORCE_PATH_STYLE` (`false` por padrão)
+
+### CORS recomendado no bucket privado do Tigris (para upload direto pelo navegador)
+
+```json
+[
+  {
+    "AllowedOrigins": [
+      "http://localhost:9000",
+      "https://admin.sua-plataforma.ao"
+    ],
+    "AllowedMethods": ["PUT", "HEAD", "GET"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
 
 ## 2. Pré-visualização de Vídeos Externos (Vidstack)
 
 - Vídeos **não** são carregados para o bucket; apenas links `https://` externos são aceites.
 - **Vidstack** (`@vidstack/react`, carregado sob demanda) reproduz **YouTube**, **Vimeo** e links diretos (`.mp4`, `.webm`, `.m3u8`, `.ogg`).
-- **TikTok** e **Instagram** utilizam cartões seguros de pré-visualização / iframe com `sandbox` (sem scripts externos inseguros).
+- **TikTok** e **Instagram** utilizam cartões seguros de pré-visualização / iframe com `sandbox`.
 - Nota de manutenção: `@vidstack/react` encontra-se em manutenção de segurança até 2028; planeie futura migração para *Video.js 10* (`@videojs/react`) quando estiver estável para React 19.
 
 ## 3. Atualizações ao Vivo (SSE Leve)

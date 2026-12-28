@@ -73,6 +73,8 @@ export async function POST(
   return res.status(200).json({
     mode: "direct",
     provider: "tigris",
+    bucketVisibility: storage.visibility,
+    proxyMode: storage.proxyMode,
     uploads,
   })
 }

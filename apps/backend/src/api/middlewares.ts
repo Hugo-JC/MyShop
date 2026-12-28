@@ -90,11 +90,22 @@ const mcpOAuthDcrRateLimiter = createRateLimiterMiddleware({
   windowMs: 60_000,
 })
 
+const mediaProxyRateLimiter = createRateLimiterMiddleware({
+  prefix: "media-proxy",
+  max: 600,
+  windowMs: 60_000,
+  bypassIfTrustedSsr: true,
+})
+
 export default defineMiddlewares({
   routes: [
     {
       matcher: "/.well-known/*",
       middlewares: [securityHeadersMiddleware],
+    },
+    {
+      matcher: "/media/*",
+      middlewares: [securityHeadersMiddleware, mediaProxyRateLimiter],
     },
     {
       matcher: "/oauth/*",

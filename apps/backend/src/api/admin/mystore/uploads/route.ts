@@ -16,6 +16,7 @@ import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership
 import { validateStoreSlug } from "../../../../lib/tenant-slug"
 import {
   buildTigrisObjectKey,
+  isPublicMediaFolder,
   sanitizePathSegment,
   uploadBufferToTigris,
 } from "../../../../lib/tigris-storage"
@@ -32,6 +33,9 @@ export async function GET(
     provider: storage.provider,
     configured: storage.configured,
     directUploadEnabled: storage.provider === "tigris" && storage.configured,
+    bucket: storage.bucket ?? null,
+    bucketVisibility: storage.visibility,
+    proxyMode: storage.proxyMode,
     publicBucket: storage.publicBucket ?? null,
     privateBucketConfigured: Boolean(storage.privateBucket),
     publicUrl: storage.fileUrl ?? null,
@@ -104,11 +108,12 @@ export async function POST(
   const storage = getStorageConfig()
   if (storage.configured && storage.provider === "tigris") {
     try {
+      const visibility = isPublicMediaFolder(safeFolder) ? "public" : "private"
       const uploaded = await uploadBufferToTigris({
         key: objectKey,
         buffer: validated.buffer,
         mimeType: validated.mimeType,
-        visibility: "public",
+        visibility,
       })
       return res.status(201).json({
         ok: true,
@@ -116,6 +121,7 @@ export async function POST(
         url: uploaded.url,
         key: uploaded.key,
         provider: "tigris",
+        proxyMode: uploaded.proxyMode,
         bytes: validated.buffer.length,
       })
     } catch (error) {

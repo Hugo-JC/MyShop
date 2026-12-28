@@ -101,9 +101,11 @@ const EnvSchema = z.object({
   RESEND_FROM_EMAIL: z.string().trim().optional(),
   RESEND_FROM_NAME: z.string().trim().default("MyShop Angola"),
 
-  // Armazenamento Único — Tigris Storage (S3-compatível, egress gratuito)
+  // Armazenamento Único — Tigris Storage (S3-compatível, bucket privado por padrão)
   TIGRIS_ENDPOINT: z.string().trim().default("https://t3.storage.dev"),
   TIGRIS_REGION: z.string().trim().default("auto"),
+  TIGRIS_BUCKET: z.string().trim().optional(),
+  TIGRIS_BUCKET_VISIBILITY: z.enum(["private", "public"]).default("private"),
   TIGRIS_PUBLIC_BUCKET: z.string().trim().optional(),
   TIGRIS_PRIVATE_BUCKET: z.string().trim().optional(),
   TIGRIS_PUBLIC_URL: z.string().trim().optional(),

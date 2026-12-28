@@ -11,7 +11,12 @@ TIGRIS_REGION = "auto"
 # npx wrangler secret put TIGRIS_ACCESS_KEY_ID
 # npx wrangler secret put TIGRIS_SECRET_ACCESS_KEY
 #
-# Nota: o catálogo público (fotos de produtos, banners e logótipos) deve ser servido
-# diretamente pelo bucket público do Tigris com domínio personalizado (CNAME em modo
-# DNS Only / nuvem cinzenta na Cloudflare). Este Worker é reservado ao bucket privado
-# (faturas PDF, produtos digitais e documentos restritos).
+# Depois de publicar o Worker (ex: https://media.sua-plataforma.ao), defina
+# no backend:
+#   TIGRIS_PUBLIC_URL=https://media.sua-plataforma.ao
+#
+# Seguranca: este Worker serve APENAS pastas de catalogo publico
+# (products, brand, hero, editorial, themes) com cache imutavel na borda
+# da Cloudflare. As pastas privadas (invoices, digital, documents) sao
+# bloqueadas com HTTP 403 e so podem ser acedidas por links assinados
+# autenticados no backend (/admin/mystore/uploads/private-url).

@@ -17,18 +17,43 @@ export const DEFAULT_TIGRIS_REGION = "auto"
 export const PRESIGN_PUT_TTL_SECONDS = 300
 export const PRESIGN_GET_TTL_SECONDS = 300
 
-const ALLOWED_FOLDERS = new Set([
+export const PUBLIC_MEDIA_FOLDERS = new Set([
   "products",
   "brand",
   "hero",
   "editorial",
   "themes",
+])
+
+export const PRIVATE_ONLY_FOLDERS = new Set([
   "invoices",
   "digital",
   "documents",
 ])
 
+const ALLOWED_FOLDERS = new Set([
+  ...PUBLIC_MEDIA_FOLDERS,
+  ...PRIVATE_ONLY_FOLDERS,
+])
+
+export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
+  "image/webp",
+  "image/jpeg",
+  "image/png",
+])
+
 export type TigrisVisibility = "public" | "private"
+export type TigrisProxyMode = "custom-domain" | "backend-proxy" | "direct-public" | "local"
+
+export function isPublicMediaFolder(folder: string): boolean {
+  return PUBLIC_MEDIA_FOLDERS.has(sanitizePathSegment(folder, 32))
+}
+
+export function isAllowedPublicImageContentType(rawContentType?: string | null): boolean {
+  if (!rawContentType) return false
+  const mime = rawContentType.split(";")[0].trim().toLowerCase()
+  return ALLOWED_PUBLIC_IMAGE_MIME_TYPES.has(mime)
+}
 
 function isDisallowedEndpointHost(hostname: string): boolean {
   const lower = hostname.toLowerCase()
@@ -96,6 +121,33 @@ export function normalizeTigrisPublicBaseUrl(rawUrl?: string | null): string | u
   }
 }
 
+function normalizeBackendProxyBaseUrl(rawUrl?: string | null): string | undefined {
+  const trimmed = rawUrl?.trim()
+  if (!trimmed) return "/media"
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("..") || trimmed.includes("\\")) {
+      return "/media"
+    }
+    return trimmed.replace(/\/+$/, "") || "/media"
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.username || parsed.password) return "/media"
+    const isLocalDev =
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    if (parsed.protocol !== "https:" && !isLocalDev) {
+      return "/media"
+    }
+    if (parsed.protocol === "https:" && isDisallowedEndpointHost(parsed.hostname)) {
+      return "/media"
+    }
+    return trimmed.replace(/\/+$/, "")
+  } catch {
+    return "/media"
+  }
+}
+
 export function sanitizePathSegment(raw: string, maxLen = 64): string {
   return raw
     .normalize("NFD")
@@ -133,11 +185,12 @@ export function buildTigrisObjectKey(input: {
   return `myshop/${safeStoreId}/${safeFolder}/${uniqueName}`
 }
 
-export function buildTigrisPublicUrl(input: {
+export function buildTigrisMediaUrl(input: {
   publicUrl?: string
   endpoint: string
   bucket: string
   key: string
+  proxyMode?: TigrisProxyMode
 }): string {
   const cleanKey = input.key.replace(/^\/+/, "")
   const encodedKey = cleanKey
@@ -145,14 +198,34 @@ export function buildTigrisPublicUrl(input: {
     .map((segment) => encodeURIComponent(segment))
     .join("/")
 
+  if (input.proxyMode === "backend-proxy") {
+    const proxyBase = normalizeBackendProxyBaseUrl(input.publicUrl) || "/media"
+    return `${proxyBase}/${encodedKey}`
+  }
+
   const customBase = normalizeTigrisPublicBaseUrl(input.publicUrl)
   if (customBase) {
     return `${customBase}/${encodedKey}`
   }
 
+  if (input.proxyMode === "custom-domain") {
+    // Fallback safely to backend proxy if custom domain was malformed
+    return `/media/${encodedKey}`
+  }
+
   const parsed = new URL(normalizeTigrisEndpoint(input.endpoint))
   const cleanBucket = input.bucket.trim().replace(/^\/+|\/+$/g, "")
   return `https://${cleanBucket}.${parsed.host}/${encodedKey}`
+}
+
+export function buildTigrisPublicUrl(input: {
+  publicUrl?: string
+  endpoint: string
+  bucket: string
+  key: string
+  proxyMode?: TigrisProxyMode
+}): string {
+  return buildTigrisMediaUrl(input)
 }
 
 export function isKeyOwnedByStore(key: string, storeId: string): boolean {
@@ -214,7 +287,7 @@ export function getTigrisS3Client(): {
     )
   }
 
-  const cacheKey = `${config.endpoint}|${config.region}|${config.accessKeyId}`
+  const cacheKey = `${config.endpoint}|${config.region}|${config.accessKeyId}|${config.forcePathStyle}`
   if (!cachedS3Client || cachedS3Client.cacheKey !== cacheKey) {
     cachedS3Client = {
       cacheKey,
@@ -226,6 +299,11 @@ export function getTigrisS3Client(): {
           secretAccessKey: config.secretAccessKey,
         },
         forcePathStyle: config.forcePathStyle,
+        // Required for AWS SDK v3.729+ so browser presigned PUT URLs do not
+        // include x-amz-checksum-crc32 / x-amz-sdk-checksum-algorithm params
+        // that break Tigris CORS preflight and signatures.
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
       }),
     }
   }
@@ -246,6 +324,7 @@ export async function createTigrisPresignedPutUrl(input: {
   key: string
   bucket: string
   expiresIn: number
+  proxyMode: TigrisProxyMode
   headers: Record<string, string>
 }> {
   const mimeCheck = isAllowedPresignMimeType(input.mimeType)
@@ -254,6 +333,14 @@ export async function createTigrisPresignedPutUrl(input: {
   }
 
   const safeFolder = sanitizeUploadFolder(input.folder)
+  const requestedVisibility: TigrisVisibility = input.visibility ?? "public"
+  if (requestedVisibility === "public" && PRIVATE_ONLY_FOLDERS.has(safeFolder)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Esta pasta e estritamente privada e nao pode ser exposta publicamente."
+    )
+  }
+
   const maxBytes = getMaxUploadBytesForFolder(safeFolder)
   if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0 || input.sizeBytes > maxBytes) {
     throw new MedusaError(
@@ -263,16 +350,16 @@ export async function createTigrisPresignedPutUrl(input: {
   }
 
   const { client, config } = getTigrisS3Client()
-  const visibility: TigrisVisibility = input.visibility ?? "public"
-  const bucket =
-    visibility === "private"
-      ? config.privateBucket || config.bucket
-      : config.publicBucket || config.bucket
+  const usePrivateBucket =
+    requestedVisibility === "private" || config.visibility === "private"
+  const bucket = usePrivateBucket
+    ? config.privateBucket || config.bucket
+    : config.publicBucket || config.bucket
 
   if (!bucket) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      `Bucket ${visibility === "private" ? "privado" : "público"} do Tigris não configurado.`
+      `Bucket ${usePrivateBucket ? "privado" : "publico"} do Tigris nao configurado.`
     )
   }
 
@@ -283,14 +370,13 @@ export async function createTigrisPresignedPutUrl(input: {
     ext: mimeCheck.ext,
   })
 
+  // Keep signed headers minimal (Content-Type only) so browser presigned PUT
+  // requests pass Tigris CORS preflight without signature mismatches.
+  // Cache-Control is applied by the public proxy GET response instead.
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     ContentType: mimeCheck.mimeType,
-    CacheControl:
-      visibility === "public"
-        ? "public, max-age=31536000, immutable"
-        : "private, no-store",
   })
 
   const uploadUrl = await getSignedUrl(client, command, {
@@ -298,12 +384,13 @@ export async function createTigrisPresignedPutUrl(input: {
   })
 
   const publicUrl =
-    visibility === "public"
-      ? buildTigrisPublicUrl({
+    requestedVisibility === "public"
+      ? buildTigrisMediaUrl({
           publicUrl: config.fileUrl,
           endpoint: config.endpoint || DEFAULT_TIGRIS_ENDPOINT,
           bucket,
           key,
+          proxyMode: config.proxyMode,
         })
       : key
 
@@ -313,12 +400,9 @@ export async function createTigrisPresignedPutUrl(input: {
     key,
     bucket,
     expiresIn: PRESIGN_PUT_TTL_SECONDS,
+    proxyMode: config.proxyMode,
     headers: {
       "Content-Type": mimeCheck.mimeType,
-      "Cache-Control":
-        visibility === "public"
-          ? "public, max-age=31536000, immutable"
-          : "private, no-store",
     },
   }
 }
@@ -357,18 +441,19 @@ export async function uploadBufferToTigris(input: {
   buffer: Buffer
   mimeType: string
   visibility?: TigrisVisibility
-}): Promise<{ key: string; url: string; bucket: string }> {
+}): Promise<{ key: string; url: string; bucket: string; proxyMode: TigrisProxyMode }> {
   const { client, config } = getTigrisS3Client()
-  const visibility: TigrisVisibility = input.visibility ?? "public"
-  const bucket =
-    visibility === "private"
-      ? config.privateBucket || config.bucket
-      : config.publicBucket || config.bucket
+  const requestedVisibility: TigrisVisibility = input.visibility ?? "public"
+  const usePrivateBucket =
+    requestedVisibility === "private" || config.visibility === "private"
+  const bucket = usePrivateBucket
+    ? config.privateBucket || config.bucket
+    : config.publicBucket || config.bucket
 
   if (!bucket) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      "Bucket do Tigris não configurado."
+      "Bucket do Tigris nao configurado."
     )
   }
 
@@ -379,21 +464,118 @@ export async function uploadBufferToTigris(input: {
       Body: input.buffer,
       ContentType: input.mimeType,
       CacheControl:
-        visibility === "public"
+        requestedVisibility === "public"
           ? "public, max-age=31536000, immutable"
           : "private, no-store",
     })
   )
 
   const url =
-    visibility === "public"
-      ? buildTigrisPublicUrl({
+    requestedVisibility === "public"
+      ? buildTigrisMediaUrl({
           publicUrl: config.fileUrl,
           endpoint: config.endpoint || DEFAULT_TIGRIS_ENDPOINT,
           bucket,
           key: input.key,
+          proxyMode: config.proxyMode,
         })
       : input.key
 
-  return { key: input.key, url, bucket }
+  return { key: input.key, url, bucket, proxyMode: config.proxyMode }
+}
+
+export type TigrisReadObjectResult =
+  | { status: 404 }
+  | { status: 304; etag?: string; lastModified?: string }
+  | {
+      status: 200 | 206
+      body: Uint8Array
+      contentType?: string
+      contentLength?: number
+      etag?: string
+      lastModified?: string
+      contentRange?: string
+      acceptRanges?: string
+    }
+
+export async function readObjectFromTigris(input: {
+  key: string
+  ifNoneMatch?: string
+  ifModifiedSince?: string
+  range?: string
+  headOnly?: boolean
+}): Promise<TigrisReadObjectResult> {
+  if (
+    !input.key ||
+    !input.key.startsWith("myshop/") ||
+    input.key.includes("..") ||
+    input.key.includes("\\") ||
+    input.key.includes("\0")
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Chave de objeto Tigris invalida."
+    )
+  }
+
+  const { client, config } = getTigrisS3Client()
+  const bucket = config.privateBucket || config.bucket
+  if (!bucket) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "Bucket privado do Tigris nao configurado."
+    )
+  }
+
+  let parsedIfModifiedSince: Date | undefined
+  if (input.ifModifiedSince) {
+    const dt = new Date(input.ifModifiedSince)
+    if (!Number.isNaN(dt.getTime())) {
+      parsedIfModifiedSince = dt
+    }
+  }
+
+  try {
+    const output = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: input.key,
+        IfNoneMatch: input.ifNoneMatch || undefined,
+        IfModifiedSince: parsedIfModifiedSince,
+        Range: input.range || undefined,
+      })
+    )
+
+    const statusCode = output.$metadata?.httpStatusCode === 206 ? 206 : 200
+    const bytes =
+      input.headOnly || !output.Body
+        ? new Uint8Array(0)
+        : await output.Body.transformToByteArray()
+
+    return {
+      status: statusCode,
+      body: bytes,
+      contentType: output.ContentType,
+      contentLength: output.ContentLength,
+      etag: output.ETag,
+      lastModified: output.LastModified?.toUTCString(),
+      contentRange: output.ContentRange,
+      acceptRanges: output.AcceptRanges,
+    }
+  } catch (err: unknown) {
+    const meta = err as {
+      name?: string
+      Code?: string
+      $metadata?: { httpStatusCode?: number }
+    }
+    const statusCode = meta?.$metadata?.httpStatusCode
+    const code = meta?.Code || meta?.name
+    if (statusCode === 304 || code === "NotModified") {
+      return { status: 304 }
+    }
+    if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
+      return { status: 404 }
+    }
+    throw err
+  }
 }

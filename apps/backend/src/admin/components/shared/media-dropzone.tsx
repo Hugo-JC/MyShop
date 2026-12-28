@@ -89,15 +89,19 @@ export const MediaDropzone = ({
     )
 
     if (presigned) {
-      const response = await fetch(presigned.uploadUrl, {
-        method: "PUT",
-        headers: presigned.headers,
-        body: file,
-      })
-      if (!response.ok) {
-        throw new Error(`Falha ao enviar para Tigris (${response.status}).`)
+      try {
+        const response = await fetch(presigned.uploadUrl, {
+          method: "PUT",
+          headers: presigned.headers,
+          body: file,
+        })
+        if (response.ok) {
+          return presigned.publicUrl
+        }
+      } catch {
+        // Direct PUT can fail when Tigris CORS isn't configured yet or network blocks it;
+        // fall back seamlessly to server-side Tigris upload below.
       }
-      return presigned.publicUrl
     }
 
     const dataUrl = await readFileAsDataUrl(file)

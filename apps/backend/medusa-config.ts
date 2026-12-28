@@ -118,7 +118,7 @@ const dynamicModules: InputConfigModules = [
   },
 ]
 
-// Tigris Storage (S3-compatible, zero egress, global replication)
+// Tigris Storage (S3-compatible, private bucket served via proxy/custom domain)
 if (
   storageConfig.provider === "tigris" &&
   storageConfig.configured &&
@@ -141,9 +141,11 @@ if (
             region: storageConfig.region,
             bucket: storageConfig.bucket,
             endpoint: storageConfig.endpoint,
-            additional_client_config: storageConfig.forcePathStyle
-              ? { forcePathStyle: true }
-              : undefined,
+            additional_client_config: {
+              ...(storageConfig.forcePathStyle ? { forcePathStyle: true } : {}),
+              requestChecksumCalculation: "WHEN_REQUIRED",
+              responseChecksumValidation: "WHEN_REQUIRED",
+            },
           },
         },
       ],

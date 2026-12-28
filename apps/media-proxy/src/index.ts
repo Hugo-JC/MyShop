@@ -2,8 +2,8 @@ import { AwsClient } from "aws4fetch"
 import {
   buildTigrisObjectUrl,
   CORS_HEADERS,
-  isAllowedPrivateContentType,
-  sanitizePrivateResponseHeaders,
+  isAllowedPublicImageContentType,
+  sanitizePublicImageHeaders,
   validateProxyObjectPath,
 } from "./proxy-utils"
 
@@ -15,6 +15,10 @@ export interface Env {
   TIGRIS_ENDPOINT?: string
 }
 
+interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 function errorResponse(status: number, message: string): Response {
   return new Response(JSON.stringify({ error: true, message }), {
     status,
@@ -22,12 +26,17 @@ function errorResponse(status: number, message: string): Response {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "Access-Control-Allow-Origin": "*",
     },
   })
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx?: WorkerExecutionContext
+  ): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS })
     }
@@ -58,6 +67,20 @@ export default {
     const pathCheck = validateProxyObjectPath(url.pathname)
     if (!pathCheck.ok) {
       return errorResponse(pathCheck.status, pathCheck.message)
+    }
+
+    // Serve immutable catalog images straight from Cloudflare Edge cache when warm
+    const edgeCache =
+      typeof caches !== "undefined"
+        ? (caches as unknown as { default?: Cache }).default
+        : undefined
+    const hasRange = Boolean(request.headers.get("Range"))
+    const cacheKey = new Request(url.toString(), { method: "GET" })
+    if (edgeCache && request.method === "GET" && !hasRange) {
+      const cached = await edgeCache.match(cacheKey)
+      if (cached) {
+        return cached
+      }
     }
 
     const tigrisUrl = buildTigrisObjectUrl({
@@ -93,13 +116,13 @@ export default {
     }
 
     if (upstream.status === 404) {
-      return errorResponse(404, "Ficheiro nao encontrado.")
+      return errorResponse(404, "Imagem nao encontrada.")
     }
 
     if (upstream.status === 304) {
       return new Response(null, {
         status: 304,
-        headers: sanitizePrivateResponseHeaders(upstream.headers),
+        headers: sanitizePublicImageHeaders(upstream.headers),
       })
     }
 
@@ -111,17 +134,28 @@ export default {
     }
 
     const contentType = upstream.headers.get("Content-Type")
-    if (!isAllowedPrivateContentType(contentType)) {
+    if (!isAllowedPublicImageContentType(contentType)) {
       return errorResponse(
         415,
-        "Tipo de ficheiro bloqueado pelo Worker privado. Apenas imagens e PDF sao permitidos."
+        "Tipo de ficheiro bloqueado. Apenas imagens WebP, JPEG ou PNG sao permitidas."
       )
     }
 
-    const cleanHeaders = sanitizePrivateResponseHeaders(upstream.headers)
-    return new Response(request.method === "HEAD" ? null : upstream.body, {
+    const cleanHeaders = sanitizePublicImageHeaders(upstream.headers)
+    const response = new Response(request.method === "HEAD" ? null : upstream.body, {
       status: upstream.status,
       headers: cleanHeaders,
     })
+
+    if (edgeCache && request.method === "GET" && upstream.status === 200 && !hasRange) {
+      const cachePut = edgeCache.put(cacheKey, response.clone())
+      if (ctx?.waitUntil) {
+        ctx.waitUntil(cachePut)
+      } else {
+        await cachePut
+      }
+    }
+
+    return response
   },
 }

@@ -2,23 +2,38 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   buildTigrisObjectUrl,
-  isAllowedPrivateContentType,
+  IMMUTABLE_CACHE_CONTROL,
+  isAllowedPublicImageContentType,
   normalizeTigrisEndpoint,
-  sanitizePrivateResponseHeaders,
+  sanitizePublicImageHeaders,
   validateProxyObjectPath,
 } from "../proxy-utils"
 
-test("validateProxyObjectPath accepts valid /myshop/ tenant object paths and blocks traversal", () => {
-  const ok = validateProxyObjectPath("/myshop/store_a/invoices/fatura-1.pdf")
-  assert.deepEqual(ok, {
-    ok: true,
-    key: "myshop/store_a/invoices/fatura-1.pdf",
-  })
+test("validateProxyObjectPath allows public catalog folders and blocks private folders and traversal", () => {
+  for (const folder of ["products", "brand", "hero", "editorial", "themes"]) {
+    const ok = validateProxyObjectPath(`/myshop/store_a/${folder}/foto-1.webp`)
+    assert.deepEqual(ok, {
+      ok: true,
+      key: `myshop/store_a/${folder}/foto-1.webp`,
+      storeId: "store_a",
+      folder,
+      filename: "foto-1.webp",
+    })
+  }
 
-  assert.equal(validateProxyObjectPath("/other/store_a/invoices/a.pdf").ok, false)
-  assert.equal(validateProxyObjectPath("/myshop/store_a/../store_b/a.pdf").ok, false)
-  assert.equal(validateProxyObjectPath("/myshop/store_a/%2e%2e/store_b/a.pdf").ok, false)
-  assert.equal(validateProxyObjectPath("/myshop/store_a/a.pdf").ok, false)
+  for (const privateFolder of ["invoices", "digital", "documents", "unknown"]) {
+    const blocked = validateProxyObjectPath(`/myshop/store_a/${privateFolder}/doc.pdf`)
+    assert.equal(blocked.ok, false)
+    if (!blocked.ok) {
+      assert.equal(blocked.status, 403)
+    }
+  }
+
+  assert.equal(validateProxyObjectPath("/other/store_a/products/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/../store_b/products/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/%2e%2e/store_b/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/products/sub/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/a.webp").ok, false)
 })
 
 test("normalizeTigrisEndpoint and buildTigrisObjectUrl generate canonical virtual-hosted URLs", () => {
@@ -32,30 +47,38 @@ test("normalizeTigrisEndpoint and buildTigrisObjectUrl generate canonical virtua
     buildTigrisObjectUrl({
       endpoint: "https://t3.storage.dev",
       bucket: "myshop-private",
-      key: "myshop/loja-a/invoices/fatura 1.pdf",
+      key: "myshop/loja-a/products/tenis 1.webp",
     }),
-    "https://myshop-private.t3.storage.dev/myshop/loja-a/invoices/fatura%201.pdf"
+    "https://myshop-private.t3.storage.dev/myshop/loja-a/products/tenis%201.webp"
   )
 })
 
-test("isAllowedPrivateContentType allows images and PDF only", () => {
-  assert.equal(isAllowedPrivateContentType("application/pdf"), true)
-  assert.equal(isAllowedPrivateContentType("image/webp; charset=binary"), true)
-  assert.equal(isAllowedPrivateContentType("image/svg+xml"), false)
-  assert.equal(isAllowedPrivateContentType("text/html"), false)
+test("isAllowedPublicImageContentType allows WebP, JPEG, and PNG only", () => {
+  assert.equal(isAllowedPublicImageContentType("image/webp; charset=binary"), true)
+  assert.equal(isAllowedPublicImageContentType("image/jpeg"), true)
+  assert.equal(isAllowedPublicImageContentType("image/png"), true)
+  assert.equal(isAllowedPublicImageContentType("application/pdf"), false)
+  assert.equal(isAllowedPublicImageContentType("image/svg+xml"), false)
+  assert.equal(isAllowedPublicImageContentType("text/html"), false)
 })
 
-test("sanitizePrivateResponseHeaders enforces private no-store cache and strips upstream secrets", () => {
-  const clean = sanitizePrivateResponseHeaders(
+test("sanitizePublicImageHeaders enforces immutable public cache and strips upstream secrets", () => {
+  const clean = sanitizePublicImageHeaders(
     new Headers({
-      "Content-Type": "application/pdf",
+      "Content-Type": "image/webp",
       "X-Amz-Request-Id": "secret-id",
       "Set-Cookie": "sid=abc",
-      "Cache-Control": "public, max-age=99999",
+      "Server": "Tigris",
+      "X-Powered-By": "S3",
+      "Cache-Control": "private, no-store",
     })
   )
-  assert.equal(clean.get("Cache-Control"), "private, no-store")
+  assert.equal(clean.get("Cache-Control"), IMMUTABLE_CACHE_CONTROL)
   assert.equal(clean.get("X-Content-Type-Options"), "nosniff")
+  assert.equal(clean.get("Cross-Origin-Resource-Policy"), "cross-origin")
+  assert.equal(clean.get("Access-Control-Allow-Origin"), "*")
   assert.equal(clean.get("X-Amz-Request-Id"), null)
   assert.equal(clean.get("Set-Cookie"), null)
+  assert.equal(clean.get("Server"), null)
+  assert.equal(clean.get("X-Powered-By"), null)
 })

@@ -52,6 +52,7 @@ export function isResendConfiguredFromEnv(
 export type ResolvedStorageConfig = {
   configured: boolean
   provider: "tigris" | "local"
+  visibility: "private" | "public"
   bucket?: string
   publicBucket?: string
   privateBucket?: string
@@ -60,6 +61,7 @@ export type ResolvedStorageConfig = {
   accessKeyId?: string
   secretAccessKey?: string
   fileUrl?: string
+  proxyMode: "custom-domain" | "backend-proxy" | "direct-public" | "local"
   forcePathStyle: boolean
 }
 
@@ -82,40 +84,70 @@ export function resolveStorageConfig(
 
   // MYSHOP_STORAGE_DRIVER=local keeps uploads on disk (handy in development).
   if ((rawEnv.MYSHOP_STORAGE_DRIVER || "").toLowerCase() === "local") {
-    return { configured: false, provider: "local", region: "local", forcePathStyle: false }
+    return {
+      configured: false,
+      provider: "local",
+      visibility: "private",
+      region: "local",
+      proxyMode: "local",
+      forcePathStyle: false,
+    }
   }
 
-  const publicBucket = rawEnv.TIGRIS_PUBLIC_BUCKET?.trim()
-  const privateBucket = rawEnv.TIGRIS_PRIVATE_BUCKET?.trim()
+  const singleBucket = rawEnv.TIGRIS_BUCKET?.trim()
+  const privateBucket = rawEnv.TIGRIS_PRIVATE_BUCKET?.trim() || singleBucket
+  const publicBucket = rawEnv.TIGRIS_PUBLIC_BUCKET?.trim() || singleBucket
+  const primaryBucket = privateBucket || publicBucket
   const accessKeyId = rawEnv.TIGRIS_ACCESS_KEY_ID?.trim()
   const secretAccessKey = rawEnv.TIGRIS_SECRET_ACCESS_KEY?.trim()
   const endpointRaw = rawEnv.TIGRIS_ENDPOINT?.trim() || DEFAULT_TIGRIS_ENDPOINT
   const endpoint = endpointRaw.replace(/\/+$/, "")
   const region = rawEnv.TIGRIS_REGION?.trim() || "auto"
+  const visibility: "private" | "public" =
+    (rawEnv.TIGRIS_BUCKET_VISIBILITY || "private").trim().toLowerCase() === "public"
+      ? "public"
+      : "private"
 
-  if (publicBucket && accessKeyId && secretAccessKey) {
-    let defaultFileUrl = `https://${publicBucket}.t3.storage.dev`
-    try {
-      const parsed = new URL(endpoint)
-      if (parsed.protocol === "https:" && parsed.host) {
-        defaultFileUrl = `https://${publicBucket}.${parsed.host}`
+  if (primaryBucket && accessKeyId && secretAccessKey) {
+    const customPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
+    const backendUrl = rawEnv.MEDUSA_BACKEND_URL?.trim()?.replace(/\/+$/, "")
+
+    let fileUrl: string
+    let proxyMode: ResolvedStorageConfig["proxyMode"]
+
+    if (customPublicUrl) {
+      fileUrl = customPublicUrl
+      proxyMode = visibility === "private" ? "custom-domain" : "direct-public"
+    } else if (visibility === "private") {
+      fileUrl = backendUrl ? `${backendUrl}/media` : "/media"
+      proxyMode = "backend-proxy"
+    } else {
+      let defaultFileUrl = `https://${primaryBucket}.t3.storage.dev`
+      try {
+        const parsed = new URL(endpoint)
+        if (parsed.protocol === "https:" && parsed.host) {
+          defaultFileUrl = `https://${primaryBucket}.${parsed.host}`
+        }
+      } catch {
+        // keep canonical default
       }
-    } catch {
-      // keep canonical default
+      fileUrl = defaultFileUrl
+      proxyMode = "direct-public"
     }
 
-    const customPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
     return {
       configured: true,
       provider: "tigris",
-      bucket: publicBucket,
-      publicBucket,
-      privateBucket,
+      visibility,
+      bucket: primaryBucket,
+      publicBucket: publicBucket || primaryBucket,
+      privateBucket: privateBucket || primaryBucket,
       region,
       endpoint,
       accessKeyId,
       secretAccessKey,
-      fileUrl: customPublicUrl || defaultFileUrl,
+      fileUrl,
+      proxyMode,
       forcePathStyle: rawEnv.TIGRIS_FORCE_PATH_STYLE?.trim() === "true",
     }
   }
@@ -123,8 +155,10 @@ export function resolveStorageConfig(
   return {
     configured: false,
     provider: "local",
+    visibility: "private",
     region: "local",
     privateBucket,
+    proxyMode: "local",
     forcePathStyle: false,
   }
 }
@@ -256,17 +290,17 @@ export function getIntegrationsSummary(
       },
       {
         id: "tigris_storage",
-        name: "Tigris Storage (Global, Zero Egress)",
+        name: "Tigris Storage (Bucket Privado + Proxy Público)",
         category: "storage",
         configured: tigrisReady,
         mode: tigrisReady ? "live" : "fallback",
         summary: tigrisReady
-          ? `Bucket público ${storageConfig.publicBucket}${storageConfig.privateBucket ? ` + privado ${storageConfig.privateBucket}` : ""} ativo (${storageConfig.fileUrl})`
-          : "Armazenamento local ativo até configurar TIGRIS_PUBLIC_BUCKET, TIGRIS_ACCESS_KEY_ID e TIGRIS_SECRET_ACCESS_KEY",
+          ? `Bucket ${storageConfig.bucket} (${storageConfig.visibility}) servido via ${storageConfig.proxyMode === "custom-domain" ? storageConfig.fileUrl : storageConfig.proxyMode === "backend-proxy" ? `proxy backend (${storageConfig.fileUrl})` : storageConfig.fileUrl}`
+          : "Armazenamento local ativo até configurar TIGRIS_BUCKET (ou TIGRIS_PRIVATE_BUCKET), TIGRIS_ACCESS_KEY_ID e TIGRIS_SECRET_ACCESS_KEY",
         requiredEnvVars: [
           "TIGRIS_ENDPOINT",
-          "TIGRIS_PUBLIC_BUCKET",
-          "TIGRIS_PRIVATE_BUCKET",
+          "TIGRIS_BUCKET",
+          "TIGRIS_BUCKET_VISIBILITY",
           "TIGRIS_ACCESS_KEY_ID",
           "TIGRIS_SECRET_ACCESS_KEY",
           "TIGRIS_PUBLIC_URL",

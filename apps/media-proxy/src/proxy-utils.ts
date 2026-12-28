@@ -1,26 +1,41 @@
-export const ALLOWED_PRIVATE_MIME_TYPES = new Set([
+export const PUBLIC_MEDIA_FOLDERS = new Set([
+  "products",
+  "brand",
+  "hero",
+  "editorial",
+  "themes",
+])
+
+export const PRIVATE_ONLY_FOLDERS = new Set([
+  "invoices",
+  "digital",
+  "documents",
+])
+
+export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
   "image/webp",
   "image/jpeg",
   "image/png",
-  "application/pdf",
 ])
 
-export const PRIVATE_CACHE_CONTROL = "private, no-store"
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, Range, If-None-Match, If-Modified-Since",
+  "Access-Control-Allow-Headers": "Range, If-None-Match, If-Modified-Since",
   "Access-Control-Max-Age": "86400",
 }
 
 export type PathValidationResult =
-  | { ok: true; key: string }
+  | { ok: true; key: string; storeId: string; folder: string; filename: string }
   | { ok: false; status: 400 | 403; message: string }
 
 /**
- * Validates that an incoming URL pathname strictly addresses an object
- * under `/myshop/` without traversal, encoded separator, or null-byte tricks.
+ * Validates that an incoming URL pathname strictly addresses a public catalog
+ * image under `/myshop/<storeId>/<publicFolder>/<filename>` without traversal,
+ * encoded separator, null-byte tricks, or access to private-only folders
+ * (`invoices`, `digital`, `documents`).
  */
 export function validateProxyObjectPath(rawPathname: string): PathValidationResult {
   if (!rawPathname || rawPathname.includes("\0")) {
@@ -53,7 +68,7 @@ export function validateProxyObjectPath(rawPathname: string): PathValidationResu
   const key = decoded.slice(1)
   const segments = key.split("/")
   if (
-    segments.length < 4 ||
+    segments.length !== 4 ||
     segments.some((segment) => !segment || segment === "." || segment === "..")
   ) {
     return { ok: false, status: 400, message: "Estrutura de chave de ficheiro invalida." }
@@ -61,7 +76,18 @@ export function validateProxyObjectPath(rawPathname: string): PathValidationResu
   if (!/^[a-zA-Z0-9._\-/]+$/.test(key)) {
     return { ok: false, status: 400, message: "Caracteres nao permitidos no caminho." }
   }
-  return { ok: true, key }
+
+  const [, storeId, folder, filename] = segments
+  const normalizedFolder = folder.toLowerCase()
+  if (PRIVATE_ONLY_FOLDERS.has(normalizedFolder) || !PUBLIC_MEDIA_FOLDERS.has(normalizedFolder)) {
+    return {
+      ok: false,
+      status: 403,
+      message: "Pasta restrita. Utilize um link assinado autenticado para aceder a este ficheiro.",
+    }
+  }
+
+  return { ok: true, key, storeId, folder: normalizedFolder, filename }
 }
 
 export function normalizeTigrisEndpoint(endpoint: string | undefined): string {
@@ -92,13 +118,13 @@ export function buildTigrisObjectUrl(input: {
   return `https://${cleanBucket}.${parsed.host}/${encodedKey}`
 }
 
-export function isAllowedPrivateContentType(rawContentType: string | null): boolean {
+export function isAllowedPublicImageContentType(rawContentType: string | null): boolean {
   if (!rawContentType) return false
   const mime = rawContentType.split(";")[0].trim().toLowerCase()
-  return ALLOWED_PRIVATE_MIME_TYPES.has(mime)
+  return ALLOWED_PUBLIC_IMAGE_MIME_TYPES.has(mime)
 }
 
-export function sanitizePrivateResponseHeaders(source: Headers): Headers {
+export function sanitizePublicImageHeaders(source: Headers): Headers {
   const headers = new Headers()
   source.forEach((value, name) => {
     const lower = name.toLowerCase()
@@ -115,8 +141,10 @@ export function sanitizePrivateResponseHeaders(source: Headers): Headers {
     }
     headers.set(name, value)
   })
-  headers.set("Cache-Control", PRIVATE_CACHE_CONTROL)
+  headers.set("Cache-Control", IMMUTABLE_CACHE_CONTROL)
   headers.set("X-Content-Type-Options", "nosniff")
-  headers.set("Referrer-Policy", "no-referrer")
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin")
+  headers.set("Access-Control-Allow-Origin", "*")
+  headers.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
   return headers
 }
