@@ -3,14 +3,22 @@ import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
-import { useActionState } from "react"
+import { useRouter } from "next/navigation"
+import { useActionState, useEffect } from "react"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
 }
 
 const Login = ({ setCurrentView }: Props) => {
+  const router = useRouter()
   const [message, formAction] = useActionState(login, null)
+
+  useEffect(() => {
+    if (message?.state === "success") {
+      router.refresh()
+    }
+  }, [message?.state, router])
 
   return (
     <div

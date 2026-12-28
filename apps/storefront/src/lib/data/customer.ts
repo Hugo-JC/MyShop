@@ -105,15 +105,21 @@ export async function signup(
       password,
     })
   } catch (error) {
-    const fetchError = error as FetchError
+    const fetchError = error as FetchError & { status?: number }
+    const message = fetchError?.message || String(error)
     // An existing identity (for example, an admin user with the same email) is
     // expected and handled: the customer can still log in to link a customer
-    // record. Any other error is surfaced.
-    if (
-      fetchError.statusText !== "Unauthorized" ||
-      fetchError.message !== "Identity with email already exists"
-    ) {
-      return { state: "error", error: String(error) }
+    // record. Check status code & message so HTTP/2 (empty statusText) works too.
+    const alreadyExists =
+      fetchError?.status === 401 ||
+      fetchError?.status === 409 ||
+      fetchError?.status === 422 ||
+      /already exists/i.test(message)
+    if (!alreadyExists) {
+      return {
+        state: "error",
+        error: "Não foi possível criar a conta. Verifique os dados e tente novamente.",
+      }
     }
   }
 
@@ -149,7 +155,22 @@ async function completeLogin(
   try {
     result = await sdk.auth.login("customer", "emailpass", { email, password })
   } catch (error) {
-    return { state: "error", error: String(error) }
+    const fetchError = error as FetchError & { status?: number }
+    const rawMsg = fetchError?.message || String(error)
+    if (
+      fetchError?.status === 401 ||
+      /invalid email or password/i.test(rawMsg)
+    ) {
+      return {
+        state: "error",
+        error:
+          "Email ou palavra-passe inválidos. Se este email também for do painel Admin, utilize a mesma palavra-passe do Admin.",
+      }
+    }
+    return {
+      state: "error",
+      error: "Não foi possível iniciar sessão agora. Tente novamente.",
+    }
   }
 
   // A `location` is returned by third-party auth providers, which this flow
@@ -190,12 +211,19 @@ async function completeLogin(
   // `/store/customers/me` rejects tokens without a registered actor, so a
   // failed retrieve means we still need to create the customer, then log in
   // again to obtain a customer-bound token.
-  const customerExists = await sdk.store.customer
+  const customerCheck = await sdk.store.customer
     .retrieve({}, { authorization: `Bearer ${token}` })
-    .then(() => true)
-    .catch(() => false)
+    .then(() => ({ ok: true as const }))
+    .catch((err: unknown) => {
+      const fetchErr = err as { status?: number; message?: string }
+      return {
+        ok: false as const,
+        status: fetchErr?.status,
+        message: fetchErr?.message || String(err),
+      }
+    })
 
-  if (!customerExists) {
+  if (!customerCheck.ok) {
     const pending = await getPendingCustomer()
 
     try {
@@ -209,26 +237,60 @@ async function completeLogin(
         {},
         { authorization: `Bearer ${token}` }
       )
+    } catch (error) {
+      const fetchError = error as FetchError & { status?: number }
+      const rawMsg = fetchError?.message || String(error)
+      const isAlreadyCustomer =
+        fetchError?.status === 422 || /already exists/i.test(rawMsg)
+      if (!isAlreadyCustomer) {
+        return {
+          state: "error",
+          error:
+            "Não foi possível concluir o perfil de cliente para esta conta. Tente novamente.",
+        }
+      }
+    }
 
-      token = (await sdk.auth.login("customer", "emailpass", {
+    try {
+      const refreshed = await sdk.auth.login("customer", "emailpass", {
         email,
         password,
-      })) as string
-    } catch (error) {
-      return { state: "error", error: String(error) }
+      })
+      if (
+        typeof refreshed === "object" &&
+        "verification_required" in refreshed &&
+        refreshed.verification_required
+      ) {
+        await removePendingCustomer()
+        return { state: "verification_required", email }
+      }
+      if (typeof refreshed !== "string") {
+        return {
+          state: "error",
+          error: "A autenticação requer passos adicionais não suportados.",
+        }
+      }
+      token = refreshed
+    } catch {
+      return {
+        state: "error",
+        error:
+          "Perfil criado, mas não foi possível atualizar a sessão. Inicie sessão novamente.",
+      }
     }
 
     await removePendingCustomer()
   }
 
   await setAuthToken(token)
-
   await safeRevalidateTag("customers")
 
+  // Non-blocking: a stale or cross-tenant guest cart must NEVER block login
+  // or make the user think authentication failed.
   try {
     await transferCart()
-  } catch (error) {
-    return { state: "error", error: String(error) }
+  } catch {
+    // Handled gracefully inside transferCart; retry banner stays available if transient
   }
 
   try {
@@ -278,18 +340,54 @@ export async function signout(countryCode: string) {
   redirect(`/${await getCurrentTenantSlug()}/${countryCode}/account`)
 }
 
-export async function transferCart() {
+export type TransferCartResult = {
+  ok: boolean
+  error?: string
+  clearedStaleCart?: boolean
+}
+
+export async function transferCart(): Promise<TransferCartResult> {
   const cartId = await getCartId()
 
   if (!cartId) {
-    return
+    return { ok: true }
   }
 
   const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) {
+    return { ok: false, error: "Sessão expirada. Inicie sessão novamente." }
+  }
 
-  await sdk.store.cart.transferCart(cartId, {}, headers)
+  try {
+    await sdk.store.cart.transferCart(cartId, {}, headers)
+    await safeRevalidateTag("carts")
+    return { ok: true }
+  } catch (error) {
+    const fetchErr = error as FetchError & { status?: number }
+    const status = fetchErr?.status
+    const msg = fetchErr?.message || String(error)
 
-  await safeRevalidateTag("carts")
+    // Clear stale, completed, deleted, or cross-tenant carts so the user isn't
+    // trapped with a permanent CartMismatchBanner loop.
+    if (
+      status === 400 ||
+      status === 403 ||
+      status === 404 ||
+      status === 409 ||
+      /not found|completed|another store|outra loja|already assigned|cannot be transferred/i.test(
+        msg
+      )
+    ) {
+      await removeCartId().catch(() => {})
+      await safeRevalidateTag("carts")
+      return { ok: true, clearedStaleCart: true }
+    }
+
+    return {
+      ok: false,
+      error: "Não foi possível transferir o carrinho neste momento.",
+    }
+  }
 }
 
 export const addCustomerAddress = async (

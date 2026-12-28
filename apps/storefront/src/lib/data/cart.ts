@@ -41,7 +41,7 @@ export async function retrieveCart(
 ) {
   const id = cartId || (await getCartId())
   fields ??=
-    "sales_channel_id, *items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+    "sales_channel_id, customer_id, *items, *region, *region.countries, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
   if (!fields.split(",").some((field) => field.trim() === "sales_channel_id")) {
     fields = `${fields},sales_channel_id`
   }
@@ -420,9 +420,14 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
     return e instanceof Error ? e.message : "Failed to update addresses"
   }
 
-  redirect(
-    `/${await getCurrentTenantSlug()}/${formData.get("shipping_address.country_code")}/checkout?step=delivery`
+  const rawCountry = String(
+    formData.get("shipping_address.country_code") || ""
   )
+    .trim()
+    .toLowerCase()
+  const safeCountry = /^[a-z]{2}$/.test(rawCountry) ? rawCountry : "ao"
+
+  redirect(`/${await getCurrentTenantSlug()}/${safeCountry}/checkout?step=delivery`)
 }
 
 /**

@@ -3,6 +3,7 @@ import { Container } from "@modules/common/components/ui"
 import Checkbox from "@modules/common/components/checkbox"
 import Input from "@modules/common/components/input"
 import { mapKeys } from "lodash"
+import { useParams } from "next/navigation"
 import React, { useEffect, useMemo, useState } from "react"
 import AddressSelect from "../address-select"
 import CountrySelect from "../country-select"
@@ -18,6 +19,32 @@ const ShippingAddress = ({
   checked: boolean
   onChange: () => void
 }) => {
+  const params = useParams<{ countryCode?: string }>()
+  const routeCountry =
+    typeof params?.countryCode === "string"
+      ? params.countryCode.trim().toLowerCase()
+      : ""
+
+  const countriesInRegion = useMemo(
+    () =>
+      cart?.region?.countries
+        ?.map((c) => c.iso_2?.toLowerCase())
+        .filter((c): c is string => Boolean(c)) ?? [],
+    [cart?.region]
+  )
+
+  const defaultCountryCode = useMemo(() => {
+    if (cart?.shipping_address?.country_code) {
+      return cart.shipping_address.country_code.toLowerCase()
+    }
+    if (countriesInRegion.length > 0) {
+      return countriesInRegion.includes(routeCountry)
+        ? routeCountry
+        : countriesInRegion[0]
+    }
+    return /^[a-z]{2}$/.test(routeCountry) ? routeCountry : "ao"
+  }, [cart?.shipping_address?.country_code, countriesInRegion, routeCountry])
+
   const [formData, setFormData] = useState<Record<string, string>>({
     "shipping_address.first_name": cart?.shipping_address?.first_name || "",
     "shipping_address.last_name": cart?.shipping_address?.last_name || "",
@@ -25,22 +52,19 @@ const ShippingAddress = ({
     "shipping_address.company": cart?.shipping_address?.company || "",
     "shipping_address.postal_code": cart?.shipping_address?.postal_code || "",
     "shipping_address.city": cart?.shipping_address?.city || "",
-    "shipping_address.country_code": cart?.shipping_address?.country_code || "",
+    "shipping_address.country_code": defaultCountryCode,
     "shipping_address.province": cart?.shipping_address?.province || "",
     "shipping_address.phone": cart?.shipping_address?.phone || "",
     email: cart?.email || "",
   })
 
-  const countriesInRegion = useMemo(
-    () => cart?.region?.countries?.map((c) => c.iso_2),
-    [cart?.region]
-  )
-
   // check if customer has saved addresses that are in the current region
   const addressesInRegion = useMemo(
     () =>
       customer?.addresses.filter(
-        (a) => a.country_code && countriesInRegion?.includes(a.country_code)
+        (a) =>
+          a.country_code &&
+          countriesInRegion.includes(a.country_code.toLowerCase())
       ),
     [customer?.addresses, countriesInRegion]
   )
@@ -81,7 +105,14 @@ const ShippingAddress = ({
     if (cart && !cart.email && customer?.email) {
       setFormAddress(undefined, customer.email)
     }
-  }, [cart]) // Add cart as a dependency
+
+    if (!formData["shipping_address.country_code"] && defaultCountryCode) {
+      setFormData((prev) => ({
+        ...prev,
+        "shipping_address.country_code": defaultCountryCode,
+      }))
+    }
+  }, [cart, customer?.email, defaultCountryCode])
 
   const handleChange = (
     e: React.ChangeEvent<

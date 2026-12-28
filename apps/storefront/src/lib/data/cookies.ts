@@ -55,6 +55,23 @@ export async function isHttpsContext(): Promise<boolean> {
 
     const origin = reqHeaders.get("origin") || reqHeaders.get("referer") || ""
     if (origin.startsWith("https://")) return true
+    if (origin.startsWith("http://")) return false
+
+    const host = (
+      reqHeaders.get("x-forwarded-host") ||
+      reqHeaders.get("host") ||
+      ""
+    )
+      .split(",")[0]
+      ?.trim()
+      .toLowerCase()
+    if (
+      host.startsWith("localhost") ||
+      host.startsWith("127.0.0.1") ||
+      host.startsWith("[::1]")
+    ) {
+      return false
+    }
   } catch {
     // Ignore when called outside request header context
   }
