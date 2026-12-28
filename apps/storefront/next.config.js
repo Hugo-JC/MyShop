@@ -132,20 +132,29 @@ const nextConfig = {
       },
       {
         protocol: "https",
-        hostname: "*.s3.*.amazonaws.com",
+        hostname: "*.t3.storage.dev",
       },
       {
         protocol: "https",
-        hostname: "*.s3.amazonaws.com",
+        hostname: "*.storage.tigris.dev",
       },
       {
         protocol: "https",
-        hostname: "*.backblazeb2.com",
+        hostname: "*.fly.storage.tigris.dev",
       },
-      {
-        protocol: "https",
-        hostname: "*.r2.dev",
-      },
+      ...(() => {
+        const customUrl = process.env.TIGRIS_PUBLIC_URL || process.env.NEXT_PUBLIC_TIGRIS_PUBLIC_URL
+        if (!customUrl) return []
+        try {
+          const parsed = new URL(customUrl)
+          if (parsed.protocol === "https:" && parsed.hostname) {
+            return [{ protocol: "https", hostname: parsed.hostname }]
+          }
+        } catch {
+          // ignore malformed custom URL
+        }
+        return []
+      })(),
       ...(S3_HOSTNAME && S3_PATHNAME
         ? [
             {

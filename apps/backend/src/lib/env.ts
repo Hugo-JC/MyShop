@@ -3,13 +3,12 @@ import { z } from "@medusajs/framework/zod"
 import {
   getIntegrationsSummary,
   isAppyPayConfiguredFromEnv,
-  isB2ConfiguredFromEnv,
   isCloudflareSaasConfiguredFromEnv,
   isMeilisearchConfiguredFromEnv,
   isRedisInfraConfiguredFromEnv,
   isResendConfiguredFromEnv,
-  isS3ConfiguredFromEnv,
   isSentryConfiguredFromEnv,
+  isTigrisConfiguredFromEnv,
   isTriggerConfiguredFromEnv,
   isWhatsAppConfiguredFromEnv,
   resolveStorageConfig,
@@ -102,25 +101,17 @@ const EnvSchema = z.object({
   RESEND_FROM_EMAIL: z.string().trim().optional(),
   RESEND_FROM_NAME: z.string().trim().default("MyShop Angola"),
 
-  // Armazenamento Principal — Backblaze B2 (S3-compatível)
-  B2_BUCKET: z.string().trim().optional(),
-  B2_REGION: z.string().trim().default("us-west-004"),
-  B2_ENDPOINT: z.string().trim().optional(),
-  /** "local" keeps uploads on disk even when B2/S3 keys are present. */
+  // Armazenamento Único — Tigris Storage (S3-compatível, egress gratuito)
+  TIGRIS_ENDPOINT: z.string().trim().default("https://t3.storage.dev"),
+  TIGRIS_REGION: z.string().trim().default("auto"),
+  TIGRIS_PUBLIC_BUCKET: z.string().trim().optional(),
+  TIGRIS_PRIVATE_BUCKET: z.string().trim().optional(),
+  TIGRIS_PUBLIC_URL: z.string().trim().optional(),
+  TIGRIS_ACCESS_KEY_ID: z.string().trim().optional(),
+  TIGRIS_SECRET_ACCESS_KEY: z.string().trim().optional(),
+  TIGRIS_FORCE_PATH_STYLE: z.string().trim().default("false"),
+  /** "local" keeps uploads on disk even when Tigris keys are present. */
   MYSHOP_STORAGE_DRIVER: z.string().trim().optional(),
-  B2_KEY_ID: z.string().trim().optional(),
-  B2_APPLICATION_KEY: z.string().trim().optional(),
-  B2_FILE_URL: z.string().trim().optional(),
-  B2_FORCE_PATH_STYLE: z.string().trim().default("true"),
-
-  // Armazenamento de Fallback — S3 / Cloudflare R2
-  S3_FILE_URL: z.string().trim().optional(),
-  S3_ACCESS_KEY_ID: z.string().trim().optional(),
-  S3_SECRET_ACCESS_KEY: z.string().trim().optional(),
-  S3_REGION: z.string().trim().default("auto"),
-  S3_BUCKET: z.string().trim().optional(),
-  S3_ENDPOINT: z.string().trim().optional(),
-  S3_FORCE_PATH_STYLE: z.string().trim().optional(),
 
   // Meilisearch Self-Hosted
   MEILISEARCH_HOST: z.string().trim().optional(),
@@ -194,14 +185,9 @@ export function isResendConfigured(): boolean {
   return isResendConfiguredFromEnv(toEnvStringRecord(env))
 }
 
-export function isS3Configured(): boolean {
+export function isTigrisConfigured(): boolean {
   const env = getBackendEnv()
-  return isS3ConfiguredFromEnv(toEnvStringRecord(env))
-}
-
-export function isB2Configured(): boolean {
-  const env = getBackendEnv()
-  return isB2ConfiguredFromEnv(toEnvStringRecord(env))
+  return isTigrisConfiguredFromEnv(toEnvStringRecord(env))
 }
 
 export function getStorageConfig(): ResolvedStorageConfig {

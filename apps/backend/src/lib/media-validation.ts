@@ -178,6 +178,9 @@ const ALLOWED_VIDEO_HOSTS = [
   "www.youtube.com",
   "m.youtube.com",
   "youtu.be",
+  "vimeo.com",
+  "www.vimeo.com",
+  "player.vimeo.com",
   "tiktok.com",
   "www.tiktok.com",
   "vm.tiktok.com",
@@ -186,8 +189,31 @@ const ALLOWED_VIDEO_HOSTS = [
   "www.instagram.com",
 ]
 
+function isDisallowedVideoHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  if (
+    lower === "localhost" ||
+    lower === "127.0.0.1" ||
+    lower === "::1" ||
+    lower === "0.0.0.0" ||
+    lower === "169.254.169.254" ||
+    lower.endsWith(".local") ||
+    lower.endsWith(".internal")
+  ) {
+    return true
+  }
+  return (
+    /^10\./.test(lower) ||
+    /^192\.168\./.test(lower) ||
+    /^169\.254\./.test(lower) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(lower)
+  )
+}
+
+export type VideoPlatform = "youtube" | "vimeo" | "tiktok" | "instagram" | "direct"
+
 export function validateExternalVideoUrl(rawUrl: string):
-  | { ok: true; url: string; platform: "youtube" | "tiktok" | "instagram" }
+  | { ok: true; url: string; platform: VideoPlatform }
   | { ok: false; message: string } {
   const trimmed = rawUrl.trim()
   if (!trimmed) {
@@ -202,18 +228,26 @@ export function validateExternalVideoUrl(rawUrl: string):
   if (parsed.protocol !== "https:") {
     return { ok: false, message: "O link de video deve comecar por https://." }
   }
-  const host = parsed.hostname.toLowerCase()
-  if (!ALLOWED_VIDEO_HOSTS.includes(host)) {
-    return {
-      ok: false,
-      message: "Apenas links externos do TikTok, Instagram ou YouTube sao permitidos.",
-    }
+  if (parsed.username || parsed.password || isDisallowedVideoHost(parsed.hostname)) {
+    return { ok: false, message: "Endereco de video nao permitido." }
   }
-  const platform: "youtube" | "tiktok" | "instagram" =
-    host.includes("youtu")
+  const host = parsed.hostname.toLowerCase()
+  if (ALLOWED_VIDEO_HOSTS.includes(host)) {
+    const platform: VideoPlatform = host.includes("youtu")
       ? "youtube"
-      : host.includes("tiktok")
-        ? "tiktok"
-        : "instagram"
-  return { ok: true, url: parsed.toString(), platform }
+      : host.includes("vimeo")
+        ? "vimeo"
+        : host.includes("tiktok")
+          ? "tiktok"
+          : "instagram"
+    return { ok: true, url: parsed.toString(), platform }
+  }
+  if (/\.(mp4|webm|m3u8|ogg)$/i.test(parsed.pathname)) {
+    return { ok: true, url: parsed.toString(), platform: "direct" }
+  }
+  return {
+    ok: false,
+    message:
+      "Use links https:// do YouTube, Vimeo, TikTok, Instagram ou ficheiro direto (.mp4/.webm/.m3u8).",
+  }
 }

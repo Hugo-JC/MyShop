@@ -4,6 +4,7 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
+import { validateExternalVideoUrl } from "../../../lib/media-validation"
 import { validateStoreSlug } from "../../../lib/tenant-slug"
 
 export const ListStoresQuerySchema = z.object({
@@ -197,6 +198,42 @@ export const UploadMediaSchema = z.object({
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
 
+export const PresignUploadsSchema = z.strictObject({
+  store_slug: z.string().trim().min(2).max(64),
+  folder: z
+    .enum([
+      "products",
+      "brand",
+      "hero",
+      "editorial",
+      "themes",
+      "invoices",
+      "digital",
+      "documents",
+    ])
+    .optional(),
+  visibility: z.enum(["public", "private"]).optional(),
+  files: z
+    .array(
+      z.strictObject({
+        client_id: z.string().trim().min(1).max(128).optional(),
+        filename: z.string().trim().min(1).max(160),
+        mime_type: z.string().trim().min(3).max(80),
+        size_bytes: z.number().int().positive().max(10 * 1024 * 1024),
+      })
+    )
+    .min(1)
+    .max(8),
+})
+export type PresignUploadsSchema = z.infer<typeof PresignUploadsSchema>
+
+export const PrivateFileUrlSchema = z.strictObject({
+  store_id: z.string().trim().min(1).max(128),
+  key: z.string().trim().min(5).max(512),
+  expires_in_seconds: z.number().int().min(60).max(900).optional(),
+})
+export type PrivateFileUrlSchema = z.infer<typeof PrivateFileUrlSchema>
+
 export const CreateStoreProductSchema = z.strictObject({
   store_id: z.string().trim().min(1).max(128),
   title: z.string().trim().min(2).max(160),
@@ -213,28 +250,10 @@ export const CreateStoreProductSchema = z.strictObject({
   seo_description: z.string().trim().max(160).optional(),
   video_urls: z
     .array(
-      z.url().refine((value) => {
-        try {
-          const host = new URL(value).hostname.toLowerCase()
-          return (
-            new URL(value).protocol === "https:" &&
-            [
-              "youtube.com",
-              "www.youtube.com",
-              "m.youtube.com",
-              "youtu.be",
-              "tiktok.com",
-              "www.tiktok.com",
-              "vm.tiktok.com",
-              "vt.tiktok.com",
-              "instagram.com",
-              "www.instagram.com",
-            ].includes(host)
-          )
-        } catch {
-          return false
-        }
-      }, "URL de vídeo não permitido.")
+      z.string().trim().url().refine(
+        (value) => validateExternalVideoUrl(value).ok,
+        "URL de vídeo não permitido."
+      )
     )
     .max(8)
     .optional(),
@@ -364,6 +383,16 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/mystore/orders/:id/notify",
     method: "POST",
     middlewares: [validateAndTransformBody(NotifyOrderSchema)],
+  },
+  {
+    matcher: "/admin/mystore/uploads/presign",
+    method: "POST",
+    middlewares: [validateAndTransformBody(PresignUploadsSchema)],
+  },
+  {
+    matcher: "/admin/mystore/uploads/private-url",
+    method: "POST",
+    middlewares: [validateAndTransformBody(PrivateFileUrlSchema)],
   },
   {
     matcher: "/admin/mystore/uploads",

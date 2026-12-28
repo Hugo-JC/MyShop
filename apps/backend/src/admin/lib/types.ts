@@ -278,9 +278,12 @@ export type IntegrationHealthItem = {
     | "appypay"
     | "whatsapp"
     | "resend"
-    | "s3_storage"
+    | "tigris_storage"
     | "meilisearch"
     | "redis_infra"
+    | "trigger_dev"
+    | "cloudflare_saas"
+    | "sentry"
   name: string
   category: "payment" | "notification" | "storage" | "search" | "infrastructure"
   configured: boolean

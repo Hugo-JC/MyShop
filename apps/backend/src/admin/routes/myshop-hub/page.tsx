@@ -393,7 +393,7 @@ const TASK_ICONS: Record<string, IconComponent> = {
   "store-active": Store,
   "catalog-ready": PackagePlus,
   "theme-published": Palette,
-  "backblaze-b2": Upload,
+  "tigris-storage": Upload,
   appypay: CreditCard,
   whatsapp: MessageCircle,
 }

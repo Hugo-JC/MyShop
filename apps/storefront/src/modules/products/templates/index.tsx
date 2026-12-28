@@ -6,6 +6,7 @@ import { Heading, Text } from "@modules/common/components/ui"
 import SmartImage from "@modules/common/components/smart-image"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductPreview from "@modules/products/components/product-preview"
+import ProductVideoPreview from "@modules/products/components/video-preview"
 import { Minus, Plus } from "lucide-react"
 import React, { Suspense } from "react"
 
@@ -26,6 +27,11 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
       : product.thumbnail
         ? [{ id: "thumb", url: product.thumbnail }]
         : []
+
+  const rawVideoUrls = (product.metadata as { video_urls?: unknown } | null)?.video_urls
+  const videoUrls = Array.isArray(rawVideoUrls)
+    ? rawVideoUrls.filter((u): u is string => typeof u === "string" && u.startsWith("https://"))
+    : []
 
   const {
     response: { products: catalogProducts },
@@ -142,6 +148,13 @@ const ProductTemplate: React.FC<ProductTemplateProps> = async ({
                   sizes="(max-width: 576px) 320px, (max-width: 992px) 480px, 560px"
                 />
               </div>
+            ))}
+            {videoUrls.map((videoUrl, index) => (
+              <ProductVideoPreview
+                key={`${videoUrl}-${index}`}
+                url={videoUrl}
+                title={`${product.title} — vídeo ${index + 1}`}
+              />
             ))}
           </div>
         </div>

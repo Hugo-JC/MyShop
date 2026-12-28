@@ -4,6 +4,7 @@ import {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { updateInventoryLevelsWorkflow } from "@medusajs/medusa/core-flows"
+import { publishStoreEvent } from "../../../../lib/realtime-events"
 import {
   getAdminActorId,
   isStoreOwnedBy,
@@ -181,6 +182,12 @@ export async function POST(
         },
       ],
     },
+  })
+
+  publishStoreEvent({
+    storeId: store.id,
+    type: "inventory.updated",
+    entityId: body.inventory_item_id,
   })
 
   return res.json({

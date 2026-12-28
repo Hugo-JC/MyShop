@@ -4,6 +4,7 @@ import {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import { publishStoreEvent } from "../../../../lib/realtime-events"
 import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership"
 import { resolveTenantBySlug } from "../../../../lib/tenant-resolution"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
@@ -215,6 +216,12 @@ export async function POST(
       "sales_channels.id",
     ],
     filters: { id: created.id },
+  })
+
+  publishStoreEvent({
+    storeId: store.id,
+    type: "product.created",
+    entityId: created.id,
   })
 
   return res.status(201).json({ product: data?.[0] ?? created })

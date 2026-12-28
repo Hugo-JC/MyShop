@@ -1,6 +1,6 @@
 import { toast } from "@medusajs/ui"
 import * as React from "react"
-import { ImagePlus, Link2, Loader, Trash2 } from "../icons"
+import { ImagePlus, Link2, Loader, RefreshCw, Trash2 } from "../icons"
 import { sdk } from "../../lib/client"
 import { readFileAsDataUrl } from "../../lib/design-tokens"
 import {
@@ -10,6 +10,7 @@ import {
 import { cn } from "../../lib/utils"
 import { Button } from "../ui/button"
 import { Input } from "../ui/input"
+import { VideoPreview, classifyVideoUrl } from "./video-preview"
 
 type UploadResponse = {
   ok: boolean
@@ -20,30 +21,24 @@ type UploadResponse = {
   bytes: number
 }
 
-const ALLOWED_VIDEO_HOSTS = [
-  "youtube.com",
-  "www.youtube.com",
-  "m.youtube.com",
-  "youtu.be",
-  "tiktok.com",
-  "www.tiktok.com",
-  "vm.tiktok.com",
-  "vt.tiktok.com",
-  "instagram.com",
-  "www.instagram.com",
-]
+type PresignBatchResponse = {
+  mode: "direct" | "fallback-server"
+  provider: "tigris" | "local"
+  uploads: Array<{
+    client_id: string
+    uploadUrl: string
+    publicUrl: string
+    key: string
+    headers: Record<string, string>
+  }>
+}
 
-function validateClientVideoUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol !== "https:") return null
-    if (!ALLOWED_VIDEO_HOSTS.includes(parsed.hostname.toLowerCase())) return null
-    return parsed.toString()
-  } catch {
-    return null
-  }
+type PendingUploadItem = {
+  id: string
+  name: string
+  file: File
+  status: "compressing" | "signing" | "uploading" | "error"
+  error?: string
 }
 
 export interface MediaDropzoneProps {
@@ -70,17 +65,59 @@ export const MediaDropzone = ({
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const storeSlugRef = React.useRef(storeSlug)
   storeSlugRef.current = storeSlug
+  const imagesRef = React.useRef(images)
+  imagesRef.current = images
+
   const [urlInput, setUrlInput] = React.useState("")
   const [showUrlField, setShowUrlField] = React.useState(false)
   const [videoInput, setVideoInput] = React.useState("")
-  const [isCompressing, setIsCompressing] = React.useState(false)
-  const [isUploading, setIsUploading] = React.useState(false)
+  const [pendingItems, setPendingItems] = React.useState<PendingUploadItem[]>([])
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
-  const busy = isCompressing || isUploading
+  const busy = pendingItems.some((item) => item.status !== "error")
 
-  const handleFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0 || busy) return
+  const uploadSingleFile = async (
+    itemId: string,
+    file: File,
+    uploadStoreSlug: string,
+    presigned?: PresignBatchResponse["uploads"][number]
+  ): Promise<string> => {
+    setPendingItems((prev) =>
+      prev.map((item) =>
+        item.id === itemId ? { ...item, status: "uploading", error: undefined } : item
+      )
+    )
+
+    if (presigned) {
+      const response = await fetch(presigned.uploadUrl, {
+        method: "PUT",
+        headers: presigned.headers,
+        body: file,
+      })
+      if (!response.ok) {
+        throw new Error(`Falha ao enviar para Tigris (${response.status}).`)
+      }
+      return presigned.publicUrl
+    }
+
+    const dataUrl = await readFileAsDataUrl(file)
+    const res = await sdk.client.fetch<UploadResponse>("/admin/mystore/uploads", {
+      method: "POST",
+      body: {
+        filename: file.name,
+        mime_type: file.type || "image/webp",
+        content_base64: dataUrl,
+        store_slug: uploadStoreSlug,
+        folder,
+      },
+    })
+    if (!res?.url) {
+      throw new Error("O servidor não devolveu URL da imagem.")
+    }
+    return res.url
+  }
+
+  const processBatch = async (rawFiles: File[]) => {
     if (!storeSlug) {
       const message = "Selecione uma loja antes de enviar imagens."
       setErrorMessage(message)
@@ -88,78 +125,121 @@ export const MediaDropzone = ({
       return
     }
     const uploadStoreSlug = storeSlug
-    const files = Array.from(fileList)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ""
-    }
-
     setErrorMessage(null)
-    const compressedFiles: File[] = []
+
+    const initialItems: PendingUploadItem[] = rawFiles.map((file, idx) => ({
+      id: `${Date.now()}-${idx}-${file.name}`,
+      name: file.name,
+      file,
+      status: "compressing",
+    }))
+    setPendingItems((prev) => [...prev, ...initialItems])
+
+    const compressedResults = await Promise.allSettled(
+      initialItems.map(async (item) => ({
+        item,
+        file: await compressImageFile(item.file, preset),
+      }))
+    )
+
+    const ready: Array<{ item: PendingUploadItem; file: File }> = []
     const failures: string[] = []
 
-    setIsCompressing(true)
-    try {
-      const results = await Promise.allSettled(
-        files.map((file) => compressImageFile(file, preset))
+    compressedResults.forEach((result, idx) => {
+      const item = initialItems[idx]
+      if (result.status === "fulfilled") {
+        ready.push(result.value)
+      } else {
+        const msg =
+          result.reason instanceof Error
+            ? result.reason.message
+            : `Falha ao comprimir "${item.name}".`
+        failures.push(msg)
+        setPendingItems((prev) =>
+          prev.map((entry) =>
+            entry.id === item.id ? { ...entry, status: "error", error: msg } : entry
+          )
+        )
+      }
+    })
+
+    if (ready.length === 0) {
+      if (failures.length > 0) {
+        setErrorMessage(failures[0])
+        toast.error(failures[0])
+      }
+      return
+    }
+
+    setPendingItems((prev) =>
+      prev.map((entry) =>
+        ready.some((r) => r.item.id === entry.id)
+          ? { ...entry, status: "signing" }
+          : entry
       )
-      results.forEach((result, idx) => {
-        if (result.status === "fulfilled") {
-          compressedFiles.push(result.value)
-        } else {
-          const reason =
-            result.reason instanceof Error
-              ? result.reason.message
-              : `Falha ao comprimir "${files[idx].name}".`
-          failures.push(reason)
+    )
+
+    let presignMap = new Map<string, PresignBatchResponse["uploads"][number]>()
+    try {
+      const presignRes = await sdk.client.fetch<PresignBatchResponse>(
+        "/admin/mystore/uploads/presign",
+        {
+          method: "POST",
+          body: {
+            store_slug: uploadStoreSlug,
+            folder,
+            visibility: "public",
+            files: ready.map(({ item, file }) => ({
+              client_id: item.id,
+              filename: file.name,
+              mime_type: file.type || "image/webp",
+              size_bytes: file.size,
+            })),
+          },
         }
-      })
-    } finally {
-      setIsCompressing(false)
+      )
+      if (presignRes?.mode === "direct" && presignRes.uploads?.length) {
+        presignMap = new Map(
+          presignRes.uploads.map((entry) => [entry.client_id, entry])
+        )
+      }
+    } catch {
+      // Fall back gracefully to server upload endpoint when direct presign isn't ready
     }
 
     const uploadedUrls: string[] = []
-    if (compressedFiles.length > 0) {
-      setIsUploading(true)
-      try {
-        for (const file of compressedFiles) {
-          try {
-            const dataUrl = await readFileAsDataUrl(file)
-            const res = await sdk.client.fetch<UploadResponse>(
-              "/admin/mystore/uploads",
-              {
-                method: "POST",
-                body: {
-                  filename: file.name,
-                  mime_type: file.type || "image/webp",
-                  content_base64: dataUrl,
-                  store_slug: uploadStoreSlug,
-                  folder,
-                },
-              }
+    await Promise.allSettled(
+      ready.map(async ({ item, file }) => {
+        try {
+          const url = await uploadSingleFile(
+            item.id,
+            file,
+            uploadStoreSlug,
+            presignMap.get(item.id)
+          )
+          uploadedUrls.push(url)
+          setPendingItems((prev) => prev.filter((entry) => entry.id !== item.id))
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : `Falha ao enviar "${file.name}".`
+          failures.push(msg)
+          setPendingItems((prev) =>
+            prev.map((entry) =>
+              entry.id === item.id
+                ? { ...entry, file, status: "error", error: msg }
+                : entry
             )
-            if (!res?.url) {
-              throw new Error("O servidor não devolveu URL da imagem.")
-            }
-            uploadedUrls.push(res.url)
-          } catch (err) {
-            const message =
-              err instanceof Error
-                ? err.message
-                : `Falha ao enviar "${file.name}".`
-            failures.push(message)
-          }
+          )
         }
-      } finally {
-        setIsUploading(false)
-      }
-    }
+      })
+    )
 
     if (uploadedUrls.length > 0 && storeSlugRef.current === uploadStoreSlug) {
-      onChange([...images, ...uploadedUrls])
+      onChange([...imagesRef.current, ...uploadedUrls])
       toast.success(
         uploadedUrls.length === 1
           ? "Imagem comprimida em WebP e enviada com sucesso."
-          : `${uploadedUrls.length} imagens comprimidas em WebP e enviadas.`
+          : `${uploadedUrls.length} imagens comprimidas em WebP e enviadas em paralelo.`
       )
     }
 
@@ -178,6 +258,20 @@ export const MediaDropzone = ({
       )
       toast.error(firstError)
     }
+  }
+
+  const handleFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const files = Array.from(fileList)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+    await processBatch(files)
+  }
+
+  const retryItem = async (failedItem: PendingUploadItem) => {
+    setPendingItems((prev) => prev.filter((entry) => entry.id !== failedItem.id))
+    await processBatch([failedItem.file])
   }
 
   const handleAddUrl = () => {
@@ -200,15 +294,15 @@ export const MediaDropzone = ({
   const handleAddVideoUrl = () => {
     if (!onVideoUrlsChange) return
     const current = videoUrls ?? []
-    const valid = validateClientVideoUrl(videoInput)
-    if (!valid) {
+    const classified = classifyVideoUrl(videoInput)
+    if (!classified) {
       setErrorMessage(
-        "Para vídeos, use apenas links https:// do TikTok, Instagram ou YouTube."
+        "Use apenas links https:// do YouTube, Vimeo, TikTok, Instagram ou vídeo direto (.mp4/.webm/.m3u8)."
       )
       return
     }
-    if (!current.includes(valid)) {
-      onVideoUrlsChange([...current, valid])
+    if (!current.includes(classified.url)) {
+      onVideoUrlsChange([...current, classified.url])
     }
     setVideoInput("")
     setErrorMessage(null)
@@ -246,6 +340,59 @@ export const MediaDropzone = ({
         </div>
       )}
 
+      {pendingItems.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {pendingItems.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border-base)] bg-[var(--bg-base)] px-3 py-2 text-[12px]"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                {item.status !== "error" && (
+                  <Loader className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--fg-subtle)]" />
+                )}
+                <span className="truncate font-medium text-[var(--fg-base)]">
+                  {item.name}
+                </span>
+                <span className="shrink-0 text-[11px] text-[var(--fg-subtle)]">
+                  {item.status === "compressing"
+                    ? "A comprimir..."
+                    : item.status === "signing"
+                      ? "A preparar Tigris..."
+                      : item.status === "uploading"
+                        ? "A enviar..."
+                        : item.error || "Erro"}
+                </span>
+              </div>
+              {item.status === "error" && (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void retryItem(item)}
+                    className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--border-base)] px-2 py-0.5 text-[11px] font-medium text-[var(--fg-base)] hover:bg-[var(--myshop-surface-subtle)] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Repetir
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Descartar ficheiro"
+                    onClick={() =>
+                      setPendingItems((prev) =>
+                        prev.filter((entry) => entry.id !== item.id)
+                      )
+                    }
+                    className="text-[var(--myshop-danger-solid)] hover:opacity-80 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -267,7 +414,7 @@ export const MediaDropzone = ({
             type="button"
             variant="secondary"
             size="sm"
-            disabled={busy || !storeSlug}
+            disabled={!storeSlug}
             onClick={() => fileInputRef.current?.click()}
           >
             {busy ? (
@@ -275,17 +422,13 @@ export const MediaDropzone = ({
             ) : (
               <ImagePlus className="h-3.5 w-3.5" />
             )}
-            {isCompressing
-              ? "A comprimir WebP..."
-              : isUploading
-                ? "A enviar..."
-                : "Adicionar imagem"}
+            {busy ? "A otimizar e enviar..." : "Adicionar imagem"}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            disabled={busy || !storeSlug}
+            disabled={!storeSlug}
             onClick={() => setShowUrlField((prev) => !prev)}
           >
             <Link2 className="h-3.5 w-3.5" />
@@ -293,8 +436,8 @@ export const MediaDropzone = ({
           </Button>
         </div>
         <p className="text-[12px] text-[var(--fg-subtle)]">
-          Apenas JPG, PNG ou WebP (otimizado automaticamente para WebP até 1200 px).
-          Vídeos devem ser adicionados por link externo.
+          JPG, PNG ou WebP otimizado automaticamente para WebP e enviado em paralelo para
+          Tigris Storage. Vídeos são adicionados apenas por link externo.
         </p>
       </div>
 
@@ -309,7 +452,7 @@ export const MediaDropzone = ({
           <Input
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="https://exemplo.ao/produto.webp"
+            placeholder="https://cdn.exemplo.ao/produto.webp"
           />
           <Button type="button" variant="primary" size="md" onClick={handleAddUrl}>
             Inserir
@@ -318,15 +461,15 @@ export const MediaDropzone = ({
       )}
 
       {onVideoUrlsChange && (
-        <div className="flex flex-col gap-2 border-t border-[var(--border-base)] pt-3">
+        <div className="flex flex-col gap-2.5 border-t border-[var(--border-base)] pt-3">
           <p className="text-[12.5px] font-medium text-[var(--fg-base)]">
-            Vídeos externos (TikTok, Instagram ou YouTube)
+            Vídeos externos (pré-visualização Vidstack: YouTube, Vimeo, MP4 + TikTok/Instagram)
           </p>
           <div className="flex items-center gap-2">
             <Input
               value={videoInput}
               onChange={(e) => setVideoInput(e.target.value)}
-              placeholder="https://www.tiktok.com/@loja/video/..."
+              placeholder="https://www.youtube.com/watch?v=... ou https://vimeo.com/..."
             />
             <Button
               type="button"
@@ -338,26 +481,32 @@ export const MediaDropzone = ({
             </Button>
           </div>
           {(videoUrls ?? []).length > 0 && (
-            <ul className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-2.5">
               {(videoUrls ?? []).map((url) => (
-                <li
+                <div
                   key={url}
-                  className="flex items-center justify-between gap-2 rounded-[9px] border border-[var(--border-base)] bg-[var(--bg-base)] px-3 py-1.5 text-[12px]"
+                  className="flex flex-col gap-2 rounded-[12px] border border-[var(--border-base)] bg-[var(--bg-base)] p-2.5"
                 >
-                  <span className="truncate text-[var(--fg-base)]">{url}</span>
-                  <button
-                    type="button"
-                    aria-label="Remover vídeo"
-                    onClick={() =>
-                      onVideoUrlsChange((videoUrls ?? []).filter((item) => item !== url))
-                    }
-                    className="shrink-0 text-[var(--myshop-danger-solid)] hover:opacity-80 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
+                  <VideoPreview url={url} />
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="truncate text-[var(--fg-subtle)]">{url}</span>
+                    <button
+                      type="button"
+                      aria-label="Remover vídeo"
+                      onClick={() =>
+                        onVideoUrlsChange(
+                          (videoUrls ?? []).filter((item) => item !== url)
+                        )
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 text-[var(--myshop-danger-solid)] hover:opacity-80 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remover
+                    </button>
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       )}

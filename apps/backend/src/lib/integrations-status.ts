@@ -3,7 +3,7 @@ export type IntegrationStatusItem = {
     | "appypay"
     | "whatsapp"
     | "resend"
-    | "s3_storage"
+    | "tigris_storage"
     | "meilisearch"
     | "redis_infra"
     | "trigger_dev"
@@ -51,20 +51,16 @@ export function isResendConfiguredFromEnv(
 
 export type ResolvedStorageConfig = {
   configured: boolean
-  provider: "backblaze_b2" | "s3_r2" | "local"
+  provider: "tigris" | "local"
   bucket?: string
+  publicBucket?: string
+  privateBucket?: string
   region: string
   endpoint?: string
   accessKeyId?: string
   secretAccessKey?: string
   fileUrl?: string
   forcePathStyle: boolean
-}
-
-function deriveRegionFromB2Endpoint(endpoint?: string): string | undefined {
-  if (!endpoint) return undefined
-  const match = endpoint.match(/s3\.([a-z0-9-]+)\.backblazeb2\.com/i)
-  return match?.[1]
 }
 
 /** Removes stray wrapping quotes/spaces often pasted into `.env` values. */
@@ -74,13 +70,7 @@ export function cleanEnvValue(value: string | undefined): string | undefined {
   return trimmed || undefined
 }
 
-/**
- * Backblaze key IDs are hex: 12 chars (master key) or 25 (application key).
- * Anything else is what B2 answers with "Malformed Access Key Id".
- */
-export function looksLikeB2KeyId(value: string | undefined): boolean {
-  return Boolean(value && /^(?:[0-9a-f]{12}|[0-9a-f]{25})$/i.test(value))
-}
+const DEFAULT_TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
 export function resolveStorageConfig(
   inputEnv: Record<string, string | undefined> = process.env
@@ -95,57 +85,38 @@ export function resolveStorageConfig(
     return { configured: false, provider: "local", region: "local", forcePathStyle: false }
   }
 
-  const b2Bucket = rawEnv.B2_BUCKET?.trim()
-  const b2KeyId = rawEnv.B2_KEY_ID?.trim()
-  const b2AppKey = rawEnv.B2_APPLICATION_KEY?.trim()
-  const b2EndpointRaw = rawEnv.B2_ENDPOINT?.trim()
-  const b2Region =
-    rawEnv.B2_REGION?.trim() ||
-    deriveRegionFromB2Endpoint(b2EndpointRaw) ||
-    "us-west-004"
-  const b2Endpoint =
-    b2EndpointRaw ||
-    (rawEnv.B2_REGION?.trim()
-      ? `https://s3.${rawEnv.B2_REGION.trim()}.backblazeb2.com`
-      : undefined)
+  const publicBucket = rawEnv.TIGRIS_PUBLIC_BUCKET?.trim()
+  const privateBucket = rawEnv.TIGRIS_PRIVATE_BUCKET?.trim()
+  const accessKeyId = rawEnv.TIGRIS_ACCESS_KEY_ID?.trim()
+  const secretAccessKey = rawEnv.TIGRIS_SECRET_ACCESS_KEY?.trim()
+  const endpointRaw = rawEnv.TIGRIS_ENDPOINT?.trim() || DEFAULT_TIGRIS_ENDPOINT
+  const endpoint = endpointRaw.replace(/\/+$/, "")
+  const region = rawEnv.TIGRIS_REGION?.trim() || "auto"
 
-  if (b2Bucket && b2KeyId && b2AppKey && (b2Endpoint || rawEnv.B2_FILE_URL?.trim())) {
-    const cleanEndpoint = b2Endpoint?.replace(/\/$/, "")
-    const b2FileUrl =
-      rawEnv.B2_FILE_URL?.trim() ||
-      (cleanEndpoint ? `${cleanEndpoint}/${b2Bucket}` : undefined)
-
-    if (b2FileUrl) {
-      return {
-        configured: true,
-        provider: "backblaze_b2",
-        bucket: b2Bucket,
-        region: b2Region,
-        endpoint: cleanEndpoint,
-        accessKeyId: b2KeyId,
-        secretAccessKey: b2AppKey,
-        fileUrl: b2FileUrl,
-        forcePathStyle: rawEnv.B2_FORCE_PATH_STYLE?.trim() !== "false",
+  if (publicBucket && accessKeyId && secretAccessKey) {
+    let defaultFileUrl = `https://${publicBucket}.t3.storage.dev`
+    try {
+      const parsed = new URL(endpoint)
+      if (parsed.protocol === "https:" && parsed.host) {
+        defaultFileUrl = `https://${publicBucket}.${parsed.host}`
       }
+    } catch {
+      // keep canonical default
     }
-  }
 
-  const s3Bucket = rawEnv.S3_BUCKET?.trim()
-  const s3KeyId = rawEnv.S3_ACCESS_KEY_ID?.trim()
-  const s3Secret = rawEnv.S3_SECRET_ACCESS_KEY?.trim()
-  const s3FileUrl = rawEnv.S3_FILE_URL?.trim()
-
-  if (s3Bucket && s3KeyId && s3Secret && s3FileUrl) {
+    const customPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
     return {
       configured: true,
-      provider: "s3_r2",
-      bucket: s3Bucket,
-      region: rawEnv.S3_REGION?.trim() || "auto",
-      endpoint: rawEnv.S3_ENDPOINT?.trim() || undefined,
-      accessKeyId: s3KeyId,
-      secretAccessKey: s3Secret,
-      fileUrl: s3FileUrl,
-      forcePathStyle: rawEnv.S3_FORCE_PATH_STYLE?.trim() === "true",
+      provider: "tigris",
+      bucket: publicBucket,
+      publicBucket,
+      privateBucket,
+      region,
+      endpoint,
+      accessKeyId,
+      secretAccessKey,
+      fileUrl: customPublicUrl || defaultFileUrl,
+      forcePathStyle: rawEnv.TIGRIS_FORCE_PATH_STYLE?.trim() === "true",
     }
   }
 
@@ -153,20 +124,15 @@ export function resolveStorageConfig(
     configured: false,
     provider: "local",
     region: "local",
+    privateBucket,
     forcePathStyle: false,
   }
 }
 
-export function isS3ConfiguredFromEnv(
+export function isTigrisConfiguredFromEnv(
   rawEnv: Record<string, string | undefined> = process.env
 ): boolean {
-  return resolveStorageConfig(rawEnv).configured
-}
-
-export function isB2ConfiguredFromEnv(
-  rawEnv: Record<string, string | undefined> = process.env
-): boolean {
-  return resolveStorageConfig(rawEnv).provider === "backblaze_b2"
+  return resolveStorageConfig(rawEnv).provider === "tigris"
 }
 
 export function isMeilisearchConfiguredFromEnv(
@@ -217,7 +183,7 @@ export function getIntegrationsSummary(
   const whatsappReady = isWhatsAppConfiguredFromEnv(rawEnv)
   const resendReady = isResendConfiguredFromEnv(rawEnv)
   const storageConfig = resolveStorageConfig(rawEnv)
-  const s3Ready = storageConfig.configured
+  const tigrisReady = storageConfig.configured
   const meilisearchReady = isMeilisearchConfiguredFromEnv(rawEnv)
   const redisReady = isRedisInfraConfiguredFromEnv(rawEnv)
   const redisLuaReady = rawEnv.REDIS_SUPPORTS_LUA === "true"
@@ -289,27 +255,21 @@ export function getIntegrationsSummary(
         requiredEnvVars: ["RESEND_API_KEY", "RESEND_FROM_EMAIL"],
       },
       {
-        id: "s3_storage",
-        name:
-          storageConfig.provider === "s3_r2"
-            ? "Armazenamento S3 / Cloudflare R2"
-            : "Backblaze B2 Cloud Storage",
+        id: "tigris_storage",
+        name: "Tigris Storage (Global, Zero Egress)",
         category: "storage",
-        configured: s3Ready,
-        mode: s3Ready ? "live" : "fallback",
-        summary:
-          storageConfig.provider === "backblaze_b2"
-            ? `Backblaze B2 ativo no bucket ${storageConfig.bucket} (${storageConfig.region})`
-            : storageConfig.provider === "s3_r2"
-              ? `Bucket ${storageConfig.bucket} (${storageConfig.endpoint ? "R2 / S3 compatível" : storageConfig.region})`
-              : "Armazenamento local ativo até preencher B2_BUCKET, B2_KEY_ID e B2_APPLICATION_KEY",
+        configured: tigrisReady,
+        mode: tigrisReady ? "live" : "fallback",
+        summary: tigrisReady
+          ? `Bucket público ${storageConfig.publicBucket}${storageConfig.privateBucket ? ` + privado ${storageConfig.privateBucket}` : ""} ativo (${storageConfig.fileUrl})`
+          : "Armazenamento local ativo até configurar TIGRIS_PUBLIC_BUCKET, TIGRIS_ACCESS_KEY_ID e TIGRIS_SECRET_ACCESS_KEY",
         requiredEnvVars: [
-          "B2_BUCKET",
-          "B2_REGION",
-          "B2_ENDPOINT",
-          "B2_KEY_ID",
-          "B2_APPLICATION_KEY",
-          "B2_FILE_URL",
+          "TIGRIS_ENDPOINT",
+          "TIGRIS_PUBLIC_BUCKET",
+          "TIGRIS_PRIVATE_BUCKET",
+          "TIGRIS_ACCESS_KEY_ID",
+          "TIGRIS_SECRET_ACCESS_KEY",
+          "TIGRIS_PUBLIC_URL",
         ],
       },
       {

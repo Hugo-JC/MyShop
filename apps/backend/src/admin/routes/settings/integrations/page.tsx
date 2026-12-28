@@ -146,7 +146,7 @@ const SettingsIntegrationsPage = () => {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Integrações"
-        subtitle="AppyPay (Multicaixa Express e Referência), WhatsApp, Resend, Backblaze B2, pesquisa AOA e Redis."
+        subtitle="AppyPay (Multicaixa Express e Referência), WhatsApp, Resend, Tigris Storage, Meilisearch, Trigger.dev e Redis."
         secondaryActions={
           <Button
             size="md"

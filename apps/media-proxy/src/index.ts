@@ -1,18 +1,18 @@
 import { AwsClient } from "aws4fetch"
 import {
-  buildB2ObjectUrl,
+  buildTigrisObjectUrl,
   CORS_HEADERS,
-  isAllowedImageContentType,
-  sanitizeImageResponseHeaders,
+  isAllowedPrivateContentType,
+  sanitizePrivateResponseHeaders,
   validateProxyObjectPath,
 } from "./proxy-utils"
 
 export interface Env {
-  B2_KEY_ID: string
-  B2_APPLICATION_KEY: string
-  B2_BUCKET: string
-  B2_REGION: string
-  B2_ENDPOINT?: string
+  TIGRIS_ACCESS_KEY_ID: string
+  TIGRIS_SECRET_ACCESS_KEY: string
+  TIGRIS_PRIVATE_BUCKET: string
+  TIGRIS_REGION?: string
+  TIGRIS_ENDPOINT?: string
 }
 
 function errorResponse(status: number, message: string): Response {
@@ -22,17 +22,12 @@ function errorResponse(status: number, message: string): Response {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Access-Control-Allow-Origin": "*",
     },
   })
 }
 
 export default {
-  async fetch(
-    request: Request,
-    env: Env,
-    ctx: ExecutionContext
-  ): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS })
     }
@@ -48,8 +43,15 @@ export default {
       })
     }
 
-    if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET || !env.B2_REGION) {
-      return errorResponse(500, "Configuracao do bucket privado B2 incompleta no Worker.")
+    if (
+      !env.TIGRIS_ACCESS_KEY_ID ||
+      !env.TIGRIS_SECRET_ACCESS_KEY ||
+      !env.TIGRIS_PRIVATE_BUCKET
+    ) {
+      return errorResponse(
+        500,
+        "Configuracao do bucket privado Tigris incompleta no Worker."
+      )
     }
 
     const url = new URL(request.url)
@@ -58,34 +60,17 @@ export default {
       return errorResponse(pathCheck.status, pathCheck.message)
     }
 
-    // Canonical GET cache key avoids query-string cache-busting bypasses.
-    const cacheUrl = new URL(url.pathname, url.origin).toString()
-    const cacheKey = new Request(cacheUrl, { method: "GET" })
-    const cache = (caches as unknown as { default: Cache }).default
-
-    const isRangeRequest = request.headers.has("Range")
-    if (!isRangeRequest) {
-      const cached = await cache.match(cacheKey)
-      if (cached) {
-        if (request.method === "HEAD") {
-          return new Response(null, { status: cached.status, headers: cached.headers })
-        }
-        return cached
-      }
-    }
-
-    const b2Url = buildB2ObjectUrl({
-      endpoint: env.B2_ENDPOINT,
-      region: env.B2_REGION,
-      bucket: env.B2_BUCKET,
+    const tigrisUrl = buildTigrisObjectUrl({
+      endpoint: env.TIGRIS_ENDPOINT,
+      bucket: env.TIGRIS_PRIVATE_BUCKET,
       key: pathCheck.key,
     })
 
     const aws = new AwsClient({
-      accessKeyId: env.B2_KEY_ID,
-      secretAccessKey: env.B2_APPLICATION_KEY,
+      accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
       service: "s3",
-      region: env.B2_REGION,
+      region: env.TIGRIS_REGION || "auto",
     })
 
     const forwardHeaders = new Headers()
@@ -98,52 +83,45 @@ export default {
 
     let upstream: Response
     try {
-      const signed = await aws.sign(b2Url, {
+      const signed = await aws.sign(tigrisUrl, {
         method: request.method,
         headers: forwardHeaders,
       })
       upstream = await fetch(signed)
     } catch {
-      return errorResponse(502, "Falha ao contactar o armazenamento Backblaze B2.")
+      return errorResponse(502, "Falha ao contactar o armazenamento Tigris.")
     }
 
     if (upstream.status === 404) {
-      return errorResponse(404, "Imagem nao encontrada.")
+      return errorResponse(404, "Ficheiro nao encontrado.")
     }
 
     if (upstream.status === 304) {
       return new Response(null, {
         status: 304,
-        headers: sanitizeImageResponseHeaders(upstream.headers),
+        headers: sanitizePrivateResponseHeaders(upstream.headers),
       })
     }
 
     if (upstream.status !== 200 && upstream.status !== 206) {
-      return errorResponse(502, `Erro inesperado do armazenamento (${upstream.status}).`)
-    }
-
-    const contentType = upstream.headers.get("Content-Type")
-    if (!isAllowedImageContentType(contentType)) {
       return errorResponse(
-        415,
-        "Tipo de ficheiro bloqueado pelo proxy. Apenas imagens WebP, JPG e PNG sao servidas."
+        502,
+        `Erro inesperado do armazenamento (${upstream.status}).`
       )
     }
 
-    const cleanHeaders = sanitizeImageResponseHeaders(upstream.headers)
-    const finalResponse = new Response(
-      request.method === "HEAD" ? null : upstream.body,
-      {
-        status: upstream.status,
-        headers: cleanHeaders,
-      }
-    )
-
-    // Only cache complete 200 GET responses in the edge cache.
-    if (request.method === "GET" && upstream.status === 200 && !isRangeRequest) {
-      ctx.waitUntil(cache.put(cacheKey, finalResponse.clone()))
+    const contentType = upstream.headers.get("Content-Type")
+    if (!isAllowedPrivateContentType(contentType)) {
+      return errorResponse(
+        415,
+        "Tipo de ficheiro bloqueado pelo Worker privado. Apenas imagens e PDF sao permitidos."
+      )
     }
 
-    return finalResponse
+    const cleanHeaders = sanitizePrivateResponseHeaders(upstream.headers)
+    return new Response(request.method === "HEAD" ? null : upstream.body, {
+      status: upstream.status,
+      headers: cleanHeaders,
+    })
   },
 }

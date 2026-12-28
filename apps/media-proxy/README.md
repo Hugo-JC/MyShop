@@ -1,33 +1,16 @@
-# MyShop Media Proxy (Cloudflare Worker + Backblaze B2 Privado)
+# MyShop Private Storage Worker (Cloudflare Worker + Tigris Privado)
 
-Proxy leve de leitura pública (`GET` / `HEAD`) para servir imagens do bucket privado Backblaze B2 sob o prefixo `/myshop/` usando assinatura AWS Signature V4 (`aws4fetch`).
+Este Worker é reservado exclusivamente ao **bucket privado do Tigris Storage** (faturas PDF, produtos digitais pagos e documentos de lojistas) sob o prefixo `/myshop/`.
 
-- Aceita apenas `GET`, `HEAD` e `OPTIONS` (`405` para `PUT`, `POST` e `DELETE`).
-- Bloqueia qualquer caminho fora de `/myshop/` ou tentativas de *path traversal*.
-- Serve apenas `image/webp`, `image/jpeg` e `image/png` (`415` para vídeos ou outros tipos).
-- Remove cabeçalhos internos `x-amz-*`, `x-bz-*` e `set-cookie`, aplicando `X-Content-Type-Options: nosniff`, `Access-Control-Allow-Origin: *` e `Cache-Control: public, max-age=31536000, immutable`.
-- Nunca faz cache de `404` ou erros `5xx`.
+O catálogo público (fotos de produtos, banners e logótipos) é servido diretamente pelo **bucket público do Tigris** com domínio próprio (egress gratuito e replicação global), sem consumir invocações do Worker.
 
-## Deploy rápido (4 comandos)
+## Configuração
 
-1. Instalar dependências do monorepo:
-   ```bash
-   pnpm install
-   ```
-2. Autenticar na Cloudflare:
-   ```bash
-   pnpm --filter @dtc/media-proxy exec wrangler login
-   ```
-3. Configurar os segredos (usando os mesmos nomes do backend `B2_KEY_ID` e `B2_APPLICATION_KEY`):
-   ```bash
-   pnpm --filter @dtc/media-proxy exec wrangler secret put B2_KEY_ID
-   pnpm --filter @dtc/media-proxy exec wrangler secret put B2_APPLICATION_KEY
-   ```
-4. Publicar o Worker:
-   ```bash
-   pnpm --filter @dtc/media-proxy exec wrangler deploy
-   ```
-
-Depois do deploy, copie o URL público (ex.: `https://myshop-media-proxy.<subdominio>.workers.dev`) para a variável `B2_FILE_URL` no `.env` do backend.
-
-> Nota sobre cache: a Cache API (`caches.default`) oferece cache persistente completo em zonas com domínio próprio (ex.: `media.myshop.ao`). Em `*.workers.dev`, recomenda-se associar um subdomínio customizado assim que estiver em produção.
+1. Defina as variáveis não sensíveis em `wrangler.toml`:
+   - `TIGRIS_PRIVATE_BUCKET`
+   - `TIGRIS_ENDPOINT` (padrão `https://t3.storage.dev`)
+   - `TIGRIS_REGION` (`auto`)
+2. Configure os segredos via CLI (nunca no código):
+   - `npx wrangler secret put TIGRIS_ACCESS_KEY_ID`
+   - `npx wrangler secret put TIGRIS_SECRET_ACCESS_KEY`
+3. Para o domínio próprio do bucket **público** no DNS da Cloudflare, crie o `CNAME` em modo **DNS Only (nuvem cinzenta)** para o Tigris emitir e renovar o certificado SSL automaticamente.

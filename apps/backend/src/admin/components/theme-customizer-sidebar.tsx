@@ -167,28 +167,77 @@ export const ThemeCustomizerSidebar = ({
     try {
       const preset = target === "logo" ? "logo" : "banner"
       const optimized = await compressImageFile(file, preset)
-      const dataUrl = await readFileAsDataUrl(optimized)
       const folder = target === "logo" ? "brand" : target === "hero" ? "hero" : "editorial"
-      const res = await sdk.client.fetch<UploadResponse>("/admin/mystore/uploads", {
-        method: "POST",
-        body: {
-          filename: optimized.name,
-          mime_type: optimized.type || "image/webp",
-          content_base64: dataUrl,
-          store_slug: uploadStoreSlug,
-          folder,
-        },
-      })
+      let uploadedUrl: string | null = null
+      let uploadedProvider = "local"
+
+      try {
+        const presignRes = await sdk.client.fetch<{
+          mode: "direct" | "fallback-server"
+          provider: "tigris" | "local"
+          uploads: Array<{
+            uploadUrl: string
+            publicUrl: string
+            headers: Record<string, string>
+          }>
+        }>("/admin/mystore/uploads/presign", {
+          method: "POST",
+          body: {
+            store_slug: uploadStoreSlug,
+            folder,
+            visibility: "public",
+            files: [
+              {
+                filename: optimized.name,
+                mime_type: optimized.type || "image/webp",
+                size_bytes: optimized.size,
+              },
+            ],
+          },
+        })
+        const signed = presignRes?.mode === "direct" ? presignRes.uploads?.[0] : undefined
+        if (signed) {
+          const putRes = await fetch(signed.uploadUrl, {
+            method: "PUT",
+            headers: signed.headers,
+            body: optimized,
+          })
+          if (!putRes.ok) {
+            throw new Error(`Falha ao enviar para Tigris (${putRes.status}).`)
+          }
+          uploadedUrl = signed.publicUrl
+          uploadedProvider = "tigris"
+        }
+      } catch {
+        // Fallback to server upload endpoint when direct presign is unavailable in dev
+      }
+
+      if (!uploadedUrl) {
+        const dataUrl = await readFileAsDataUrl(optimized)
+        const res = await sdk.client.fetch<UploadResponse>("/admin/mystore/uploads", {
+          method: "POST",
+          body: {
+            filename: optimized.name,
+            mime_type: optimized.type || "image/webp",
+            content_base64: dataUrl,
+            store_slug: uploadStoreSlug,
+            folder,
+          },
+        })
+        uploadedUrl = res.url
+        uploadedProvider = res.provider
+      }
+
       if (storeSlugRef.current !== uploadStoreSlug) {
         toast.error("A loja mudou durante o envio; a imagem não foi aplicada.")
         return
       }
-      if (target === "logo") set("brand", { logo_url: res.url })
-      else if (target === "hero") set("hero", { image_url: res.url })
-      else set("editorial", { image_url: res.url })
+      if (target === "logo") set("brand", { logo_url: uploadedUrl })
+      else if (target === "hero") set("hero", { image_url: uploadedUrl })
+      else set("editorial", { image_url: uploadedUrl })
       toast.success(
-        res.provider === "backblaze_b2"
-          ? "Imagem enviada para Backblaze B2 e aplicada ao rascunho."
+        uploadedProvider === "tigris"
+          ? "Imagem enviada para Tigris Storage e aplicada ao rascunho."
           : "Imagem guardada e aplicada ao rascunho."
       )
     } catch (err) {

@@ -2,6 +2,7 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
+import { publishStoreEvent } from "../../../../../../../lib/realtime-events"
 import switchStoreThemeWorkflow from "../../../../../../../workflows/switch-store-theme"
 import { SwitchThemeSchema } from "../../../../middlewares"
 
@@ -22,6 +23,14 @@ export async function POST(
       published_by: actorId,
     },
   })
+
+  if (publish_immediately) {
+    publishStoreEvent({
+      storeId: id,
+      type: "theme.published",
+      entityId: theme_id,
+    })
+  }
 
   return res.status(200).json(result)
 }

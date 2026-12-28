@@ -1,7 +1,7 @@
 import { pickActiveStore, productBelongsToChannel } from "../admin-tenant-scope"
 import { expectedChannelIdentity, pickChannelOwner } from "../store-channel-repair"
 import { isDedicatedSalesChannelForStore } from "../store-cleanup"
-import { cleanEnvValue, looksLikeB2KeyId, resolveStorageConfig } from "../integrations-status"
+import { cleanEnvValue, resolveStorageConfig } from "../integrations-status"
 
 describe("admin active store", () => {
   const owned = [{ id: "a" }, { id: "b" }]
@@ -51,19 +51,13 @@ describe("storage env cleaning", () => {
     expect(cleanEnvValue("   ")).toBeUndefined()
   })
 
-  it("recognises Backblaze key IDs", () => {
-    expect(looksLikeB2KeyId("0014aa2bb3cc4dd0000000001")).toBe(true)
-    expect(looksLikeB2KeyId("a1b2c3d4e5f6")).toBe(true)
-    expect(looksLikeB2KeyId("K004abcdefSECRET")).toBe(false)
-  })
-
   it("MYSHOP_STORAGE_DRIVER=local forces local uploads", () => {
     const cfg = resolveStorageConfig({
       MYSHOP_STORAGE_DRIVER: "local",
-      B2_BUCKET: "b",
-      B2_KEY_ID: "a1b2c3d4e5f6",
-      B2_APPLICATION_KEY: "s",
-      B2_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+      TIGRIS_PUBLIC_BUCKET: "myshop-public",
+      TIGRIS_ACCESS_KEY_ID: "tid_123",
+      TIGRIS_SECRET_ACCESS_KEY: "tsec_123",
+      TIGRIS_ENDPOINT: "https://t3.storage.dev",
     })
     expect(cfg.provider).toBe("local")
     expect(cfg.configured).toBe(false)

@@ -3,10 +3,15 @@ main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
 [vars]
-B2_BUCKET = "myshop-media-private"
-B2_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com"
-B2_REGION = "eu-central-003"
+TIGRIS_PRIVATE_BUCKET = "myshop-private"
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
+TIGRIS_REGION = "auto"
 
 # Segredos (NAO colocar neste ficheiro). Configure via CLI:
-# npx wrangler secret put B2_KEY_ID
-# npx wrangler secret put B2_APPLICATION_KEY
+# npx wrangler secret put TIGRIS_ACCESS_KEY_ID
+# npx wrangler secret put TIGRIS_SECRET_ACCESS_KEY
+#
+# Nota: o catálogo público (fotos de produtos, banners e logótipos) deve ser servido
+# diretamente pelo bucket público do Tigris com domínio personalizado (CNAME em modo
+# DNS Only / nuvem cinzenta na Cloudflare). Este Worker é reservado ao bucket privado
+# (faturas PDF, produtos digitais e documentos restritos).

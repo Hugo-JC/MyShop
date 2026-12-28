@@ -31,6 +31,7 @@ import {
 } from "../../components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs"
 import { Textarea } from "../../components/ui/textarea"
+import { useStoreEvents } from "../../hooks/use-store-events"
 import {
   readActiveStoreId,
   subscribeActiveStoreChange,
@@ -94,6 +95,8 @@ const CatalogStudioPage = () => {
     const stores = storesData?.stores ?? []
     return stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
   }, [storesData?.stores, activeStoreId])
+
+  useStoreEvents(activeStore?.id)
 
   const {
     register,

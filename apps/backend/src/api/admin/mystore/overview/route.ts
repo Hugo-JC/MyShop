@@ -371,13 +371,13 @@ export async function GET(
         href: selectedStore ? `/themes?store=${selectedStore.id}` : "/themes?tab=catalog",
       },
       {
-        id: "backblaze-b2",
-        label: "Armazenamento Backblaze B2",
-        done: storage.provider === "backblaze_b2" && storage.configured,
+        id: "tigris-storage",
+        label: "Armazenamento Tigris Storage",
+        done: storage.provider === "tigris" && storage.configured,
         detail:
-          storage.provider === "backblaze_b2" && storage.configured
-            ? `Bucket ${storage.bucket} ligado fora do PostgreSQL.`
-            : "Configure B2_BUCKET e B2_KEY_ID para armazenar imagens na Backblaze.",
+          storage.provider === "tigris" && storage.configured
+            ? `Bucket público ${storage.publicBucket} ligado (egress gratuito).`
+            : "Configure TIGRIS_PUBLIC_BUCKET e as chaves Tigris para imagens globais.",
         href: "/settings/integrations",
       },
       {

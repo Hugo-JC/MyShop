@@ -2,7 +2,7 @@
   "name": "@dtc/media-proxy",
   "version": "1.0.0",
   "private": true,
-  "description": "Cloudflare Worker proxy for serving private Backblaze B2 multi-tenant images under /myshop/.",
+  "description": "Cloudflare Worker proxy for serving private Tigris Storage multi-tenant files under /myshop/.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

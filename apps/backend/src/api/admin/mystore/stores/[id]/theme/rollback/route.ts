@@ -2,6 +2,7 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
+import { publishStoreEvent } from "../../../../../../../lib/realtime-events"
 import rollbackThemeWorkflow from "../../../../../../../workflows/rollback-theme"
 import { RollbackThemeSchema } from "../../../../middlewares"
 
@@ -19,6 +20,12 @@ export async function POST(
       publication_id,
       published_by: actorId,
     },
+  })
+
+  publishStoreEvent({
+    storeId: id,
+    type: "theme.published",
+    entityId: publication_id,
   })
 
   return res.status(200).json(result)

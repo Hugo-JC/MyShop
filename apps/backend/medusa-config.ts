@@ -3,7 +3,7 @@ import path from "node:path"
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 import type { ConfigModule, InputConfigModules } from "@medusajs/framework/types"
 import { getBackendEnv, toEnvStringRecord } from "./src/lib/env"
-import { looksLikeB2KeyId, resolveStorageConfig } from "./src/lib/integrations-status"
+import { resolveStorageConfig } from "./src/lib/integrations-status"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -22,18 +22,6 @@ if (typeof process.loadEnvFile === "function") {
 
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(toEnvStringRecord(env))
-
-if (
-  storageConfig.provider === "backblaze_b2" &&
-  !looksLikeB2KeyId(storageConfig.accessKeyId)
-) {
-  // B2 answers uploads with "Malformed Access Key Id" (HTTP 403) in this case.
-  console.warn(
-    "[storage] B2_KEY_ID não parece um keyID da Backblaze (12 ou 25 caracteres hex). " +
-      "Use o keyID da chave de aplicação (não o keyName nem a applicationKey), " +
-      "ou defina MYSHOP_STORAGE_DRIVER=local para guardar uploads no disco."
-  )
-}
 
 // Brand assets for the Admin SPA live in `apps/backend/public`, so Vite serves
 // them under the admin base path (`/app/myshop-icon-dark.svg`) and copies them
@@ -130,8 +118,9 @@ const dynamicModules: InputConfigModules = [
   },
 ]
 
-// Backblaze B2 (primary) or Cloudflare R2 / S3 compatible media storage
+// Tigris Storage (S3-compatible, zero egress, global replication)
 if (
+  storageConfig.provider === "tigris" &&
   storageConfig.configured &&
   storageConfig.bucket &&
   storageConfig.accessKeyId &&
