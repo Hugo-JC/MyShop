@@ -17,6 +17,29 @@ function extractIds(data: unknown): string[] {
   )
 }
 
+async function resolveChannelToStoreMap(
+  myshopService: MyshopModuleService,
+  channelIds: string[]
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  const unique = Array.from(new Set(channelIds.filter(Boolean)))
+  if (unique.length === 0) {
+    return map
+  }
+
+  // Single batched lookup instead of N+1 queries inside loops
+  const stores = await myshopService.listMyshopStores(
+    { sales_channel_id: unique },
+    { select: ["id", "sales_channel_id"], take: Math.max(unique.length, 20) }
+  )
+  for (const store of stores) {
+    if (store.sales_channel_id && store.id) {
+      map.set(store.sales_channel_id, store.id)
+    }
+  }
+  return map
+}
+
 export default async function realtimeStoreEventsHandler({
   event: { name, data },
   container,
@@ -39,26 +62,135 @@ export default async function realtimeStoreEventsHandler({
         filters: { id: ids },
       })
 
-      for (const product of products ?? []) {
-        const channelIds = (
-          (product as { sales_channels?: Array<{ id?: string | null }> | null })
-            .sales_channels ?? []
+      const productRows = (products ?? []) as Array<{
+        id?: string
+        sales_channels?: Array<{ id?: string | null }> | null
+      }>
+
+      const exclusiveChannels = productRows
+        .map((product) =>
+          (product.sales_channels ?? [])
+            .map((c) => c?.id)
+            .filter((cid): cid is string => Boolean(cid))
         )
+        .filter((channels) => channels.length === 1)
+        .map((channels) => channels[0])
+
+      const channelToStore = await resolveChannelToStoreMap(
+        myshopService,
+        exclusiveChannels
+      )
+
+      for (const product of productRows) {
+        const channelIds = (product.sales_channels ?? [])
           .map((c) => c?.id)
           .filter((cid): cid is string => Boolean(cid))
-
         if (channelIds.length !== 1) continue
-        const [store] = await myshopService.listMyshopStores(
-          { sales_channel_id: channelIds[0] },
-          { select: ["id"], take: 1 }
-        )
-        if (store?.id) {
+        const storeId = channelToStore.get(channelIds[0])
+        if (storeId) {
           publishStoreEvent({
-            storeId: store.id,
+            storeId,
             type: eventType,
-            entityId: (product as { id?: string }).id,
+            entityId: product.id,
           })
         }
+      }
+      return
+    }
+
+    if (name.startsWith("product-variant.")) {
+      const { data: variants } = await query.graph({
+        entity: "product_variant",
+        fields: ["id", "product_id", "product.sales_channels.id"],
+        filters: { id: ids },
+      })
+
+      const variantRows = (variants ?? []) as Array<{
+        id?: string
+        product_id?: string | null
+        product?: {
+          sales_channels?: Array<{ id?: string | null }> | null
+        } | null
+      }>
+
+      const channelIds = variantRows.flatMap((v) =>
+        (v.product?.sales_channels ?? [])
+          .map((c) => c?.id)
+          .filter((cid): cid is string => Boolean(cid))
+      )
+      const channelToStore = await resolveChannelToStoreMap(myshopService, channelIds)
+      const emitted = new Set<string>()
+
+      for (const variant of variantRows) {
+        const channels = (variant.product?.sales_channels ?? [])
+          .map((c) => c?.id)
+          .filter((cid): cid is string => Boolean(cid))
+        if (channels.length !== 1) continue
+        const storeId = channelToStore.get(channels[0])
+        if (!storeId) continue
+        const dedupeKey = `${storeId}:${variant.product_id ?? variant.id}`
+        if (emitted.has(dedupeKey)) continue
+        emitted.add(dedupeKey)
+        publishStoreEvent({
+          storeId,
+          type: "product.updated",
+          entityId: variant.product_id ?? variant.id,
+        })
+      }
+      return
+    }
+
+    if (name === "inventory-level.updated") {
+      const { data: levels } = await query.graph({
+        entity: "inventory_level",
+        fields: ["id", "inventory_item_id"],
+        filters: { id: ids },
+      })
+      const inventoryItemIds = Array.from(
+        new Set(
+          (levels ?? [])
+            .map((l) => (l as { inventory_item_id?: string | null }).inventory_item_id)
+            .filter((itemId): itemId is string => Boolean(itemId))
+        )
+      )
+      if (inventoryItemIds.length === 0) return
+
+      const { data: variants } = await query.graph({
+        entity: "product_variant",
+        fields: ["id", "product_id", "product.sales_channels.id"],
+        filters: { inventory_items: { inventory_item_id: inventoryItemIds } },
+      })
+      const variantRows = (variants ?? []) as Array<{
+        id?: string
+        product_id?: string | null
+        product?: {
+          sales_channels?: Array<{ id?: string | null }> | null
+        } | null
+      }>
+
+      const channelIds = variantRows.flatMap((v) =>
+        (v.product?.sales_channels ?? [])
+          .map((c) => c?.id)
+          .filter((cid): cid is string => Boolean(cid))
+      )
+      const channelToStore = await resolveChannelToStoreMap(myshopService, channelIds)
+      const emitted = new Set<string>()
+
+      for (const variant of variantRows) {
+        const channels = (variant.product?.sales_channels ?? [])
+          .map((c) => c?.id)
+          .filter((cid): cid is string => Boolean(cid))
+        if (channels.length !== 1) continue
+        const storeId = channelToStore.get(channels[0])
+        if (!storeId) continue
+        const dedupeKey = `${storeId}:${variant.product_id ?? variant.id}`
+        if (emitted.has(dedupeKey)) continue
+        emitted.add(dedupeKey)
+        publishStoreEvent({
+          storeId,
+          type: "inventory.updated",
+          entityId: variant.product_id ?? variant.id,
+        })
       }
       return
     }
@@ -70,19 +202,24 @@ export default async function realtimeStoreEventsHandler({
         filters: { id: ids },
       })
 
-      for (const order of orders ?? []) {
-        const salesChannelId = (order as { sales_channel_id?: string | null })
-          .sales_channel_id
-        if (!salesChannelId) continue
-        const [store] = await myshopService.listMyshopStores(
-          { sales_channel_id: salesChannelId },
-          { select: ["id"], take: 1 }
-        )
-        if (store?.id) {
+      const orderRows = (orders ?? []) as Array<{
+        id?: string
+        sales_channel_id?: string | null
+      }>
+      const channelIds = orderRows
+        .map((o) => o.sales_channel_id)
+        .filter((cid): cid is string => Boolean(cid))
+
+      const channelToStore = await resolveChannelToStoreMap(myshopService, channelIds)
+
+      for (const order of orderRows) {
+        if (!order.sales_channel_id) continue
+        const storeId = channelToStore.get(order.sales_channel_id)
+        if (storeId) {
           publishStoreEvent({
-            storeId: store.id,
+            storeId,
             type: name,
-            entityId: (order as { id?: string }).id,
+            entityId: order.id,
           })
         }
       }
@@ -98,6 +235,10 @@ export const config: SubscriberConfig = {
     "product.created",
     "product.updated",
     "product.deleted",
+    "product-variant.created",
+    "product-variant.updated",
+    "product-variant.deleted",
+    "inventory-level.updated",
     "order.placed",
     "order.updated",
   ],

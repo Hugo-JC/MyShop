@@ -11,6 +11,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import {
   bumpCacheNamespaceVersion,
+  bumpStoreCatalogVersion,
   deleteCachedKey,
   invalidateCachePrefix,
 } from "./cache"
@@ -115,22 +116,33 @@ export async function invalidateStoreCaches(
   storeSlug?: string,
   reason = "store.synced"
 ): Promise<void> {
+  const cleanSlug = storeSlug?.trim().toLowerCase()
   const tasks: Promise<unknown>[] = [
     bumpCacheNamespaceVersion("admin-stores"),
-    bumpCacheNamespaceVersion("catalog"),
-    invalidateCachePrefix("mystore:tenant-resolve:"),
     deleteCachedKey("myshop:store:public-directory"),
     notifyStorefrontRevalidate({
       storeId,
-      storeSlug,
+      storeSlug: cleanSlug,
       reason,
       purgeRegions: !storeId,
+      global: !storeId,
     }),
   ]
+
   if (storeId) {
+    tasks.push(bumpStoreCatalogVersion(storeId))
     tasks.push(invalidateCachePrefix(`mystore:theme:${storeId}`))
+    if (cleanSlug) {
+      tasks.push(deleteCachedKey(`mystore:tenant-resolve:slug:${cleanSlug}`))
+    } else {
+      tasks.push(invalidateCachePrefix("mystore:tenant-resolve:"))
+    }
+  } else {
+    tasks.push(bumpCacheNamespaceVersion("catalog"))
+    tasks.push(invalidateCachePrefix("mystore:tenant-resolve:"))
   }
-  await Promise.all(tasks)
+
+  await Promise.allSettled(tasks)
 }
 
 export async function syncThemeBrandName(

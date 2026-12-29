@@ -1,4 +1,3 @@
-import crypto from "node:crypto"
 import fs from "fs/promises"
 import path from "path"
 import {
@@ -16,13 +15,16 @@ import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership
 import { validateStoreSlug } from "../../../../lib/tenant-slug"
 import {
   buildTigrisObjectKey,
+  deleteObjectFromTigris,
+  extractTigrisKeyFromUrl,
+  isKeyOwnedByStore,
   isPublicMediaFolder,
   sanitizePathSegment,
   uploadBufferToTigris,
 } from "../../../../lib/tigris-storage"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
-import type { UploadMediaSchema } from "../middlewares"
+import type { DeleteMediaSchema, UploadMediaSchema } from "../middlewares"
 
 export async function GET(
   _req: AuthenticatedMedusaRequest,
@@ -102,6 +104,7 @@ export async function POST(
     folder: safeFolder,
     filename,
     ext: validated.ext,
+    sizeBytes: validated.buffer.length,
   })
 
   const env = getBackendEnv()
@@ -125,6 +128,10 @@ export async function POST(
         bytes: validated.buffer.length,
       })
     } catch (error) {
+      console.error(
+        "[uploads] Tigris PUT failed:",
+        error instanceof Error ? error.message : error
+      )
       if (env.NODE_ENV === "production") {
         throw new MedusaError(
           MedusaError.Types.UNEXPECTED_STATE,
@@ -142,7 +149,7 @@ export async function POST(
   const safeTenant = sanitizePathSegment(store.id, 96) || "store"
   const safeBaseName =
     sanitizePathSegment(filename.replace(/\.[^.]+$/, ""), 64) || "asset"
-  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBaseName}.${validated.ext}`
+  const deterministicName = `${safeBaseName}-${validated.buffer.length}.${validated.ext}`
   const staticBaseDir = path.resolve(process.cwd(), "static", "uploads")
   const staticDir = path.resolve(staticBaseDir, safeTenant, safeFolder)
   if (!staticDir.startsWith(staticBaseDir + path.sep)) {
@@ -152,7 +159,7 @@ export async function POST(
     )
   }
   await fs.mkdir(staticDir, { recursive: true })
-  const localFilePath = path.resolve(staticDir, uniqueName)
+  const localFilePath = path.resolve(staticDir, deterministicName)
   if (!localFilePath.startsWith(staticDir + path.sep)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -160,16 +167,126 @@ export async function POST(
     )
   }
   await fs.writeFile(localFilePath, validated.buffer)
-  const configuredBase = env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "")
-  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${uniqueName}`
+  const configuredBase =
+    env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "") ||
+    (env.NODE_ENV !== "production" ? "http://localhost:9000" : "")
+  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${deterministicName}`
   const url = configuredBase ? `${configuredBase}${relativePath}` : relativePath
 
   return res.status(201).json({
     ok: true,
-    id: uniqueName,
+    id: deterministicName,
     url,
-    key: `uploads/${safeTenant}/${safeFolder}/${uniqueName}`,
+    key: `uploads/${safeTenant}/${safeFolder}/${deterministicName}`,
     provider: "local",
     bytes: validated.buffer.length,
+  })
+}
+
+export async function DELETE(
+  req: AuthenticatedMedusaRequest<DeleteMediaSchema>,
+  res: MedusaResponse
+) {
+  const userId = getAdminActorId(req)
+  if (!userId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessão inválida.")
+  }
+
+  const { store_slug: storeSlug, url, key: rawKey } = req.validatedBody
+  const slugCheck = validateStoreSlug(storeSlug)
+  if (!slugCheck.valid) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
+  }
+
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+  const [store] = await myshopService.listMyshopStores(
+    { slug: slugCheck.normalized, owner_user_id: userId },
+    { select: ["id", "slug", "owner_user_id"], take: 1 }
+  )
+  if (!isStoreOwnedBy(store, userId)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Loja '${slugCheck.normalized}' nao encontrada.`
+    )
+  }
+
+  const target = rawKey || url
+  if (!target) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Indique o URL ou chave do ficheiro a eliminar."
+    )
+  }
+
+  const tigrisKey = extractTigrisKeyFromUrl(target)
+  const storage = getStorageConfig()
+  if (tigrisKey && storage.configured && storage.provider === "tigris") {
+    if (!isKeyOwnedByStore(tigrisKey, store.id)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Nao tem permissao para eliminar este ficheiro."
+      )
+    }
+    const deleted = await deleteObjectFromTigris({
+      key: tigrisKey,
+      storeId: store.id,
+    })
+    return res.status(200).json({
+      ok: true,
+      deleted: deleted.deleted,
+      key: deleted.key,
+      provider: "tigris",
+    })
+  }
+
+  // Handle local development uploads (`static/uploads/<storeId>/<folder>/<file>`)
+  const safeTenant = sanitizePathSegment(store.id, 96)
+  const rawPath = (() => {
+    if (/^https?:\/\//i.test(target)) {
+      try {
+        return new URL(target).pathname
+      } catch {
+        return ""
+      }
+    }
+    return target.split("?")[0]
+  })()
+
+  const marker = `/static/uploads/${safeTenant}/`
+  const markerIdx = rawPath.indexOf(marker)
+  if (markerIdx >= 0 && safeTenant) {
+    const relAfterStore = rawPath.slice(markerIdx + marker.length)
+    const parts = relAfterStore.split("/").filter(Boolean)
+    if (
+      parts.length === 2 &&
+      !relAfterStore.includes("..") &&
+      !relAfterStore.includes("\\")
+    ) {
+      const staticBaseDir = path.resolve(process.cwd(), "static", "uploads", safeTenant)
+      const filePath = path.resolve(staticBaseDir, parts[0], parts[1])
+      if (filePath.startsWith(staticBaseDir + path.sep)) {
+        try {
+          await fs.unlink(filePath)
+          return res.status(200).json({
+            ok: true,
+            deleted: true,
+            key: `uploads/${safeTenant}/${parts[0]}/${parts[1]}`,
+            provider: "local",
+          })
+        } catch {
+          return res.status(200).json({
+            ok: true,
+            deleted: false,
+            provider: "local",
+          })
+        }
+      }
+    }
+  }
+
+  return res.status(200).json({
+    ok: true,
+    deleted: false,
+    provider: storage.provider,
   })
 }

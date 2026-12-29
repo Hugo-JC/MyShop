@@ -110,7 +110,9 @@ export function resolveStorageConfig(
 
   if (primaryBucket && accessKeyId && secretAccessKey) {
     const customPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
-    const backendUrl = rawEnv.MEDUSA_BACKEND_URL?.trim()?.replace(/\/+$/, "")
+    const backendUrl =
+      rawEnv.MEDUSA_BACKEND_URL?.trim()?.replace(/\/+$/, "") ||
+      (rawEnv.NODE_ENV !== "production" ? "http://localhost:9000" : "")
 
     let fileUrl: string
     let proxyMode: ResolvedStorageConfig["proxyMode"]

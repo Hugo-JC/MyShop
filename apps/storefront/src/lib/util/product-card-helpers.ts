@@ -5,6 +5,20 @@ export type CardImageCandidate = {
   url?: string | null
 }
 
+const BACKEND_ORIGIN = (
+  process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
+).replace(/\/+$/, "")
+
+export function resolveMediaUrl(raw?: string | null): string | undefined {
+  if (typeof raw !== "string") return undefined
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith("/media/") || trimmed.startsWith("/static/uploads/")) {
+    return `${BACKEND_ORIGIN}${trimmed}`
+  }
+  return trimmed
+}
+
 export function resolveCardImages(
   thumbnail?: string | null,
   images?: CardImageCandidate[] | null
@@ -12,14 +26,11 @@ export function resolveCardImages(
   primaryImage?: string
   secondaryImage?: string
 } {
-  const normalizedThumbnail =
-    typeof thumbnail === "string" && thumbnail.trim().length > 0
-      ? thumbnail.trim()
-      : undefined
+  const normalizedThumbnail = resolveMediaUrl(thumbnail)
 
   const galleryUrls = (images ?? [])
-    .map((img) => (typeof img?.url === "string" ? img.url.trim() : ""))
-    .filter((url) => url.length > 0)
+    .map((img) => resolveMediaUrl(img?.url))
+    .filter((url): url is string => Boolean(url))
 
   const primaryImage = normalizedThumbnail || galleryUrls[0]
   if (!primaryImage) {

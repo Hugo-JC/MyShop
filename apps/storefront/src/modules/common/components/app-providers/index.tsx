@@ -18,14 +18,8 @@ function NavigationAndScrollController() {
   const searchParams = useSearchParams()
   const lenisRef = useRef<Lenis | null>(null)
   const prevPathRef = useRef(pathname)
-  // O estúdio de temas ocupa o ecrã inteiro e rola dentro do próprio painel.
-  // Aí o scroll suave da loja só gastaria um ciclo de animação por frame.
-  const isStudioRoute = Boolean(pathname?.includes("/theme-studio"))
 
   useEffect(() => {
-    if (isStudioRoute) {
-      return
-    }
 
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -57,7 +51,7 @@ function NavigationAndScrollController() {
       lenis.destroy()
       lenisRef.current = null
     }
-  }, [isStudioRoute])
+  }, [])
 
   const progressFailSafeRef = useRef<number | null>(null)
 
@@ -99,7 +93,6 @@ function NavigationAndScrollController() {
 
     const handleDocumentClick = (event: MouseEvent) => {
       if (
-        isStudioRoute ||
         event.defaultPrevented ||
         event.button !== 0 ||
         event.metaKey ||
@@ -155,7 +148,7 @@ function NavigationAndScrollController() {
       document.removeEventListener("click", handleDocumentClick)
       window.removeEventListener("pagehide", handlePageHide)
     }
-  }, [isStudioRoute])
+  }, [])
 
   return null
 }

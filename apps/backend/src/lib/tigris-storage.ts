@@ -1,7 +1,10 @@
 import crypto from "node:crypto"
 import {
-  PutObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
@@ -169,6 +172,7 @@ export function buildTigrisObjectKey(input: {
   folder: string
   filename: string
   ext: string
+  sizeBytes?: number
 }): string {
   const safeStoreId = sanitizePathSegment(input.storeId, 96)
   if (!safeStoreId) {
@@ -181,8 +185,19 @@ export function buildTigrisObjectKey(input: {
   const safeBase =
     sanitizePathSegment(input.filename.replace(/\.[^.]+$/, ""), 64) || "asset"
   const safeExt = sanitizePathSegment(input.ext, 8) || "webp"
-  const uniqueName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBase}.${safeExt}`
-  return `myshop/${safeStoreId}/${safeFolder}/${uniqueName}`
+
+  // Deterministic key when sizeBytes is known: uploading the same filename with
+  // the exact same byte size cleanly replaces/overwrites the object in Tigris
+  // instead of creating duplicate files.
+  const hasValidSize =
+    typeof input.sizeBytes === "number" &&
+    Number.isFinite(input.sizeBytes) &&
+    input.sizeBytes > 0
+  const objectFilename = hasValidSize
+    ? `${safeBase}-${Math.trunc(input.sizeBytes!)}.${safeExt}`
+    : `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBase}.${safeExt}`
+
+  return `myshop/${safeStoreId}/${safeFolder}/${objectFilename}`
 }
 
 export function buildTigrisMediaUrl(input: {
@@ -233,6 +248,60 @@ export function isKeyOwnedByStore(key: string, storeId: string): boolean {
   if (key.includes("..") || key.includes("\\") || key.includes("\0")) return false
   const expectedPrefix = `myshop/${sanitizePathSegment(storeId, 96)}/`
   return key.startsWith(expectedPrefix)
+}
+
+/**
+ * Extracts a safe `myshop/<storeId>/<folder>/<filename>` object key from any
+ * supported media URL (relative `/media/...`, backend proxy URL, custom domain,
+ * direct Tigris bucket URL, or a raw key). Returns null for external/invalid URLs.
+ */
+export function extractTigrisKeyFromUrl(
+  rawUrlOrKey?: string | null
+): string | null {
+  if (!rawUrlOrKey || typeof rawUrlOrKey !== "string") return null
+  const trimmed = rawUrlOrKey.trim()
+  if (!trimmed) return null
+
+  let candidatePath = trimmed
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      candidatePath = new URL(trimmed).pathname
+    } catch {
+      return null
+    }
+  } else {
+    candidatePath = trimmed.split("?")[0].split("#")[0]
+  }
+
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(candidatePath)
+  } catch {
+    return null
+  }
+
+  if (decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+    return null
+  }
+
+  const normalized = decoded.replace(/^\/+/, "")
+  const marker = "myshop/"
+  const idx =
+    normalized.startsWith(marker)
+      ? 0
+      : normalized.indexOf(`/${marker}`) >= 0
+        ? normalized.indexOf(`/${marker}`) + 1
+        : -1
+
+  if (idx < 0) return null
+
+  const key = normalized.slice(idx)
+  const parts = key.split("/")
+  if (parts.length !== 4 || parts[0] !== "myshop") return null
+  if (!parts[1] || !parts[2] || !parts[3]) return null
+  if (!ALLOWED_FOLDERS.has(sanitizePathSegment(parts[2], 32))) return null
+
+  return key
 }
 
 export function isAllowedPresignMimeType(rawMime: string): {
@@ -368,6 +437,7 @@ export async function createTigrisPresignedPutUrl(input: {
     folder: safeFolder,
     filename: input.filename,
     ext: mimeCheck.ext,
+    sizeBytes: input.sizeBytes,
   })
 
   // Keep signed headers minimal (Content-Type only) so browser presigned PUT
@@ -465,7 +535,7 @@ export async function uploadBufferToTigris(input: {
       ContentType: input.mimeType,
       CacheControl:
         requestedVisibility === "public"
-          ? "public, max-age=31536000, immutable"
+          ? "public, max-age=86400, must-revalidate"
           : "private, no-store",
     })
   )
@@ -578,4 +648,127 @@ export async function readObjectFromTigris(input: {
     }
     throw err
   }
+}
+
+export async function deleteObjectFromTigris(input: {
+  key: string
+  storeId: string
+}): Promise<{ deleted: boolean; key: string; bucket: string }> {
+  if (!isKeyOwnedByStore(input.key, input.storeId)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Nao tem permissao para eliminar este ficheiro."
+    )
+  }
+
+  const { client, config } = getTigrisS3Client()
+  const bucket = config.privateBucket || config.bucket
+  if (!bucket) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "Bucket do Tigris nao configurado."
+    )
+  }
+
+  try {
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucket,
+        Key: input.key,
+      })
+    )
+    return { deleted: true, key: input.key, bucket }
+  } catch (err: unknown) {
+    const meta = err as {
+      name?: string
+      Code?: string
+      $metadata?: { httpStatusCode?: number }
+    }
+    const statusCode = meta?.$metadata?.httpStatusCode
+    const code = meta?.Code || meta?.name
+    if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
+      return { deleted: false, key: input.key, bucket }
+    }
+    throw err
+  }
+}
+
+/**
+ * Deletes every object inside `myshop/<storeId>/` when a store is permanently
+ * removed. Bounded to at most 20 pages (20,000 objects) per run so a huge store
+ * cannot block the request indefinitely.
+ */
+export async function deleteStorePrefixFromTigris(input: {
+  storeId: string
+  maxPages?: number
+}): Promise<{ deletedCount: number; prefix: string; truncated: boolean }> {
+  const safeStoreId = sanitizePathSegment(input.storeId, 96)
+  if (!safeStoreId) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Identificador de loja invalido para limpeza de armazenamento."
+    )
+  }
+
+  const prefix = `myshop/${safeStoreId}/`
+  const { client, config } = getTigrisS3Client()
+  const buckets = Array.from(
+    new Set(
+      [config.privateBucket, config.publicBucket, config.bucket].filter(
+        (b): b is string => Boolean(b && b.trim())
+      )
+    )
+  )
+  if (buckets.length === 0) {
+    return { deletedCount: 0, prefix, truncated: false }
+  }
+
+  const maxPages = Math.min(Math.max(input.maxPages ?? 20, 1), 50)
+  let deletedCount = 0
+  let truncated = false
+
+  for (const bucket of buckets) {
+    let continuationToken: string | undefined
+    let page = 0
+
+    do {
+      const listed = await client.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: prefix,
+          MaxKeys: 1000,
+          ContinuationToken: continuationToken,
+        })
+      )
+
+      const keys = (listed.Contents ?? [])
+        .map((obj) => obj.Key)
+        .filter((key): key is string => Boolean(key && key.startsWith(prefix)))
+
+      if (keys.length > 0) {
+        const result = await client.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: {
+              Objects: keys.map((Key) => ({ Key })),
+              Quiet: true,
+            },
+          })
+        )
+        const errorCount = result.Errors?.length ?? 0
+        deletedCount += Math.max(0, keys.length - errorCount)
+      }
+
+      continuationToken = listed.IsTruncated
+        ? listed.NextContinuationToken
+        : undefined
+      page += 1
+    } while (continuationToken && page < maxPages)
+
+    if (continuationToken) {
+      truncated = true
+    }
+  }
+
+  return { deletedCount, prefix, truncated }
 }

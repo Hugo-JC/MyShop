@@ -8,7 +8,7 @@ import {
   readObjectFromTigris,
 } from "../../../../../../lib/tigris-storage"
 
-const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+const PUBLIC_CACHE_CONTROL = "public, max-age=86400, must-revalidate"
 const SAFE_SEGMENT_PATTERN = /^[a-zA-Z0-9._-]+$/
 
 const LOCAL_EXTENSION_MIME: Record<string, string> = {
@@ -46,7 +46,7 @@ function applyPublicImageHeaders(
   }
 ): void {
   res.setHeader("Content-Type", input.contentType)
-  res.setHeader("Cache-Control", IMMUTABLE_CACHE_CONTROL)
+  res.setHeader("Cache-Control", PUBLIC_CACHE_CONTROL)
   res.setHeader("X-Content-Type-Options", "nosniff")
   res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
   res.setHeader("Access-Control-Allow-Origin", "*")
@@ -114,7 +114,7 @@ async function handleMediaRequest(
       }
 
       if (result.status === 304) {
-        res.setHeader("Cache-Control", IMMUTABLE_CACHE_CONTROL)
+        res.setHeader("Cache-Control", PUBLIC_CACHE_CONTROL)
         res.setHeader("X-Content-Type-Options", "nosniff")
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
         res.status(304).end()
@@ -122,6 +122,7 @@ async function handleMediaRequest(
       }
 
       if (!isAllowedPublicImageContentType(result.contentType)) {
+        console.warn("[media-proxy] Disallowed content-type:", key, result.contentType)
         res.status(415).json({
           error: true,
           message: "Tipo de ficheiro nao permitido neste endpoint publico.",
@@ -145,7 +146,12 @@ async function handleMediaRequest(
       }
       res.end(Buffer.from(result.body))
       return
-    } catch {
+    } catch (err) {
+      console.error(
+        "[media-proxy] Failed to read object from Tigris:",
+        key,
+        err instanceof Error ? err.message : err
+      )
       res.status(502).json({
         error: true,
         message: "Falha temporaria ao obter imagem do armazenamento.",

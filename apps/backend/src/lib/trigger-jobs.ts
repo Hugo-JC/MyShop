@@ -1,7 +1,18 @@
 import { MedusaError } from "@medusajs/framework/utils"
+import { CircuitBreaker, fetchWithTimeout } from "./circuit-breaker"
 import { getBackendEnv } from "./env"
 import { captureBackendException } from "./observability"
 import { enqueueBackgroundJob, type QueueName } from "./queue"
+
+const triggerBreaker = new CircuitBreaker({
+  name: "trigger.dev",
+  failureThreshold: 3,
+  cooldownMs: 30_000,
+})
+
+export function getTriggerBreakerSnapshot() {
+  return triggerBreaker.getSnapshot()
+}
 
 export type TriggerTaskId =
   | "appypay-webhook-retry"
@@ -99,9 +110,7 @@ export async function dispatchDurableJob(
   const secretKey = env.TRIGGER_SECRET_KEY?.trim()
   const apiUrl = normalizeTriggerApiUrl(env.TRIGGER_API_URL)
 
-  if (secretKey && apiUrl) {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), config.timeoutMs)
+  if (secretKey && apiUrl && triggerBreaker.canAttempt()) {
     try {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
@@ -111,14 +120,18 @@ export async function dispatchDurableJob(
         headers["Idempotency-Key"] = options.idempotencyKey.trim().slice(0, 128)
       }
 
-      const response = await fetch(`${apiUrl}/api/v1/tasks/${config.taskId}/trigger`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ payload }),
-        signal: controller.signal,
-      })
+      const response = await fetchWithTimeout(
+        `${apiUrl}/api/v1/tasks/${config.taskId}/trigger`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ payload }),
+        },
+        config.timeoutMs
+      )
 
       if (response.ok) {
+        triggerBreaker.recordSuccess()
         const data = (await response.json().catch(() => ({}))) as { id?: string }
         return {
           id: data.id || `${config.taskId}_${Date.now()}`,
@@ -126,6 +139,10 @@ export async function dispatchDurableJob(
           taskId: config.taskId,
           degraded: false,
         }
+      }
+
+      if (response.status >= 500) {
+        triggerBreaker.recordFailure()
       }
 
       await captureBackendException(
@@ -136,12 +153,11 @@ export async function dispatchDurableJob(
         }
       )
     } catch (error) {
+      triggerBreaker.recordFailure()
       await captureBackendException(error, {
         area: "trigger-jobs",
         extra: { taskId: config.taskId },
       })
-    } finally {
-      clearTimeout(timer)
     }
   }
 

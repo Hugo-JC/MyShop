@@ -16,7 +16,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     scope: req.scope,
   })
 
-  res.setHeader("Vary", "x-mystore-tenant, host")
+  res.setHeader("Vary", "Host, x-myshop-tenant, x-mystore-tenant")
   res.setHeader("Cache-Control", buildThemeCacheControl(false))
 
   if (!resolved.ok) {

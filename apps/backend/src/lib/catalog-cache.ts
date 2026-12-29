@@ -96,7 +96,7 @@ export function buildCatalogCacheKey(input: CatalogCacheKeyInput): string {
   const queryPart = input.q?.trim().toLowerCase() || "none"
 
   return [
-    "mystore:catalog",
+    "ms:v1:catalog",
     `v${input.version}`,
     storePart,
     channelPart,

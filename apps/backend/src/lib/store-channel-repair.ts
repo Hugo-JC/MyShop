@@ -2,7 +2,9 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   createSalesChannelsWorkflow,
+  createStockLocationsWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
+  linkSalesChannelsToStockLocationWorkflow,
   updateSalesChannelsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { MYSHOP_MODULE } from "../modules/myshop"
@@ -87,6 +89,76 @@ async function linkToPublishableKeys(container: MedusaContainer, channelId: stri
       // A key that cannot be updated must not block the others.
     }
   }
+}
+
+/**
+ * Guarantees the store's sales channel is linked to at least one Medusa stock
+ * location. Without this link, `@medusajs/core-flows`'s
+ * `list-shipping-options-for-cart` throws:
+ *   `TypeError: Cannot read properties of undefined (reading 'stock_locations')`
+ * causing HTTP 500 on `/store/shipping-options` and breaking checkout/cart.
+ */
+export async function ensureChannelLinkedToStockLocation(
+  container: MedusaContainer,
+  channelId: string
+): Promise<{ linked: boolean; createdLocation: boolean; locationId: string | null }> {
+  if (!channelId) {
+    return { linked: false, createdLocation: false, locationId: null }
+  }
+
+  const query = container.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+  const { data: locations } = await query.graph({
+    entity: "stock_location",
+    fields: ["id", "name", "sales_channels.id"],
+  })
+
+  const allLocations = (locations ?? []) as Array<{
+    id: string
+    name?: string | null
+    sales_channels?: Array<{ id?: string | null }> | null
+  }>
+
+  const alreadyLinked = allLocations.find((loc) =>
+    (loc.sales_channels ?? []).some((sc) => sc?.id === channelId)
+  )
+  if (alreadyLinked) {
+    return { linked: false, createdLocation: false, locationId: alreadyLinked.id }
+  }
+
+  let targetLocationId = allLocations[0]?.id ?? null
+  let createdLocation = false
+
+  if (!targetLocationId) {
+    const { result } = await createStockLocationsWorkflow(container).run({
+      input: {
+        locations: [
+          {
+            name: "Armazém Principal",
+            address: {
+              address_1: "Luanda",
+              city: "Luanda",
+              country_code: "AO",
+            },
+          },
+        ],
+      },
+    })
+    targetLocationId = result?.[0]?.id ?? null
+    createdLocation = Boolean(targetLocationId)
+  }
+
+  if (!targetLocationId) {
+    return { linked: false, createdLocation: false, locationId: null }
+  }
+
+  await linkSalesChannelsToStockLocationWorkflow(container).run({
+    input: {
+      id: targetLocationId,
+      add: [channelId],
+    },
+  })
+
+  return { linked: true, createdLocation, locationId: targetLocationId }
 }
 
 async function createDedicatedChannel(container: MedusaContainer, store: StoreRow) {
@@ -225,6 +297,22 @@ export async function repairStoreSalesChannel(
   }
 
   await linkToPublishableKeys(container, channelId)
+
+  try {
+    const stockLink = await ensureChannelLinkedToStockLocation(container, channelId)
+    if (stockLink.createdLocation) {
+      actions.push("stock_location_created")
+    }
+    if (stockLink.linked) {
+      actions.push("stock_location_linked")
+    }
+  } catch (err) {
+    console.error(
+      "[store-channel-repair] Failed to link stock location:",
+      channelId,
+      err instanceof Error ? err.message : err
+    )
+  }
 
   if (actions.length || previousChannelId !== channelId) {
     await invalidateCachePrefix("mystore:tenant-resolve:")

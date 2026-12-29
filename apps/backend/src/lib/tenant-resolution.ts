@@ -1,4 +1,5 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { withSingleflight } from "./circuit-breaker"
 import { getCachedJson, setCachedJson } from "./cache"
 import { isTrustedHost, normalizeSafeHost } from "./security"
 import { validateStoreSlug } from "./tenant-slug"
@@ -81,7 +82,7 @@ function toResolvedStore(row: {
     primary_domain: row.primary_domain,
     medusa_store_id: row.medusa_store_id ?? null,
     sales_channel_id: row.sales_channel_id ?? null,
-    default_country_code: (row.default_country_code || "dk").toLowerCase(),
+    default_country_code: (row.default_country_code || "ao").toLowerCase(),
   }
 }
 
@@ -226,7 +227,11 @@ async function verifySalesChannelIsolationOnce(
 export async function resolveTenantBySlug(
   myshopService: MyshopModuleService,
   rawSlug: string,
-  options?: { allowSuspended?: boolean; scope?: ResolverScopeLike }
+  options?: {
+    allowSuspended?: boolean
+    scope?: ResolverScopeLike
+    forceVerify?: boolean
+  }
 ): Promise<TenantResolutionResult> {
   const validation = validateStoreSlug(rawSlug)
   if (!validation.valid) {
@@ -243,39 +248,57 @@ export async function resolveTenantBySlug(
   let store = await getCachedJson<ResolvedMyshopStore>(cacheKey)
 
   if (!store) {
-    const bySlug = await myshopService.listMyshopStores(
-      { slug: normalizedSlug },
-      {
-        select: [...STORE_SELECT_FIELDS],
-        take: 1,
+    const loaded = await withSingleflight(
+      `tenant:slug:${normalizedSlug}`,
+      async () => {
+        const rechecked = await getCachedJson<ResolvedMyshopStore>(cacheKey)
+        if (rechecked) {
+          return { ok: true as const, store: rechecked }
+        }
+
+        const bySlug = await myshopService.listMyshopStores(
+          { slug: normalizedSlug },
+          {
+            select: [...STORE_SELECT_FIELDS],
+            take: 1,
+          }
+        )
+
+        if (!bySlug[0]) {
+          return {
+            ok: false as const,
+            status: "not_found" as const,
+            message: `Loja '${normalizedSlug}' nao encontrada.`,
+          }
+        }
+
+        const candidate = toResolvedStore(bySlug[0])
+        const isolationCheck = await verifySalesChannelIsolation(
+          myshopService,
+          candidate,
+          options?.scope
+        )
+        if (!isolationCheck.ok) {
+          return {
+            ok: false as const,
+            status: "channel_conflict" as const,
+            message: isolationCheck.message,
+            store: candidate,
+          }
+        }
+
+        await setCachedJson(cacheKey, candidate, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+        return { ok: true as const, store: candidate }
       }
     )
 
-    if (!bySlug[0]) {
-      return {
-        ok: false,
-        status: "not_found",
-        message: `Loja '${normalizedSlug}' nao encontrada.`,
-      }
+    if (!loaded.ok) {
+      return loaded
     }
-
-    store = toResolvedStore(bySlug[0])
-    const isolationCheck = await verifySalesChannelIsolation(
-      myshopService,
-      store,
-      options?.scope
-    )
-    if (!isolationCheck.ok) {
-      return {
-        ok: false,
-        status: "channel_conflict",
-        message: isolationCheck.message,
-        store,
-      }
-    }
-
-    await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
-  } else if (options?.scope) {
+    store = loaded.store
+  } else if (options?.forceVerify && options?.scope) {
+    // Only re-verify live DB links when explicitly requested by a mutation/admin guard;
+    // regular read cache hits already hold a verified store/channel binding until TTL or invalidation.
     const isolationCheck = await verifySalesChannelIsolation(
       myshopService,
       store,
@@ -326,44 +349,60 @@ export async function resolveTenantByHost(
   let store = await getCachedJson<ResolvedMyshopStore>(cacheKey)
 
   if (!store) {
-    const domains = await myshopService.listStoreDomains(
-      {
-        hostname: normalizedHost,
-        verification_status: "verified",
-      },
-      { select: ["id", "store_id", "hostname"], take: 1 }
-    )
+    const loaded = await withSingleflight(
+      `tenant:host:${normalizedHost}`,
+      async () => {
+        const rechecked = await getCachedJson<ResolvedMyshopStore>(cacheKey)
+        if (rechecked) {
+          return { ok: true as const, store: rechecked }
+        }
 
-    if (
-      domains.length > 0 &&
-      isTrustedHost(
-        normalizedHost,
-        domains.map((d) => d.hostname)
-      )
-    ) {
-      const found = await myshopService
-        .retrieveMyshopStore(domains[0].store_id)
-        .catch(() => null)
-
-      if (found) {
-        const candidate = toResolvedStore(found)
-        const isolationCheck = await verifySalesChannelIsolation(
-          myshopService,
-          candidate,
-          options?.scope
+        const domains = await myshopService.listStoreDomains(
+          {
+            hostname: normalizedHost,
+            verification_status: "verified",
+          },
+          { select: ["id", "store_id", "hostname"], take: 1 }
         )
-        if (!isolationCheck.ok) {
-          return {
-            ok: false,
-            status: "channel_conflict",
-            message: isolationCheck.message,
-            store: candidate,
+
+        if (
+          domains.length > 0 &&
+          isTrustedHost(
+            normalizedHost,
+            domains.map((d) => d.hostname)
+          )
+        ) {
+          const found = await myshopService
+            .retrieveMyshopStore(domains[0].store_id)
+            .catch(() => null)
+
+          if (found) {
+            const candidate = toResolvedStore(found)
+            const isolationCheck = await verifySalesChannelIsolation(
+              myshopService,
+              candidate,
+              options?.scope
+            )
+            if (!isolationCheck.ok) {
+              return {
+                ok: false as const,
+                status: "channel_conflict" as const,
+                message: isolationCheck.message,
+                store: candidate,
+              }
+            }
+            await setCachedJson(cacheKey, candidate, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+            return { ok: true as const, store: candidate }
           }
         }
-        store = candidate
-        await setCachedJson(cacheKey, store, TENANT_RESOLVE_CACHE_TTL_SECONDS)
+        return { ok: true as const, store: null }
       }
+    )
+
+    if (!loaded.ok) {
+      return loaded
     }
+    store = loaded.store
   }
 
   if (!store) {

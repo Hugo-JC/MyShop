@@ -1,7 +1,8 @@
 import crypto from "node:crypto"
 import { EventEmitter } from "node:events"
-import Redis from "ioredis"
+import type Redis from "ioredis"
 import { getBackendEnv } from "./env"
+import { createRedisSubscriberClient, getSharedRedisClient } from "./redis-pool"
 
 export const STORE_EVENT_TYPES = [
   "product.created",
@@ -24,13 +25,21 @@ export type StoreInvalidationEvent = {
   timestamp: string
 }
 
-const MAX_RECENT_IDS = 500
+const MAX_RECENT_IDS = 1000
+const MAX_BUFFER_EVENTS_PER_STORE = 50
+const MAX_BUFFER_STORES = 200
+const MAX_SSE_CONNECTIONS_PER_STORE = 20
+const MAX_SSE_CONNECTIONS_PER_USER = 8
+
 const localEmitter = new EventEmitter()
-localEmitter.setMaxListeners(200)
+localEmitter.setMaxListeners(500)
+
 const recentEventIds = new Set<string>()
 const recentIdOrder: string[] = []
+const storeReplayBuffers = new Map<string, StoreInvalidationEvent[]>()
+const activeStoreConnections = new Map<string, number>()
+const activeUserConnections = new Map<string, number>()
 
-let pubClient: Redis | null = null
 let subClient: Redis | null = null
 let redisSubscribed = false
 
@@ -45,6 +54,95 @@ function recordSeenEventId(id: string): boolean {
     if (oldest) recentEventIds.delete(oldest)
   }
   return true
+}
+
+function appendToReplayBuffer(event: StoreInvalidationEvent): void {
+  const storeId = event.storeId.trim()
+  if (!storeId) return
+
+  let buffer = storeReplayBuffers.get(storeId)
+  if (buffer) {
+    // Refresh store LRU order
+    storeReplayBuffers.delete(storeId)
+  } else {
+    if (storeReplayBuffers.size >= MAX_BUFFER_STORES) {
+      const oldestStore = storeReplayBuffers.keys().next().value
+      if (oldestStore) storeReplayBuffers.delete(oldestStore)
+    }
+    buffer = []
+  }
+
+  buffer.push(event)
+  if (buffer.length > MAX_BUFFER_EVENTS_PER_STORE) {
+    buffer.splice(0, buffer.length - MAX_BUFFER_EVENTS_PER_STORE)
+  }
+  storeReplayBuffers.set(storeId, buffer)
+}
+
+/**
+ * Returns events strictly after `lastEventId` for the given store when found
+ * in the bounded ring buffer. Returns [] if unknown or evicted so reconnects
+ * never dump stale history blindly.
+ */
+export function getStoreEventsSince(
+  storeId: string,
+  lastEventId?: string | null
+): StoreInvalidationEvent[] {
+  const cleanStoreId = storeId.trim()
+  const cleanLastId = lastEventId?.trim()
+  if (!cleanStoreId || !cleanLastId) {
+    return []
+  }
+  const buffer = storeReplayBuffers.get(cleanStoreId)
+  if (!buffer || buffer.length === 0) {
+    return []
+  }
+  const index = buffer.findIndex((event) => event.id === cleanLastId)
+  if (index === -1 || index >= buffer.length - 1) {
+    return []
+  }
+  return buffer.slice(index + 1)
+}
+
+/**
+ * Enforces bounded SSE connection counts per store and per user to protect
+ * Node sockets and file descriptors from runaway tabs or reconnect storms.
+ */
+export function acquireSseConnectionSlot(
+  storeId: string,
+  userId: string
+): (() => void) | null {
+  const storeCount = activeStoreConnections.get(storeId) ?? 0
+  const userCount = activeUserConnections.get(userId) ?? 0
+  if (
+    storeCount >= MAX_SSE_CONNECTIONS_PER_STORE ||
+    userCount >= MAX_SSE_CONNECTIONS_PER_USER
+  ) {
+    return null
+  }
+
+  activeStoreConnections.set(storeId, storeCount + 1)
+  activeUserConnections.set(userId, userCount + 1)
+
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+
+    const nextStore = (activeStoreConnections.get(storeId) ?? 1) - 1
+    if (nextStore <= 0) {
+      activeStoreConnections.delete(storeId)
+    } else {
+      activeStoreConnections.set(storeId, nextStore)
+    }
+
+    const nextUser = (activeUserConnections.get(userId) ?? 1) - 1
+    if (nextUser <= 0) {
+      activeUserConnections.delete(userId)
+    } else {
+      activeUserConnections.set(userId, nextUser)
+    }
+  }
 }
 
 export function getStoreEventChannel(storeId: string): string {
@@ -79,54 +177,39 @@ export function formatSseMessage(event: StoreInvalidationEvent): string {
 
 function ensureRedisBridge(): void {
   const env = getBackendEnv()
-  if (env.REDIS_SUPPORTS_LUA !== "true" || !env.REDIS_URL) {
+  // Pub/Sub does NOT require Lua scripting support; only require REDIS_URL.
+  if (!env.REDIS_URL?.trim()) {
     return
   }
-  if (!pubClient) {
-    try {
-      pubClient = new Redis(env.REDIS_URL, {
-        lazyConnect: true,
-        maxRetriesPerRequest: 1,
-      })
-      pubClient.on("error", () => {
-        // non-fatal; local emitter continues serving
-      })
-    } catch {
-      pubClient = null
-    }
-  }
+
   if (!subClient && !redisSubscribed) {
-    try {
-      subClient = new Redis(env.REDIS_URL, {
-        lazyConnect: true,
-        maxRetriesPerRequest: 1,
-      })
-      subClient.on("error", () => {
-        // non-fatal; local emitter continues serving
-      })
-      subClient.on("pmessage", (_pattern, _channel, rawMessage) => {
-        try {
-          const parsed = JSON.parse(rawMessage) as StoreInvalidationEvent
-          if (
-            parsed?.id &&
-            parsed?.storeId &&
-            STORE_EVENT_TYPES.includes(parsed.type) &&
-            recordSeenEventId(parsed.id)
-          ) {
-            localEmitter.emit(getStoreEventChannel(parsed.storeId), parsed)
-          }
-        } catch {
-          // ignore malformed messages
-        }
-      })
-      redisSubscribed = true
-      void subClient.psubscribe("myshop:events:*").catch(() => {
-        redisSubscribed = false
-      })
-    } catch {
-      subClient = null
-      redisSubscribed = false
+    subClient = createRedisSubscriberClient()
+    if (!subClient) {
+      return
     }
+    subClient.on("error", () => {
+      // non-fatal; local emitter continues serving
+    })
+    subClient.on("pmessage", (_pattern, _channel, rawMessage) => {
+      try {
+        const parsed = JSON.parse(rawMessage) as StoreInvalidationEvent
+        if (
+          parsed?.id &&
+          parsed?.storeId &&
+          STORE_EVENT_TYPES.includes(parsed.type) &&
+          recordSeenEventId(parsed.id)
+        ) {
+          appendToReplayBuffer(parsed)
+          localEmitter.emit(getStoreEventChannel(parsed.storeId), parsed)
+        }
+      } catch {
+        // ignore malformed messages
+      }
+    })
+    redisSubscribed = true
+    void subClient.psubscribe("myshop:events:*").catch(() => {
+      redisSubscribed = false
+    })
   }
 }
 
@@ -144,9 +227,11 @@ export function publishStoreEvent(input: {
     return event
   }
 
+  appendToReplayBuffer(event)
   localEmitter.emit(getStoreEventChannel(event.storeId), event)
 
   ensureRedisBridge()
+  const pubClient = getSharedRedisClient()
   if (pubClient) {
     void pubClient
       .publish(getStoreEventChannel(event.storeId), JSON.stringify(event))
@@ -173,8 +258,24 @@ export function subscribeStoreEvents(
   }
 }
 
+export function getRealtimeHealthStats() {
+  let totalStoreConnections = 0
+  for (const count of activeStoreConnections.values()) {
+    totalStoreConnections += count
+  }
+  return {
+    activeConnections: totalStoreConnections,
+    activeStores: activeStoreConnections.size,
+    bufferedStores: storeReplayBuffers.size,
+    redisSubscribed,
+  }
+}
+
 export function resetRealtimeEventsForTests(): void {
   localEmitter.removeAllListeners()
   recentEventIds.clear()
   recentIdOrder.length = 0
+  storeReplayBuffers.clear()
+  activeStoreConnections.clear()
+  activeUserConnections.clear()
 }

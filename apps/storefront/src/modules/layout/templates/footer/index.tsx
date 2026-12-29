@@ -156,15 +156,6 @@ export default async function Footer({
                     Termos
                   </LocalizedClientLink>
                 </li>
-                <li>
-                  <LocalizedClientLink
-                    className="font-semibold hover:opacity-70 transition-opacity"
-                    href="/theme-studio"
-                    data-testid="footer-studio-link"
-                  >
-                    Estúdio de Temas
-                  </LocalizedClientLink>
-                </li>
               </ul>
             </div>
           </div>

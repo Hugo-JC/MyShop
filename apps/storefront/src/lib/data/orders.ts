@@ -10,6 +10,10 @@ export const retrieveOrder = async (id: string) => {
     ...(await getAuthHeaders()),
   }
 
+  if (!("authorization" in headers)) {
+    return null
+  }
+
   const next = {
     ...(await getCacheOptions("orders")),
   }
@@ -26,7 +30,13 @@ export const retrieveOrder = async (id: string) => {
       cache: "force-cache",
     })
     .then(({ order }) => order)
-    .catch((err) => mystoreError(err))
+    .catch((err) => {
+      const status = (err as { status?: number })?.status
+      if (status === 401 || status === 403 || status === 404) {
+        return null
+      }
+      return mystoreError(err)
+    })
 }
 
 export const listOrders = async (
@@ -36,6 +46,10 @@ export const listOrders = async (
 ) => {
   const headers = {
     ...(await getAuthHeaders()),
+  }
+
+  if (!("authorization" in headers)) {
+    return []
   }
 
   const next = {
@@ -57,7 +71,13 @@ export const listOrders = async (
       cache: "force-cache",
     })
     .then(({ orders }) => orders)
-    .catch((err) => mystoreError(err))
+    .catch((err) => {
+      const status = (err as { status?: number })?.status
+      if (status === 401 || status === 403 || status === 404) {
+        return []
+      }
+      return mystoreError(err)
+    })
 }
 
 export const createTransferRequest = async (

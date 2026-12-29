@@ -5,7 +5,9 @@ import {
   getCachedTenantCheck,
   getRegionMapCacheState,
   isRegionMapFresh,
+  isStaticAssetPath,
   setCachedTenantCheck,
+  withProxySingleflight,
 } from "@lib/proxy-cache"
 import {
   DEFAULT_TENANT_SLUG,
@@ -22,16 +24,44 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL?.replace(
   ""
 )
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
-const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
+const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "ao"
+const PROXY_FETCH_TIMEOUT_MS = 2500
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = PROXY_FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 function buildBackendProxyHeaders(request?: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {
     "x-publishable-api-key": PUBLISHABLE_API_KEY || "",
     "x-mystore-ssr-auth": getRequiredSecret("MYSHOP_SSR_SECRET"),
   }
+  const realIp = request?.headers.get("x-real-ip")?.trim()
+  const forwardedRaw = request?.headers.get("x-forwarded-for")
+  const forwardedParts = forwardedRaw
+    ? forwardedRaw
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : []
   const clientIp =
-    request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request?.headers.get("x-real-ip")?.trim()
+    realIp ||
+    (forwardedParts.length > 0
+      ? forwardedParts[forwardedParts.length - 1]
+      : undefined)
   if (clientIp) {
     headers["x-mystore-client-ip"] = clientIp
   }
@@ -42,42 +72,46 @@ async function getRegionMap(request?: NextRequest) {
   const state = getRegionMapCacheState()
 
   if (!isRegionMapFresh()) {
-    let regions: HttpTypes.StoreRegion[] = MOCK_REGIONS
+    await withProxySingleflight("regions:map", async () => {
+      if (isRegionMapFresh()) return
 
-    if (BACKEND_URL && PUBLISHABLE_API_KEY) {
-      try {
-        const response = await fetch(`${BACKEND_URL}/store/regions`, {
-          method: "GET",
-          headers: buildBackendProxyHeaders(request),
-          next: {
-            revalidate: 300,
-            tags: ["regions:shared"],
-          },
-        })
+      let regions: HttpTypes.StoreRegion[] = MOCK_REGIONS
 
-        if (response.ok) {
-          const json = await response.json()
-          if (json?.regions?.length) {
-            regions = json.regions
+      if (BACKEND_URL && PUBLISHABLE_API_KEY) {
+        try {
+          const response = await fetchWithTimeout(`${BACKEND_URL}/store/regions`, {
+            method: "GET",
+            headers: buildBackendProxyHeaders(request),
+            next: {
+              revalidate: 300,
+              tags: ["regions:shared"],
+            },
+          })
+
+          if (response.ok) {
+            const json = await response.json()
+            if (json?.regions?.length) {
+              regions = json.regions
+            }
           }
+        } catch {
+          regions = MOCK_REGIONS
         }
-      } catch {
-        regions = MOCK_REGIONS
       }
-    }
 
-    if (!regions?.length) {
-      return new Map<string, HttpTypes.StoreRegion>()
-    }
+      if (!regions?.length) {
+        return
+      }
 
-    state.regionMap.clear()
-    regions.forEach((region: HttpTypes.StoreRegion) => {
-      region.countries?.forEach((c) => {
-        state.regionMap.set(c.iso_2?.toLowerCase() ?? "", region)
+      state.regionMap.clear()
+      regions.forEach((region: HttpTypes.StoreRegion) => {
+        region.countries?.forEach((c) => {
+          state.regionMap.set(c.iso_2?.toLowerCase() ?? "", region)
+        })
       })
-    })
 
-    state.regionMapUpdated = Date.now()
+      state.regionMapUpdated = Date.now()
+    })
   }
 
   return state.regionMap
@@ -91,73 +125,94 @@ async function resolveKnownTenantSlug(
     return { exists: false }
   }
 
-  const cached = getCachedTenantCheck(candidateSlug)
+  const normalized = candidateSlug.trim().toLowerCase()
+  const cached = getCachedTenantCheck(normalized)
   if (cached) {
-    return cached
-  }
-
-  if (BACKEND_URL && PUBLISHABLE_API_KEY) {
-    try {
-      const response = await fetch(
-        `${BACKEND_URL}/store/myshop/stores/${encodeURIComponent(candidateSlug)}`,
-        {
-          method: "GET",
-          headers: buildBackendProxyHeaders(request),
-          cache: "no-store",
-        }
-      )
-
-      if (response.ok) {
-        const data = (await response.json()) as {
-          exists?: boolean
-          store?: { default_country_code?: string }
-        }
-        const exists = data?.exists !== false
-        const result = {
-          exists,
-          defaultCountryCode: data?.store?.default_country_code?.toLowerCase(),
-        }
-        setCachedTenantCheck(candidateSlug, result)
-        return result
-      }
-
-      if (response.status === 404 || response.status === 403) {
-        setCachedTenantCheck(candidateSlug, { exists: false })
-        return { exists: false }
-      }
-    } catch {
-      // Fallback below if backend is unreachable
+    return {
+      exists: cached.exists,
+      defaultCountryCode: cached.defaultCountryCode,
     }
   }
 
-  const isMockConfigured = getConfiguredTenantSlugs().includes(candidateSlug)
-  return { exists: isMockConfigured }
+  return withProxySingleflight(`tenant:${normalized}`, async () => {
+    const rechecked = getCachedTenantCheck(normalized)
+    if (rechecked) {
+      return {
+        exists: rechecked.exists,
+        defaultCountryCode: rechecked.defaultCountryCode,
+      }
+    }
+
+    if (BACKEND_URL && PUBLISHABLE_API_KEY) {
+      try {
+        const headers = buildBackendProxyHeaders(request)
+        const response = await fetchWithTimeout(
+          `${BACKEND_URL}/store/myshop/stores/${encodeURIComponent(normalized)}`,
+          {
+            method: "GET",
+            headers,
+            cache: "no-store",
+          }
+        )
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            exists?: boolean
+            store?: { default_country_code?: string }
+          }
+          const exists = data?.exists !== false
+          const result = {
+            exists,
+            defaultCountryCode: data?.store?.default_country_code?.toLowerCase(),
+            etag: response.headers.get("etag") ?? undefined,
+          }
+          setCachedTenantCheck(normalized, result)
+          return {
+            exists: result.exists,
+            defaultCountryCode: result.defaultCountryCode,
+          }
+        }
+
+        if (response.status === 404 || response.status === 403) {
+          setCachedTenantCheck(normalized, { exists: false })
+          return { exists: false }
+        }
+      } catch {
+        // Fallback below if backend is unreachable or timed out
+      }
+    }
+
+    const isMockConfigured = getConfiguredTenantSlugs().includes(normalized)
+    return { exists: isMockConfigured }
+  })
 }
 
 async function resolveFallbackActiveTenant(): Promise<string> {
-  if (BACKEND_URL && PUBLISHABLE_API_KEY) {
-    try {
-      const response = await fetch(`${BACKEND_URL}/store/myshop/stores`, {
-        method: "GET",
-        headers: {
-          "x-publishable-api-key": PUBLISHABLE_API_KEY,
-        },
-        cache: "no-store",
-      })
-      if (response.ok) {
-        const json = (await response.json()) as {
-          stores?: { slug?: string }[]
+  return withProxySingleflight("tenant:fallback-active", async () => {
+    if (BACKEND_URL && PUBLISHABLE_API_KEY) {
+      try {
+        const response = await fetchWithTimeout(`${BACKEND_URL}/store/myshop/stores`, {
+          method: "GET",
+          headers: {
+            "x-publishable-api-key": PUBLISHABLE_API_KEY,
+          },
+          cache: "no-store",
+        })
+        if (response.ok) {
+          const json = (await response.json()) as {
+            stores?: { slug?: string }[]
+          }
+          const firstSlug = normalizeTenantSlug(json?.stores?.[0]?.slug)
+          if (firstSlug) {
+            return firstSlug
+          }
         }
-        const firstSlug = normalizeTenantSlug(json?.stores?.[0]?.slug)
-        if (firstSlug) {
-          return firstSlug
-        }
+      } catch {
+        // Use default below
       }
-    } catch {
-      // Use default below
     }
-  }
-  return DEFAULT_TENANT_SLUG
+    return DEFAULT_TENANT_SLUG
+  })
 }
 
 function rewriteStoreNotFound(
@@ -184,7 +239,7 @@ function rewriteStoreNotFound(
 export async function proxy(request: NextRequest) {
   const sanitizedRequestHeaders = stripInternalHeaders(request.headers)
 
-  if (request.nextUrl.pathname.includes(".")) {
+  if (isStaticAssetPath(request.nextUrl.pathname)) {
     return NextResponse.next({ request: { headers: sanitizedRequestHeaders } })
   }
 

@@ -4,7 +4,13 @@ import {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  dedupeImageUrls,
+  pickUniqueStoreHandle,
+  slugifyProductHandle,
+} from "../../../../lib/product-handle"
 import { publishStoreEvent } from "../../../../lib/realtime-events"
+import { ensureChannelLinkedToStockLocation } from "../../../../lib/store-channel-repair"
 import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership"
 import { resolveTenantBySlug } from "../../../../lib/tenant-resolution"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
@@ -68,6 +74,8 @@ export async function GET(
       "description",
       "status",
       "thumbnail",
+      "images.id",
+      "images.url",
       "weight",
       "updated_at",
       "metadata",
@@ -142,8 +150,8 @@ export async function POST(
     )
   }
 
-  const images = body.images
-  const thumbnail = body.thumbnail || images[0]
+  const images = dedupeImageUrls(body.images)
+  const thumbnail = body.thumbnail?.trim() || images[0]
   if (
     images.some((image) => !isSafeImageUrl(image)) ||
     (thumbnail && !isSafeImageUrl(thumbnail))
@@ -153,6 +161,38 @@ export async function POST(
       "Uma ou mais URLs de imagem sao invalidas."
     )
   }
+
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  // Guarantee the store's sales channel has a linked stock location so shipping
+  // options and add-to-cart work immediately for newly created/recreated stores.
+  try {
+    await ensureChannelLinkedToStockLocation(req.scope, store.sales_channel_id)
+  } catch (err) {
+    console.error(
+      "[mystore/products] Failed to verify stock location link:",
+      err instanceof Error ? err.message : err
+    )
+  }
+
+  // Resolve a globally unique, store-scoped handle so identical product names
+  // across different stores (or after deleting & recreating a store) never collide.
+  const baseHandle =
+    slugifyProductHandle(body.handle) || slugifyProductHandle(body.title) || "produto"
+  const { data: existingProducts } = await query.graph({
+    entity: "product",
+    fields: ["handle"],
+    filters: { handle: { $like: `${baseHandle}%` } },
+    pagination: { take: 200 },
+  })
+  const resolvedHandle = pickUniqueStoreHandle({
+    desiredHandle: body.handle,
+    title: body.title,
+    storeSlug: store.slug,
+    existingHandles: ((existingProducts ?? []) as Array<{ handle?: string | null }>)
+      .map((p) => p.handle)
+      .filter((h): h is string => Boolean(h)),
+  })
 
   const metadata: Record<string, unknown> = {
     myshop_store_id: store.id,
@@ -170,7 +210,7 @@ export async function POST(
       products: [
         {
           title: body.title,
-          handle: body.handle,
+          handle: resolvedHandle,
           description: body.description,
           status: body.status,
           thumbnail,
@@ -183,6 +223,8 @@ export async function POST(
             {
               title: "Padrão",
               sku: body.sku,
+              manage_inventory: false,
+              allow_backorder: false,
               options: { Padrão: "Único" },
               prices: [
                 {
@@ -197,7 +239,6 @@ export async function POST(
     },
   })
 
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const created = result[0]
   const { data } = await query.graph({
     entity: "product",
@@ -208,11 +249,14 @@ export async function POST(
       "description",
       "status",
       "thumbnail",
+      "images.id",
+      "images.url",
       "weight",
       "updated_at",
       "metadata",
       "variants.id",
       "variants.sku",
+      "variants.manage_inventory",
       "sales_channels.id",
     ],
     filters: { id: created.id },

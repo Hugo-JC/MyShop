@@ -11,8 +11,10 @@ import {
   groupIdsOfStore,
   storesOfCustomers,
 } from "../lib/admin-tenant-entities"
+import { removeDomainFromEdgeKv } from "../lib/cloudflare-saas"
 import { isDedicatedSalesChannelForStore } from "../lib/store-cleanup"
 import { invalidateStoreCaches } from "../lib/store-sync"
+import { deleteStorePrefixFromTigris } from "../lib/tigris-storage"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import MyshopModuleService from "../modules/myshop/service"
 import { WISHLIST_MODULE } from "../modules/wishlist"
@@ -140,6 +142,40 @@ export const deleteMyshopStoreStep = createStep(
         })
       } catch {
         // Canal partilhado ou ja removido: nao bloquear a eliminacao
+      }
+    }
+
+    if (domains.length > 0) {
+      await Promise.allSettled(
+        domains
+          .filter((domain) => domain.hostname)
+          .map((domain) => removeDomainFromEdgeKv(domain.hostname))
+      )
+    }
+
+    try {
+      await deleteStorePrefixFromTigris({ storeId: store.id })
+    } catch {
+      // Storage cleanup is best-effort so deletion still finishes if Tigris is unreachable
+    }
+
+    // Clear stale active store pointer from the owner user metadata
+    const ownerUserId = (store as { owner_user_id?: string | null }).owner_user_id
+    if (ownerUserId) {
+      try {
+        const userService = container.resolve(Modules.USER)
+        const owner = await userService.retrieveUser(ownerUserId).catch(() => null)
+        const metadata = (owner?.metadata ?? {}) as Record<string, unknown>
+        if (owner && metadata.myshop_active_store_id === store.id) {
+          const nextMetadata = { ...metadata }
+          delete nextMetadata.myshop_active_store_id
+          await userService.updateUsers({
+            id: owner.id,
+            metadata: nextMetadata,
+          })
+        }
+      } catch {
+        // Non-fatal metadata cleanup
       }
     }
 

@@ -4,7 +4,7 @@ import { MCP_MODULE } from "../modules/mcp"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import type MyshopModuleService from "../modules/myshop/service"
 import deleteMyshopStoreWorkflow from "../workflows/delete-myshop-store"
-import { invalidateStoreCaches } from "./store-sync"
+import { deleteCachedKey } from "./cache"
 
 export type AccountDeletionSummary = {
   user_id: string
@@ -30,20 +30,89 @@ async function purge(
     | ((ids: string[]) => Promise<unknown>)
     | undefined
   if (typeof listFn !== "function" || typeof deleteFn !== "function") return 0
-  const rows = await listFn.call(service, filters, { select: ["id"], take: 10_000 })
+  const rows = await listFn.call(service, filters, { select: ["id"], take: 500 })
   if (rows.length === 0) return 0
   await deleteFn.call(service, rows.map((r) => r.id))
   return rows.length
 }
 
 /**
+ * Finds only the auth identities that belong to the target user/email using
+ * targeted provider filters and bounded pagination instead of loading up to
+ * 10,000 identities across all accounts into memory at once.
+ */
+async function findUserAuthIdentityIds(
+  authService: {
+    listAuthIdentities: (
+      filters?: Record<string, unknown>,
+      config?: Record<string, unknown>
+    ) => Promise<
+      Array<{
+        id: string
+        app_metadata?: Record<string, unknown> | null
+        provider_identities?: Array<{ entity_id?: string | null }> | null
+      }>
+    >
+  },
+  userId: string,
+  email: string
+): Promise<string[]> {
+  const matched = new Set<string>()
+  const normalizedEmail = email.trim().toLowerCase()
+
+  if (normalizedEmail) {
+    const byEmail = await authService
+      .listAuthIdentities(
+        { provider_identities: { entity_id: normalizedEmail } },
+        { relations: ["provider_identities"], take: 50 }
+      )
+      .catch(() => [])
+    for (const identity of byEmail) {
+      matched.add(identity.id)
+    }
+  }
+
+  // Fallback bounded scan strictly to catch identities linked only via app_metadata.user_id
+  const pageSize = 200
+  const maxPages = 10
+  for (let page = 0; page < maxPages; page += 1) {
+    const batch = await authService.listAuthIdentities(
+      {},
+      {
+        select: ["id", "app_metadata"],
+        relations: ["provider_identities"],
+        take: pageSize,
+        skip: page * pageSize,
+      }
+    )
+    for (const identity of batch) {
+      const meta = (identity.app_metadata ?? {}) as Record<string, unknown>
+      if (meta.user_id === userId) {
+        matched.add(identity.id)
+        continue
+      }
+      if (
+        normalizedEmail &&
+        (identity.provider_identities ?? []).some(
+          (provider) => (provider.entity_id || "").toLowerCase() === normalizedEmail
+        )
+      ) {
+        matched.add(identity.id)
+      }
+    }
+    if (batch.length < pageSize) {
+      break
+    }
+  }
+
+  return Array.from(matched)
+}
+
+/**
  * Permanently deletes an admin account and everything that belongs to it:
- * every store it owns (themes, publications, domains, wishlists, sales
- * channel), its MCP grants / codes / pending actions, its login identities
+ * every store it owns (themes, publications, domains, Tigris prefix, wishlists,
+ * sales channel), its MCP grants / codes / pending actions, its login identities
  * and pending invites for its e-mail, and finally the user row itself.
- *
- * Rows are hard-deleted, so the e-mail can sign up again and the new account
- * starts with zero stores.
  */
 export async function deleteAdminAccount(
   container: MedusaContainer,
@@ -58,10 +127,10 @@ export async function deleteAdminAccount(
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Conta não encontrada.")
   }
 
-  // 1. Stores owned by the account (full cleanup via the existing workflow).
+  // 1. Stores owned by the account (each workflow run performs scoped cache, Tigris & KV cleanup).
   const stores = await myshopService.listMyshopStores(
     { owner_user_id: userId },
-    { select: ["id", "slug"], take: 10_000 }
+    { select: ["id", "slug"], take: 500 }
   )
   const deletedStoreIds: string[] = []
   for (const store of stores) {
@@ -107,21 +176,9 @@ export async function deleteAdminAccount(
     }
   }
 
-  // 3. Login identities (email/password, Google…) linked to this user.
-  const identities = await authService.listAuthIdentities(
-    {},
-    { relations: ["provider_identities"], take: 10_000 }
-  )
+  // 3. Targeted login identities lookup (no unbounded 10k platform-wide load).
   const email = (user.email || "").toLowerCase()
-  const ownIdentityIds = identities
-    .filter((identity) => {
-      const meta = (identity.app_metadata ?? {}) as Record<string, unknown>
-      if (meta.user_id === userId) return true
-      return (identity.provider_identities ?? []).some(
-        (p) => (p.entity_id || "").toLowerCase() === email && Boolean(email)
-      )
-    })
-    .map((identity) => identity.id)
+  const ownIdentityIds = await findUserAuthIdentityIds(authService, userId, email)
   if (ownIdentityIds.length > 0) {
     await authService.deleteAuthIdentities(ownIdentityIds)
   }
@@ -137,9 +194,8 @@ export async function deleteAdminAccount(
   // 5. The account itself (hard delete).
   await userService.deleteUsers([userId])
 
-  await invalidateStoreCaches(undefined, undefined, "account.deleted").catch(
-    () => {}
-  )
+  // Avoid global multi-store cache wipe: each deleted store already invalidated its own scope.
+  await deleteCachedKey("myshop:store:public-directory").catch(() => {})
 
   return {
     user_id: userId,

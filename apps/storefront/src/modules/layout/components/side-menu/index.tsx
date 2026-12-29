@@ -24,7 +24,6 @@ const SideMenuItems: { label: string; href: string; showFavCount?: boolean }[] =
   { label: "Inverno", href: "/collections/winter-layers" },
   { label: "Conta", href: "/account" },
   { label: "Carrinho", href: "/cart" },
-  { label: "Estudio de Temas", href: "/theme-studio" },
 ]
 
 type SideMenuProps = {

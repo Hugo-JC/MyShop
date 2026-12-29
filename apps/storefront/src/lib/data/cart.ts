@@ -178,25 +178,45 @@ export async function addToCart({
     ...(await getAuthHeaders()),
   }
 
-  const { cart: updatedCart } = await sdk.store.cart
-    .createLineItem(
-      cart.id,
-      {
-        variant_id: variantId,
-        quantity,
-      },
-      {
-        fields:
-          "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name",
-      },
-      headers
-    )
-    .then(async (res) => {
-      await safeRevalidateTag("carts")
-      await safeRevalidateTag("fulfillment")
-      return res
-    })
-    .catch(mystoreError)
+  const fields =
+    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+
+  const tryCreateLineItem = async (targetCartId: string) =>
+    sdk.store.cart
+      .createLineItem(
+        targetCartId,
+        {
+          variant_id: variantId,
+          quantity,
+        },
+        { fields },
+        headers
+      )
+      .then(async (res) => {
+        await safeRevalidateTag("carts")
+        await safeRevalidateTag("fulfillment")
+        return res
+      })
+
+  let updatedCart: HttpTypes.StoreCart
+  try {
+    const res = await tryCreateLineItem(cart.id)
+    updatedCart = res.cart
+  } catch (err) {
+    const fetchErr = err as { status?: number; message?: string }
+    const msg = fetchErr?.message || String(err)
+    const isStaleCart =
+      fetchErr?.status === 404 ||
+      fetchErr?.status === 403 ||
+      /cart.*not found|completed|another store|sales channel/i.test(msg)
+    if (!isStaleCart) {
+      return mystoreError(err)
+    }
+    await removeCartId().catch(() => {})
+    const freshCart = await getOrSetCart(countryCode)
+    const retryRes = await tryCreateLineItem(freshCart.id).catch(mystoreError)
+    updatedCart = retryRes.cart
+  }
 
   return updatedCart
 }
@@ -522,11 +542,16 @@ export async function listCartOptions() {
     ...(await getAuthHeaders()),
   }
 
-  return await sdk.client.fetch<{
-    shipping_options: HttpTypes.StoreCartShippingOption[]
-  }>("/store/shipping-options", {
-    query: { cart_id: cartId },
-    headers,
-    cache: "no-store",
-  })
+  try {
+    const res = await sdk.client.fetch<{
+      shipping_options: HttpTypes.StoreCartShippingOption[]
+    }>("/store/shipping-options", {
+      query: { cart_id: cartId },
+      headers,
+      cache: "no-store",
+    })
+    return { shipping_options: res?.shipping_options ?? [] }
+  } catch {
+    return { shipping_options: [] }
+  }
 }

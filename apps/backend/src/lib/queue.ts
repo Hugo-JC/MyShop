@@ -1,6 +1,7 @@
 import { Queue } from "bullmq"
 import Redis from "ioredis"
 import { getBackendEnv } from "./env"
+import { createBullRedisClient } from "./redis-pool"
 
 export type QueueName =
   | "theme-snapshots"
@@ -34,22 +35,17 @@ function getBullConnection(): Redis | null {
     return null
   }
   if (!bullRedis) {
-    try {
-      bullRedis = new Redis(env.REDIS_URL, {
-        maxRetriesPerRequest: null,
-        lazyConnect: true,
-        enableReadyCheck: false,
-      })
-      bullRedis.on("error", () => {
-        bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
-      })
-      bullRedis.on("ready", () => {
-        bullCooldownUntil = 0
-      })
-    } catch {
+    bullRedis = createBullRedisClient()
+    if (!bullRedis) {
       bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
       return null
     }
+    bullRedis.on("error", () => {
+      bullCooldownUntil = Date.now() + BULL_RETRY_COOLDOWN_MS
+    })
+    bullRedis.on("ready", () => {
+      bullCooldownUntil = 0
+    })
   }
   return bullRedis
 }

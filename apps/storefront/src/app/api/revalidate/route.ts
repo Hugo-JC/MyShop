@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
     salesChannelId?: string | null
     tags?: string[]
     purgeRegions?: boolean
+    global?: boolean
     reason?: string
   } = {}
 
@@ -41,41 +42,49 @@ export async function POST(req: NextRequest) {
   }
 
   const storeSlug = body.storeSlug?.trim().toLowerCase()
+  const salesChannelId = body.salesChannelId?.trim() || null
+  const isScopedStoreRevalidation = Boolean(storeSlug || salesChannelId) && !body.global
+
   const proxyResult = invalidateProxyCaches({
-    storeSlug,
+    storeSlug: isScopedStoreRevalidation ? storeSlug : undefined,
     purgeRegions: Boolean(body.purgeRegions),
   })
 
-  const tagsToRevalidate = new Set<string>([
-    "themes:shared",
-    ...(body.tags ?? []),
-  ])
+  const tagsToRevalidate = new Set<string>(body.tags ?? [])
 
   if (storeSlug) {
     tagsToRevalidate.add(`theme:${storeSlug}`)
     tagsToRevalidate.add(`store:${storeSlug}`)
   }
-  if (body.salesChannelId) {
-    tagsToRevalidate.add(`products:${body.salesChannelId}`)
+  if (salesChannelId) {
+    tagsToRevalidate.add(`products:${salesChannelId}`)
   }
-  tagsToRevalidate.add("products:shared")
-  tagsToRevalidate.add("collections:shared")
-  tagsToRevalidate.add("categories:shared")
   if (body.purgeRegions) {
     tagsToRevalidate.add("regions:shared")
+  }
+
+  // Only bust shared/global tags when explicitly requested or when no store scope is given.
+  // A single store updating its products or theme must never nuke other stores' caches.
+  if (!isScopedStoreRevalidation) {
+    tagsToRevalidate.add("themes:shared")
+    tagsToRevalidate.add("products:shared")
+    tagsToRevalidate.add("collections:shared")
+    tagsToRevalidate.add("categories:shared")
   }
 
   for (const tag of tagsToRevalidate) {
     revalidateTag(tag, { expire: 0 })
   }
 
-  revalidatePath("/", "layout")
   if (storeSlug) {
     revalidatePath(`/${storeSlug}`, "layout")
+  } else if (!salesChannelId || body.global) {
+    revalidatePath("/", "layout")
   }
 
   return NextResponse.json({
     ok: true,
+    scoped: isScopedStoreRevalidation,
     reason: body.reason || "manual",
     revalidatedTags: Array.from(tagsToRevalidate),
     ...proxyResult,

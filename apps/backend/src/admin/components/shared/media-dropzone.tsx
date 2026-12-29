@@ -52,6 +52,18 @@ export interface MediaDropzoneProps {
   className?: string
 }
 
+function mergeUniqueImageUrls(existing: string[], incoming: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of [...existing, ...incoming]) {
+    const trimmed = raw.trim()
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    result.push(trimmed)
+  }
+  return result
+}
+
 export const MediaDropzone = ({
   images,
   onChange,
@@ -72,9 +84,35 @@ export const MediaDropzone = ({
   const [showUrlField, setShowUrlField] = React.useState(false)
   const [videoInput, setVideoInput] = React.useState("")
   const [pendingItems, setPendingItems] = React.useState<PendingUploadItem[]>([])
+  const [failedPreviewUrls, setFailedPreviewUrls] = React.useState<Set<string>>(
+    () => new Set()
+  )
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
   const busy = pendingItems.some((item) => item.status !== "error")
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    const targetUrl = images[indexToRemove]
+    onChange(images.filter((_, i) => i !== indexToRemove))
+    if (!targetUrl || !storeSlug) return
+    const isManagedMedia =
+      targetUrl.includes("/media/myshop/") ||
+      targetUrl.includes("/myshop/") ||
+      targetUrl.includes("/static/uploads/")
+    if (!isManagedMedia) return
+
+    void sdk.client
+      .fetch("/admin/mystore/uploads", {
+        method: "DELETE",
+        body: {
+          store_slug: storeSlug,
+          url: targetUrl,
+        },
+      })
+      .catch(() => {
+        // Non-blocking: UI already removed the reference; object cleanup is best-effort
+      })
+  }
 
   const uploadSingleFile = async (
     itemId: string,
@@ -239,11 +277,16 @@ export const MediaDropzone = ({
     )
 
     if (uploadedUrls.length > 0 && storeSlugRef.current === uploadStoreSlug) {
-      onChange([...imagesRef.current, ...uploadedUrls])
+      const merged = mergeUniqueImageUrls(imagesRef.current, uploadedUrls)
+      const replacedCount =
+        imagesRef.current.length + uploadedUrls.length - merged.length
+      onChange(merged)
       toast.success(
-        uploadedUrls.length === 1
-          ? "Imagem comprimida em WebP e enviada com sucesso."
-          : `${uploadedUrls.length} imagens comprimidas em WebP e enviadas em paralelo.`
+        replacedCount > 0 && uploadedUrls.length === 1
+          ? "Imagem substituída com sucesso (sem duplicação)."
+          : uploadedUrls.length === 1
+            ? "Imagem comprimida em WebP e enviada com sucesso."
+            : `${uploadedUrls.length} imagens comprimidas em WebP e enviadas em paralelo.`
       )
     }
 
@@ -286,7 +329,7 @@ export const MediaDropzone = ({
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
         throw new Error("invalid protocol")
       }
-      onChange([...images, parsed.toString()])
+      onChange(mergeUniqueImageUrls(images, [parsed.toString()]))
       setUrlInput("")
       setShowUrlField(false)
       setErrorMessage(null)
@@ -318,14 +361,28 @@ export const MediaDropzone = ({
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {images.map((src, index) => (
             <div
-              key={`${src.slice(0, 32)}-${index}`}
+              key={`${src}-${index}`}
               className="group relative aspect-square overflow-hidden rounded-[12px] bg-[var(--myshop-surface-subtle)] shadow-[var(--elevation-card-rest)]"
             >
-              <img
-                src={src}
-                alt={`Imagem ${index + 1}`}
-                className="h-full w-full object-cover"
-              />
+              {failedPreviewUrls.has(src) ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-[11px] text-[var(--fg-subtle)]">
+                  <ImagePlus className="h-5 w-5 opacity-60" />
+                  <span>Pré-visualização indisponível</span>
+                </div>
+              ) : (
+                <img
+                  src={src}
+                  alt={`Imagem ${index + 1}`}
+                  onError={() =>
+                    setFailedPreviewUrls((prev) => {
+                      const next = new Set(prev)
+                      next.add(src)
+                      return next
+                    })
+                  }
+                  className="h-full w-full object-cover"
+                />
+              )}
               {index === 0 && (
                 <span className="absolute left-2 top-2 rounded-[7px] bg-[var(--button-inverted)]/90 px-2 py-0.5 text-[11px] font-medium text-[var(--button-inverted-fg)]">
                   Principal
@@ -334,7 +391,7 @@ export const MediaDropzone = ({
               <button
                 type="button"
                 aria-label="Remover imagem"
-                onClick={() => onChange(images.filter((_, i) => i !== index))}
+                onClick={() => handleRemoveImage(index)}
                 className="absolute right-2 top-2 hidden h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--bg-base)]/95 text-[var(--myshop-danger-solid)] shadow-sm hover:bg-[var(--bg-base)] group-hover:flex cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />

@@ -32,11 +32,11 @@ function buildReportOnlyCsp() {
     "frame-ancestors 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
     "style-src 'self' 'unsafe-inline' https:",
-    "img-src 'self' data: blob: https:",
+    "img-src 'self' data: blob: https: http://localhost:*",
     "font-src 'self' data: https:",
     `connect-src ${connectSources.join(" ")}`,
     "frame-src 'self' https:",
-    "media-src 'self' blob: https:",
+    "media-src 'self' blob: https: http://localhost:*",
     "form-action 'self' https:",
   ].join("; ")
 }

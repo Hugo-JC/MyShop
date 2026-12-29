@@ -4,7 +4,9 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
+  acquireSseConnectionSlot,
   formatSseMessage,
+  getStoreEventsSince,
   subscribeStoreEvents,
 } from "../../../../lib/realtime-events"
 import { getAdminActorId, isStoreOwnedBy } from "../../../../lib/store-ownership"
@@ -40,6 +42,14 @@ export async function GET(
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Loja nao encontrada.")
   }
 
+  const releaseSlot = acquireSseConnectionSlot(store.id, userId)
+  if (!releaseSlot) {
+    return res.status(429).json({
+      type: "too_many_streams",
+      message: "Limite de ligacoes em tempo real atingido. Feche separadores antigos.",
+    })
+  }
+
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8")
   res.setHeader("Cache-Control", "no-cache, no-transform")
   res.setHeader("Connection", "keep-alive")
@@ -48,30 +58,62 @@ export async function GET(
     ;(res as unknown as { flushHeaders: () => void }).flushHeaders()
   }
 
-  res.write(`: connected store=${store.id}\n\n`)
+  res.write(`retry: 3000\n: connected store=${store.id}\n\n`)
 
-  const unsubscribe = subscribeStoreEvents(store.id, (event) => {
+  let cleaned = false
+  let heartbeat: ReturnType<typeof setInterval> | null = null
+  let unsubscribe = () => undefined
+
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    if (heartbeat) {
+      clearInterval(heartbeat)
+      heartbeat = null
+    }
+    unsubscribe()
+    releaseSlot()
+  }
+
+  // Replay missed events on reconnect when the client supplies Last-Event-ID
+  const lastEventIdHeader = req.headers["last-event-id"]
+  const lastEventId = Array.isArray(lastEventIdHeader)
+    ? lastEventIdHeader[0]
+    : typeof lastEventIdHeader === "string"
+      ? lastEventIdHeader
+      : undefined
+
+  if (lastEventId) {
+    const missedEvents = getStoreEventsSince(store.id, lastEventId)
+    for (const missed of missedEvents) {
+      try {
+        res.write(formatSseMessage(missed))
+      } catch {
+        cleanup()
+        return
+      }
+    }
+  }
+
+  unsubscribe = subscribeStoreEvents(store.id, (event) => {
+    if (cleaned) return
     try {
       res.write(formatSseMessage(event))
     } catch {
-      unsubscribe()
+      cleanup()
     }
   })
 
-  const heartbeat = setInterval(() => {
+  heartbeat = setInterval(() => {
+    if (cleaned) return
     try {
       res.write(`: ping ${Date.now()}\n\n`)
     } catch {
-      clearInterval(heartbeat)
-      unsubscribe()
+      cleanup()
     }
   }, HEARTBEAT_INTERVAL_MS)
 
-  const cleanup = () => {
-    clearInterval(heartbeat)
-    unsubscribe()
-  }
-
   req.on("close", cleanup)
   req.on("error", cleanup)
+  res.on("close", cleanup)
 }

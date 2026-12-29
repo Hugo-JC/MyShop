@@ -6,9 +6,14 @@ import {
 } from "@medusajs/framework/utils"
 import {
   getCachedJson,
-  getCacheNamespaceVersion,
+  getOrLoadCachedJson,
+  getStoreCatalogVersion,
   setCachedJson,
 } from "../../../../lib/cache"
+import {
+  computeWeakEtag,
+  matchesIfNoneMatch,
+} from "../../../../lib/cache-headers"
 import {
   buildCatalogCacheKey,
   CatalogProductSummary,
@@ -200,7 +205,7 @@ export async function GET(
     currencyCode = await resolveRegionCurrency(req, regionId)
   }
 
-  const version = await getCacheNamespaceVersion("catalog")
+  const version = await getStoreCatalogVersion(tenant.id)
   const cacheKey = buildCatalogCacheKey({
     version,
     storeId: tenant?.id ?? null,
@@ -215,119 +220,140 @@ export async function GET(
     offset,
   })
 
-  const cached = await getCachedJson<{
+  type CatalogResponsePayload = {
     products: CatalogProductSummary[]
     count: number
     limit: number
     offset: number
     currency_code: string | null
     region_id: string | null
-  }>(cacheKey)
-
-  if (cached) {
-    res.setHeader("Vary", "Host, x-myshop-tenant, x-mystore-tenant")
-    res.setHeader("Cache-Control", cacheControl)
-    res.setHeader("X-Cache", "HIT")
-    return res.status(200).json(cached)
   }
 
-  const filters: Record<string, unknown> = {
-    status: "published",
-  }
-  if (validated.q) {
-    const escapedQuery = validated.q.replace(/[\\%_]/g, "\\$&")
-    filters.title = { $ilike: `%${escapedQuery}%` }
-  }
-  if (salesChannelId) {
-    filters.sales_channels = { id: salesChannelId }
-  }
-  if (categoryIds) {
-    filters.categories = { id: categoryIds }
-  }
-  if (tagIds) {
-    filters.tags = { id: tagIds }
-  }
+  const { value: payload, cacheStatus } =
+    await getOrLoadCachedJson<CatalogResponsePayload>(
+      cacheKey,
+      CATALOG_CACHE_TTL_SECONDS,
+      async () => {
+        const filters: Record<string, unknown> = {
+          status: "published",
+        }
+        if (validated.q) {
+          const escapedQuery = validated.q.replace(/[\\%_]/g, "\\$&")
+          filters.title = { $ilike: `%${escapedQuery}%` }
+        }
+        if (salesChannelId) {
+          filters.sales_channels = { id: salesChannelId }
+        }
+        if (categoryIds) {
+          filters.categories = { id: categoryIds }
+        }
+        if (tagIds) {
+          filters.tags = { id: tagIds }
+        }
 
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const usePricing = Boolean(currencyCode)
-  const fields = usePricing ? PRICED_PRODUCT_FIELDS : BASE_PRODUCT_FIELDS
-  const context = usePricing
-    ? {
-        variants: {
-          calculated_price: QueryContext({
-            currency_code: currencyCode!,
-            ...(regionId ? { region_id: regionId } : {}),
-          }),
-        },
+        const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+        const usePricing = Boolean(currencyCode)
+        const fields = usePricing ? PRICED_PRODUCT_FIELDS : BASE_PRODUCT_FIELDS
+        const context = usePricing
+          ? {
+              variants: {
+                calculated_price: QueryContext({
+                  currency_code: currencyCode!,
+                  ...(regionId ? { region_id: regionId } : {}),
+                }),
+              },
+            }
+          : undefined
+
+        const isPriceSort = sort === "price:asc" || sort === "price:desc"
+
+        let summarized: CatalogProductSummary[] = []
+        let totalCount = 0
+
+        if (isPriceSort && usePricing) {
+          const { data } = await query.graph({
+            entity: "product",
+            fields,
+            filters,
+            context,
+            pagination: {
+              skip: 0,
+              take: PRICE_SORT_SCAN_WINDOW,
+              order: { created_at: "DESC" },
+            },
+          })
+
+          const mapped = (data ?? [])
+            .filter((row) => isExclusiveToSalesChannel(row, salesChannelId))
+            .map((row) => summarizeProductRow(row, currencyCode))
+          const sorted = sortCatalogSummaries(mapped, sort)
+          summarized = sorted.slice(offset, offset + limit)
+          totalCount = mapped.length
+        } else {
+          const dbOrder: Record<string, "ASC" | "DESC"> =
+            sort === "created_at:asc"
+              ? { created_at: "ASC" }
+              : sort === "title:asc"
+                ? { title: "ASC" }
+                : sort === "title:desc"
+                  ? { title: "DESC" }
+                  : { created_at: "DESC" }
+
+          const { data, metadata } = await query.graph({
+            entity: "product",
+            fields,
+            filters,
+            context,
+            pagination: {
+              skip: offset,
+              take: limit,
+              order: dbOrder,
+            },
+          })
+
+          const rawRows = data ?? []
+          const exclusiveRows = rawRows.filter((row) =>
+            isExclusiveToSalesChannel(row, salesChannelId)
+          )
+          const excludedDelta = rawRows.length - exclusiveRows.length
+          summarized = exclusiveRows.map((row) =>
+            summarizeProductRow(row, currencyCode)
+          )
+          totalCount =
+            typeof metadata?.count === "number"
+              ? Math.max(summarized.length, metadata.count - excludedDelta)
+              : summarized.length
+        }
+
+        return {
+          products: summarized,
+          count: totalCount,
+          limit,
+          offset,
+          currency_code: currencyCode,
+          region_id: regionId,
+        }
       }
-    : undefined
+    )
 
-  const isPriceSort = sort === "price:asc" || sort === "price:desc"
+  const etag = computeWeakEtag([
+    tenant.id,
+    version,
+    payload.count,
+    payload.limit,
+    payload.offset,
+    payload.currency_code ?? "",
+    payload.products.map((p) => `${p.id}:${p.min_price ?? ""}`).join(","),
+  ])
 
-  let summarized: CatalogProductSummary[] = []
-  let totalCount = 0
-
-  if (isPriceSort && usePricing) {
-    const { data, metadata } = await query.graph({
-      entity: "product",
-      fields,
-      filters,
-      context,
-      pagination: {
-        skip: 0,
-        take: PRICE_SORT_SCAN_WINDOW,
-        order: { created_at: "DESC" },
-      },
-    })
-
-    const mapped = (data ?? [])
-      .filter((row) => isExclusiveToSalesChannel(row, salesChannelId))
-      .map((row) => summarizeProductRow(row, currencyCode))
-    const sorted = sortCatalogSummaries(mapped, sort)
-    summarized = sorted.slice(offset, offset + limit)
-    totalCount =
-      typeof metadata?.count === "number" ? metadata.count : mapped.length
-  } else {
-    const dbOrder: Record<string, "ASC" | "DESC"> =
-      sort === "created_at:asc"
-        ? { created_at: "ASC" }
-        : sort === "title:asc"
-          ? { title: "ASC" }
-          : sort === "title:desc"
-            ? { title: "DESC" }
-            : { created_at: "DESC" }
-
-    const { data, metadata } = await query.graph({
-      entity: "product",
-      fields,
-      filters,
-      context,
-      pagination: {
-        skip: offset,
-        take: limit,
-        order: dbOrder,
-      },
-    })
-
-    summarized = (data ?? [])
-      .filter((row) => isExclusiveToSalesChannel(row, salesChannelId))
-      .map((row) => summarizeProductRow(row, currencyCode))
-    totalCount =
-      typeof metadata?.count === "number" ? metadata.count : summarized.length
-  }
-
-  const payload = {
-    products: summarized,
-    count: totalCount,
-    limit,
-    offset,
-    currency_code: currencyCode,
-    region_id: regionId,
-  }
-
-  await setCachedJson(cacheKey, payload, CATALOG_CACHE_TTL_SECONDS)
   res.setHeader("Vary", "Host, x-myshop-tenant, x-mystore-tenant")
   res.setHeader("Cache-Control", cacheControl)
-  res.setHeader("X-Cache", "MISS")
+  res.setHeader("X-Cache", cacheStatus)
+  res.setHeader("ETag", etag)
+
+  if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
+    return res.status(304).end()
+  }
+
   return res.status(200).json(payload)
 }

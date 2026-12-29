@@ -1,5 +1,6 @@
 "use client"
 
+import { resolveMediaUrl } from "@lib/util/product-card-helpers"
 import { clx } from "@modules/common/components/ui"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
@@ -51,7 +52,7 @@ export default function SmartImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
 
-  const srcKey = typeof src === "string" ? src : ""
+  const srcKey = resolveMediaUrl(src) ?? ""
   const failed = Boolean(srcKey && failedSrc === srcKey)
 
   useEffect(() => {

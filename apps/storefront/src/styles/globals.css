@@ -246,28 +246,6 @@
   outline-offset: 2px;
 }
 
-.theme-studio-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  border: 1px solid #cfd7d0;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
-  cursor: pointer;
-}
-
-.theme-studio-range::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  border: 1px solid #cfd7d0;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
-  cursor: pointer;
-}
-
 /* Theme editor interface */
 .theme-editor {
   --ed-canvas: #f1f3ef;

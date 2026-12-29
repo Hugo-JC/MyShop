@@ -3,44 +3,24 @@ import { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/fra
 import helmet from "helmet"
 import Redis from "ioredis"
 import { getAllowedOrigins, getBackendEnv, getTrustedHostList } from "./env"
+import {
+  getSharedRedisClient,
+  isSharedRedisHealthy,
+  tripSharedRedisCooldown,
+} from "./redis-pool"
 
 type MemoryBucket = {
   count: number
   resetAt: number
 }
 
-const RATE_LIMIT_REDIS_COOLDOWN_MS = 15_000
+const MAX_MEMORY_BUCKETS = 5000
 const memoryBuckets = new Map<string, MemoryBucket>()
 let totalRateLimitedCount = 0
 let totalRequestsTracked = 0
 
-let rateLimitRedis: Redis | null = null
-let rateLimitRedisCooldownUntil = 0
-
 export function getRateLimitRedis(): Redis | null {
-  const env = getBackendEnv()
-  if (!env.REDIS_URL || Date.now() < rateLimitRedisCooldownUntil) {
-    return null
-  }
-  if (!rateLimitRedis) {
-    try {
-      rateLimitRedis = new Redis(env.REDIS_URL, {
-        lazyConnect: true,
-        maxRetriesPerRequest: 1,
-        enableReadyCheck: true,
-      })
-      rateLimitRedis.on("error", () => {
-        rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
-      })
-      rateLimitRedis.on("ready", () => {
-        rateLimitRedisCooldownUntil = 0
-      })
-    } catch {
-      rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
-      return null
-    }
-  }
-  return rateLimitRedis
+  return getSharedRedisClient()
 }
 
 const helmetMiddleware = helmet({
@@ -89,6 +69,23 @@ export function isTrustedSsrRequest(req: MedusaRequest): boolean {
   return crypto.timingSafeEqual(tokenBuf, secretBuf)
 }
 
+export function resolveSafeClientIp(req: MedusaRequest): string {
+  const forwarded = req.headers["x-forwarded-for"]
+  const rawForwarded = Array.isArray(forwarded)
+    ? forwarded[forwarded.length - 1]
+    : typeof forwarded === "string"
+      ? forwarded
+      : ""
+  const forwardedParts = rawForwarded
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (forwardedParts.length > 0) {
+    return forwardedParts[forwardedParts.length - 1]
+  }
+  return req.ip || "unknown"
+}
+
 function resolveClientKey(req: MedusaRequest): string {
   const ssrClientIpHeader = req.headers["x-mystore-client-ip"]
   const ssrClientIp = Array.isArray(ssrClientIpHeader)
@@ -101,24 +98,27 @@ function resolveClientKey(req: MedusaRequest): string {
     return `visitor:${ssrClientIp}`
   }
 
-  const forwarded = req.headers["x-forwarded-for"]
-  const rawForwarded = Array.isArray(forwarded)
-    ? forwarded[forwarded.length - 1]
-    : typeof forwarded === "string"
-      ? forwarded
-      : ""
-  const forwardedParts = rawForwarded
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
-  const ip =
-    forwardedParts.length > 0
-      ? forwardedParts[forwardedParts.length - 1]
-      : req.ip || "unknown"
-
+  const ip = resolveSafeClientIp(req)
   const actor = (req as { auth_context?: { actor_id?: string } }).auth_context
     ?.actor_id
   return actor ? `actor:${actor}:ip:${ip}` : `ip:${ip}`
+}
+
+function evictMemoryBucketsIfNeeded(now: number): void {
+  if (memoryBuckets.size < MAX_MEMORY_BUCKETS) {
+    return
+  }
+  for (const [bucketKey, bucket] of memoryBuckets.entries()) {
+    if (bucket.resetAt <= now) {
+      memoryBuckets.delete(bucketKey)
+    }
+  }
+  // Enforce hard upper bound even if all entries are still unexpired
+  while (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
+    const oldestKey = memoryBuckets.keys().next().value
+    if (!oldestKey) break
+    memoryBuckets.delete(oldestKey)
+  }
 }
 
 export function createRateLimiterMiddleware(options: {
@@ -137,16 +137,23 @@ export function createRateLimiterMiddleware(options: {
     }
 
     totalRequestsTracked += 1
-    const key = `rl:${options.prefix}:${resolveClientKey(req)}`
+    const key = `ms:v1:rl:${options.prefix}:${resolveClientKey(req)}`
     const now = Date.now()
 
     const redis = getRateLimitRedis()
     if (redis) {
       try {
-        const count = await redis.incr(key)
-        let ttl = await redis.pttl(key)
+        // Single pipeline round trip instead of sequential incr + pttl + pexpire
+        const pipe = redis.pipeline()
+        pipe.incr(key)
+        pipe.pttl(key)
+        const results = await pipe.exec()
+        const count = Number(results?.[0]?.[1] ?? 1)
+        let ttl = Number(results?.[1]?.[1] ?? -1)
         if (count === 1 || ttl < 0) {
-          await redis.pexpire(key, options.windowMs)
+          void redis.pexpire(key, options.windowMs).catch(() => {
+            tripSharedRedisCooldown()
+          })
           ttl = options.windowMs
         }
         const resetAt = now + (ttl > 0 ? ttl : options.windowMs)
@@ -169,19 +176,17 @@ export function createRateLimiterMiddleware(options: {
         }
         return next()
       } catch {
-        rateLimitRedisCooldownUntil = Date.now() + RATE_LIMIT_REDIS_COOLDOWN_MS
-      }
-    }
-
-    if (memoryBuckets.size > 5000) {
-      for (const [bucketKey, bucket] of memoryBuckets.entries()) {
-        if (bucket.resetAt <= now) {
-          memoryBuckets.delete(bucketKey)
-        }
+        tripSharedRedisCooldown()
       }
     }
 
     const existing = memoryBuckets.get(key)
+    if (existing) {
+      memoryBuckets.delete(key)
+    } else {
+      evictMemoryBucketsIfNeeded(now)
+    }
+
     const bucket: MemoryBucket =
       existing && existing.resetAt > now
         ? { count: existing.count + 1, resetAt: existing.resetAt }
@@ -552,12 +557,7 @@ export function isTrustedHost(
 
 export function getRateLimitStats() {
   return {
-    backend:
-      rateLimitRedis &&
-      rateLimitRedis.status === "ready" &&
-      Date.now() >= rateLimitRedisCooldownUntil
-        ? "redis"
-        : "memory",
+    backend: isSharedRedisHealthy() ? "redis" : "memory",
     activeBuckets: memoryBuckets.size,
     totalRequestsTracked,
     totalRateLimitedCount,

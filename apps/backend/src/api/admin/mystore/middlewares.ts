@@ -198,6 +198,13 @@ export const UploadMediaSchema = z.object({
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
 
+export const DeleteMediaSchema = z.strictObject({
+  store_slug: z.string().trim().min(2).max(64),
+  url: z.string().trim().max(1000).optional(),
+  key: z.string().trim().max(512).optional(),
+})
+export type DeleteMediaSchema = z.infer<typeof DeleteMediaSchema>
+
 export const PresignUploadsSchema = z.strictObject({
   store_slug: z.string().trim().min(2).max(64),
   folder: z
@@ -399,6 +406,11 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     method: "POST",
     bodyParser: { sizeLimit: "7mb" },
     middlewares: [validateAndTransformBody(UploadMediaSchema)],
+  },
+  {
+    matcher: "/admin/mystore/uploads",
+    method: "DELETE",
+    middlewares: [validateAndTransformBody(DeleteMediaSchema)],
   },
   {
     matcher: "/admin/mystore/products",

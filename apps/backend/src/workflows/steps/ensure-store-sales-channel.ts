@@ -1,6 +1,5 @@
 import {
   ContainerRegistrationKeys,
-  Modules,
   MedusaError,
 } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
@@ -9,6 +8,7 @@ import {
   deleteSalesChannelsWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
+import { ensureChannelLinkedToStockLocation } from "../../lib/store-channel-repair"
 
 type EnsureStoreSalesChannelInput = {
   store_name: string
@@ -40,6 +40,11 @@ export const ensureStoreSalesChannelStep = createStep(
           MedusaError.Types.NOT_ALLOWED,
           "Este canal de vendas já pertence a outra loja. Cada loja precisa do seu próprio canal."
         )
+      }
+      try {
+        await ensureChannelLinkedToStockLocation(container, input.sales_channel_id)
+      } catch {
+        // Non-fatal during bootstrap; can be reconciled via repairStoreSalesChannel
       }
       return new StepResponse(
         { sales_channel_id: input.sales_channel_id },
@@ -88,6 +93,13 @@ export const ensureStoreSalesChannelStep = createStep(
       )
     } catch {
       // Non-fatal if no publishable keys exist yet during bootstrap
+    }
+
+    // Link the channel to a stock location so shipping-options and cart flows never crash
+    try {
+      await ensureChannelLinkedToStockLocation(container, channel.id)
+    } catch {
+      // Non-fatal during bootstrap; can be reconciled via repairStoreSalesChannel
     }
 
     return new StepResponse(
