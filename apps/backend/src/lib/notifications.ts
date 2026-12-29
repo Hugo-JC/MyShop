@@ -3,10 +3,18 @@ import { MedusaError } from "@medusajs/framework/utils"
 
 export type NotificationTemplateId =
   | "order-confirmation"
+  | "order-receipt"
   | "payment-reference"
   | "shipment-created"
   | "cart-recovery"
   | "manual-test"
+
+export type OrderReceiptItem = {
+  title: string
+  quantity: number
+  unitPrice?: number
+  total?: number
+}
 
 export type OrderNotificationData = {
   orderId?: string
@@ -14,12 +22,21 @@ export type OrderNotificationData = {
   storeName?: string
   customerName?: string
   totalAmount?: number
+  subtotalAmount?: number
+  shippingAmount?: number
+  discountAmount?: number
   currencyCode?: string
   paymentMethod?: string
+  paymentStatus?: string
   referenceEntity?: string
   referenceNumber?: string
   trackingUrl?: string
   checkoutUrl?: string
+  receiptUrl?: string
+  receiptReference?: string
+  shippingAddressText?: string
+  issuedAt?: string
+  items?: OrderReceiptItem[]
 }
 
 export function escapeNotificationHtml(raw: unknown): string {
@@ -76,6 +93,174 @@ export function formatNotificationCurrency(
   }
 }
 
+const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  captured: "Pago",
+  authorized: "Autorizado",
+  partially_captured: "Parcialmente pago",
+  awaiting: "Aguardando pagamento",
+  not_paid: "Por pagar",
+  requires_action: "Requer ação",
+  canceled: "Cancelado",
+  refunded: "Reembolsado",
+  partially_refunded: "Parcialmente reembolsado",
+}
+
+export function formatPaymentStatusLabel(rawStatus?: string | null): string {
+  const key = rawStatus?.trim().toLowerCase()
+  if (!key) return "Pendente"
+  return PAYMENT_STATUS_LABELS[key] || rawStatus!.trim()
+}
+
+function formatReceiptDate(rawDate?: string | null): string {
+  if (!rawDate) return ""
+  const parsed = new Date(rawDate)
+  if (Number.isNaN(parsed.getTime())) return ""
+  try {
+    return new Intl.DateTimeFormat("pt-PT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(parsed)
+  } catch {
+    return parsed.toISOString().slice(0, 16).replace("T", " ")
+  }
+}
+
+export type OrderReceiptSource = {
+  id: string
+  display_id?: number | string | null
+  total?: number | null
+  subtotal?: number | null
+  shipping_total?: number | null
+  discount_total?: number | null
+  currency_code?: string | null
+  payment_status?: string | null
+  created_at?: string | Date | null
+  shipping_address?: {
+    first_name?: string | null
+    last_name?: string | null
+    address_1?: string | null
+    address_2?: string | null
+    city?: string | null
+    province?: string | null
+    country_code?: string | null
+  } | null
+  items?: Array<{
+    title?: string | null
+    quantity?: number | null
+    unit_price?: number | null
+    total?: number | null
+  }> | null
+  payment_collections?: Array<{
+    payment_sessions?: Array<{
+      provider_id?: string | null
+      data?: Record<string, unknown> | null
+    }> | null
+  }> | null
+}
+
+/**
+ * Builds structured order notification & receipt data from a Medusa order graph row.
+ */
+export function buildOrderReceiptNotificationData(
+  order: OrderReceiptSource,
+  storeName: string,
+  options?: { receiptUrl?: string }
+): OrderNotificationData {
+  const session = order.payment_collections?.[0]?.payment_sessions?.[0]
+  const reference = session?.data?.reference as
+    | { entity?: string; referenceNumber?: string }
+    | undefined
+
+  const customerName = [
+    order.shipping_address?.first_name,
+    order.shipping_address?.last_name,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim()
+
+  const addressParts = [
+    order.shipping_address?.address_1,
+    order.shipping_address?.address_2,
+    order.shipping_address?.city,
+    order.shipping_address?.province,
+    order.shipping_address?.country_code?.toUpperCase(),
+  ]
+    .map((part) => (typeof part === "string" ? part.trim() : ""))
+    .filter(Boolean)
+
+  const items: OrderReceiptItem[] = (order.items ?? [])
+    .filter((item) => Boolean(item && (item.title || item.quantity)))
+    .slice(0, 20)
+    .map((item) => {
+      const quantity =
+        typeof item.quantity === "number" && Number.isFinite(item.quantity)
+          ? Math.max(1, Math.trunc(item.quantity))
+          : 1
+      const unitPrice =
+        typeof item.unit_price === "number" && Number.isFinite(item.unit_price)
+          ? item.unit_price
+          : undefined
+      const total =
+        typeof item.total === "number" && Number.isFinite(item.total)
+          ? item.total
+          : unitPrice !== undefined
+            ? unitPrice * quantity
+            : undefined
+
+      return {
+        title: (item.title || "Artigo").trim(),
+        quantity,
+        unitPrice,
+        total,
+      }
+    })
+
+  const issuedAt =
+    order.created_at instanceof Date
+      ? order.created_at.toISOString()
+      : typeof order.created_at === "string"
+        ? order.created_at
+        : undefined
+
+  const displayRef = order.display_id ? String(order.display_id) : order.id
+  const safeReceiptUrl =
+    options?.receiptUrl && /^https?:\/\//i.test(options.receiptUrl.trim())
+      ? options.receiptUrl.trim()
+      : undefined
+
+  return {
+    orderId: order.id,
+    displayId: order.display_id ?? undefined,
+    storeName: storeName.trim() || "MyShop",
+    customerName: customerName || "Cliente",
+    totalAmount: Number(order.total ?? 0),
+    subtotalAmount:
+      typeof order.subtotal === "number" ? order.subtotal : undefined,
+    shippingAmount:
+      typeof order.shipping_total === "number"
+        ? order.shipping_total
+        : undefined,
+    discountAmount:
+      typeof order.discount_total === "number"
+        ? order.discount_total
+        : undefined,
+    currencyCode: order.currency_code || "aoa",
+    paymentMethod: session?.provider_id ?? undefined,
+    paymentStatus: order.payment_status ?? undefined,
+    referenceEntity: reference?.entity,
+    referenceNumber: reference?.referenceNumber,
+    receiptReference: `CMP-${displayRef}`,
+    receiptUrl: safeReceiptUrl,
+    shippingAddressText: addressParts.length > 0 ? addressParts.join(", ") : undefined,
+    issuedAt,
+    items,
+  }
+}
+
 export function renderWhatsAppOrderText(
   template: string,
   data: OrderNotificationData
@@ -83,12 +268,79 @@ export function renderWhatsAppOrderText(
   const storeName = data.storeName?.trim() || "MyShop"
   const customer = data.customerName?.trim() || "cliente"
   const orderRef = data.displayId ? `#${data.displayId}` : data.orderId || ""
-  const totalFormatted = formatNotificationCurrency(
-    data.totalAmount,
-    data.currencyCode
-  )
+  const currency = data.currencyCode || "aoa"
+  const totalFormatted = formatNotificationCurrency(data.totalAmount, currency)
 
   switch (template) {
+    case "order-receipt": {
+      const lines: Array<string | null> = [
+        `*COMPROVATIVO DE ENCOMENDA — ${storeName.toUpperCase()}*`,
+        data.receiptReference ? `Ref. Comprovativo: ${data.receiptReference}` : null,
+        orderRef ? `Encomenda: ${orderRef}` : null,
+        formatReceiptDate(data.issuedAt)
+          ? `Data: ${formatReceiptDate(data.issuedAt)}`
+          : null,
+        `Cliente: ${customer}`,
+        data.shippingAddressText ? `Entrega: ${data.shippingAddressText}` : null,
+        "",
+      ]
+
+      if (data.items && data.items.length > 0) {
+        lines.push("*Artigos:*")
+        for (const item of data.items.slice(0, 20)) {
+          const itemAmount = formatNotificationCurrency(
+            item.total ??
+              (item.unitPrice !== undefined
+                ? item.unitPrice * item.quantity
+                : undefined),
+            currency
+          )
+          lines.push(
+            `• ${item.quantity}x ${item.title}${itemAmount ? ` — ${itemAmount}` : ""}`
+          )
+        }
+        lines.push("")
+      }
+
+      if (typeof data.subtotalAmount === "number" && data.subtotalAmount > 0) {
+        lines.push(
+          `Subtotal: ${formatNotificationCurrency(data.subtotalAmount, currency)}`
+        )
+      }
+      if (typeof data.shippingAmount === "number" && data.shippingAmount > 0) {
+        lines.push(
+          `Entrega: ${formatNotificationCurrency(data.shippingAmount, currency)}`
+        )
+      }
+      if (typeof data.discountAmount === "number" && data.discountAmount > 0) {
+        lines.push(
+          `Desconto: -${formatNotificationCurrency(data.discountAmount, currency)}`
+        )
+      }
+      if (totalFormatted) {
+        lines.push(`*Total: ${totalFormatted}*`)
+      }
+
+      lines.push(`Estado do pagamento: ${formatPaymentStatusLabel(data.paymentStatus)}`)
+
+      if (data.referenceEntity && data.referenceNumber) {
+        lines.push(
+          `Multicaixa — Entidade: ${data.referenceEntity} | Ref: ${data.referenceNumber}`
+        )
+      }
+
+      if (data.receiptUrl && /^https?:\/\//i.test(data.receiptUrl)) {
+        lines.push(`Comprovativo digital: ${data.receiptUrl}`)
+      }
+
+      lines.push("")
+      lines.push(`Obrigado por comprar na ${storeName}!`)
+
+      return lines
+        .filter((line): line is string => line !== null)
+        .join("\n")
+    }
+
     case "payment-reference":
       return [
         `Ola ${customer},`,

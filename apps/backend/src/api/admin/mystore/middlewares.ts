@@ -179,6 +179,7 @@ export const NotifyOrderSchema = z.object({
   template: z
     .enum([
       "order-confirmation",
+      "order-receipt",
       "payment-reference",
       "shipment-created",
       "cart-recovery",
