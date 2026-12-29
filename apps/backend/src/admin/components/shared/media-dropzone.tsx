@@ -277,6 +277,14 @@ export const MediaDropzone = ({
     )
 
     if (uploadedUrls.length > 0 && storeSlugRef.current === uploadStoreSlug) {
+      setFailedPreviewUrls((prev) => {
+        if (prev.size === 0) return prev
+        const next = new Set(prev)
+        for (const url of uploadedUrls) {
+          next.delete(url)
+        }
+        return next
+      })
       const merged = mergeUniqueImageUrls(imagesRef.current, uploadedUrls)
       const replacedCount =
         imagesRef.current.length + uploadedUrls.length - merged.length
@@ -373,6 +381,7 @@ export const MediaDropzone = ({
                 <img
                   src={src}
                   alt={`Imagem ${index + 1}`}
+                  referrerPolicy="no-referrer"
                   onError={() =>
                     setFailedPreviewUrls((prev) => {
                       const next = new Set(prev)

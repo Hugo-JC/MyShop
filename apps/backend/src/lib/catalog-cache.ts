@@ -1,3 +1,5 @@
+import { getDisplaySku } from "./product-sku"
+
 export type CatalogSortOption =
   | "created_at:desc"
   | "created_at:asc"
@@ -144,7 +146,7 @@ export function summarizeProductRow(
       return {
         id: variant.id,
         title: variant.title ?? null,
-        sku: variant.sku ?? null,
+        sku: variant.sku ? getDisplaySku(variant.sku) : null,
         calculated_price:
           calcAmount !== null
             ? {

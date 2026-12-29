@@ -1,10 +1,11 @@
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
 import { cache } from "react"
-import { getSharedCacheOptions } from "./cookies"
+import { getCurrentTenantSlug, getSharedCacheOptions } from "./cookies"
 
 export const listCategories = cache(async (query?: Record<string, unknown>) => {
-  const next = getSharedCacheOptions(["categories:shared"], 120)
+  const tenantSlug = await getCurrentTenantSlug()
+  const next = getSharedCacheOptions([`categories:${tenantSlug}`], 120)
 
   const limit = query?.limit || 100
 
@@ -27,7 +28,8 @@ export const listCategories = cache(async (query?: Record<string, unknown>) => {
 export const getCategoryByHandle = cache(async (categoryHandle: string[]) => {
   const handle = `${categoryHandle.join("/")}`
 
-  const next = getSharedCacheOptions(["categories:shared"], 120)
+  const tenantSlug = await getCurrentTenantSlug()
+  const next = getSharedCacheOptions([`categories:${tenantSlug}`], 120)
 
   return sdk.client
     .fetch<HttpTypes.StoreProductCategoryListResponse>(

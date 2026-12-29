@@ -21,6 +21,7 @@ import {
   orderChannel,
   setQueryObject,
 } from "./admin-tenant-scope"
+import { maskProductSkusInPayload } from "./product-sku"
 
 /**
  * Store isolation for customers, customer groups, returns (and claims,
@@ -580,6 +581,17 @@ export async function scopeAdminVariantsMiddleware(
   const channelId = ctx?.store?.sales_channel_id ?? null
   const allowed = channelId ? await variantIdsInChannel(req.scope, channelId) : []
   const id = segments[1]
+
+  if (req.method.toUpperCase() === "GET") {
+    const original = res.json.bind(res)
+    res.json = ((payload: unknown) => {
+      if (res.statusCode < 400 && payload && typeof payload === "object") {
+        maskProductSkusInPayload(payload)
+      }
+      return original(payload)
+    }) as MedusaResponse["json"]
+  }
+
   if (!id) {
     if (!narrow(req, res, "id", allowed)) return
     return next()

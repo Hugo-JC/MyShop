@@ -148,6 +148,9 @@ export const adminApi = {
             ? input.weight_grams
             : undefined,
         vendor: input.vendor || undefined,
+        product_type: input.product_type || undefined,
+        collection_title: input.collection_title ?? undefined,
+        tags: Array.isArray(input.tags) ? input.tags.filter(Boolean) : undefined,
         compare_at_aoa: input.compare_at_aoa ?? undefined,
         cost_aoa: input.cost_aoa ?? undefined,
         seo_title: input.seo_title,

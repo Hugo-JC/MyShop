@@ -29,6 +29,14 @@ import {
   scopeAdminOrderCustomersMiddleware,
   scopeAdminVariantsMiddleware,
 } from "../lib/admin-tenant-entities"
+import {
+  enforceTenantTaxonomyScopeMiddleware,
+  scopeAdminCollectionsMiddleware,
+  scopeAdminProductCategoriesMiddleware,
+  scopeAdminProductTagsMiddleware,
+  scopeAdminProductTaxonomyRefMiddleware,
+  scopeAdminProductTypesMiddleware,
+} from "../lib/admin-tenant-taxonomy"
 import { adminMyshopMiddlewares } from "./admin/myshop/middlewares"
 import { adminMystoreMiddlewares } from "./admin/mystore/middlewares"
 import { storeMyshopMiddlewares } from "./store/myshop/middlewares"
@@ -170,6 +178,22 @@ export default defineMiddlewares({
       middlewares: [enforceTenantProductScopeMiddleware],
     },
     {
+      matcher: "/store/collections*",
+      middlewares: [enforceTenantTaxonomyScopeMiddleware],
+    },
+    {
+      matcher: "/store/product-categories*",
+      middlewares: [enforceTenantTaxonomyScopeMiddleware],
+    },
+    {
+      matcher: "/store/product-tags*",
+      middlewares: [enforceTenantTaxonomyScopeMiddleware],
+    },
+    {
+      matcher: "/store/product-types*",
+      middlewares: [enforceTenantTaxonomyScopeMiddleware],
+    },
+    {
       matcher: "/store/carts*",
       middlewares: [cartRateLimiter, enforceTenantCartScopeMiddleware],
     },
@@ -217,6 +241,7 @@ export default defineMiddlewares({
       middlewares: [
         authenticate("user", ["session", "bearer", "api-key"]),
         scopeAdminProductsMiddleware,
+        scopeAdminProductTaxonomyRefMiddleware,
       ],
     },
     {
@@ -235,11 +260,15 @@ export default defineMiddlewares({
         scopeAdminOrderCustomersMiddleware,
       ],
     },
-    // Customers, returns and variants follow the same active-store rules.
-    // See lib/admin-tenant-entities.ts.
+    // Customers, returns, variants, and catalog taxonomies follow the same active-store rules.
+    // See lib/admin-tenant-entities.ts and lib/admin-tenant-taxonomy.ts.
     ...[
       ["/admin/customers*", scopeAdminCustomersMiddleware],
       ["/admin/customer-groups*", scopeAdminCustomerGroupsMiddleware],
+      ["/admin/product-tags*", scopeAdminProductTagsMiddleware],
+      ["/admin/product-types*", scopeAdminProductTypesMiddleware],
+      ["/admin/collections*", scopeAdminCollectionsMiddleware],
+      ["/admin/product-categories*", scopeAdminProductCategoriesMiddleware],
       ["/admin/returns*", scopeAdminOrderChildrenMiddleware],
       ["/admin/claims*", scopeAdminOrderChildrenMiddleware],
       ["/admin/exchanges*", scopeAdminOrderChildrenMiddleware],

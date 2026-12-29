@@ -3,10 +3,11 @@
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
 import { cache } from "react"
-import { getSharedCacheOptions } from "./cookies"
+import { getCurrentTenantSlug, getSharedCacheOptions } from "./cookies"
 
 const retrieveCollectionCached = cache(async (id: string) => {
-  const next = getSharedCacheOptions(["collections:shared"], 120)
+  const tenantSlug = await getCurrentTenantSlug()
+  const next = getSharedCacheOptions([`collections:${tenantSlug}`], 120)
 
   return await sdk.client
     .fetch<{ collection: HttpTypes.StoreCollection }>(
@@ -22,7 +23,8 @@ const listCollectionsCached = cache(
   async (
     serializedQuery: string
   ): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> => {
-    const next = getSharedCacheOptions(["collections:shared"], 120)
+    const tenantSlug = await getCurrentTenantSlug()
+    const next = getSharedCacheOptions([`collections:${tenantSlug}`], 120)
     const parsedQuery = JSON.parse(serializedQuery) as Record<string, string>
 
     return await sdk.client
@@ -39,7 +41,8 @@ const listCollectionsCached = cache(
 
 const getCollectionByHandleCached = cache(
   async (handle: string): Promise<HttpTypes.StoreCollection | null> => {
-    const next = getSharedCacheOptions(["collections:shared"], 120)
+    const tenantSlug = await getCurrentTenantSlug()
+    const next = getSharedCacheOptions([`collections:${tenantSlug}`], 120)
 
     return await sdk.client
       .fetch<HttpTypes.StoreCollectionListResponse>(`/store/collections`, {

@@ -3,9 +3,9 @@ import path from "node:path"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { getStorageConfig } from "../../../../../../lib/env"
 import {
-  isAllowedPublicImageContentType,
   isPublicMediaFolder,
   readObjectFromTigris,
+  resolveSafePublicImageMimeType,
 } from "../../../../../../lib/tigris-storage"
 
 const PUBLIC_CACHE_CONTROL = "public, max-age=86400, must-revalidate"
@@ -98,6 +98,7 @@ async function handleMediaRequest(
   const storage = getStorageConfig()
   const key = `myshop/${storeId}/${folder}/${filename}`
 
+  let tigrisMiss = false
   if (storage.configured && storage.provider === "tigris") {
     try {
       const result = await readObjectFromTigris({
@@ -109,43 +110,44 @@ async function handleMediaRequest(
       })
 
       if (result.status === 404) {
-        res.status(404).json({ error: true, message: "Imagem nao encontrada." })
-        return
-      }
-
-      if (result.status === 304) {
+        tigrisMiss = true
+      } else if (result.status === 304) {
         res.setHeader("Cache-Control", PUBLIC_CACHE_CONTROL)
         res.setHeader("X-Content-Type-Options", "nosniff")
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
         res.status(304).end()
         return
-      }
+      } else {
+        const safeMime = resolveSafePublicImageMimeType(
+          result.contentType,
+          filename
+        )
+        if (!safeMime) {
+          console.warn("[media-proxy] Disallowed content-type:", key, result.contentType)
+          res.status(415).json({
+            error: true,
+            message: "Tipo de ficheiro nao permitido neste endpoint publico.",
+          })
+          return
+        }
 
-      if (!isAllowedPublicImageContentType(result.contentType)) {
-        console.warn("[media-proxy] Disallowed content-type:", key, result.contentType)
-        res.status(415).json({
-          error: true,
-          message: "Tipo de ficheiro nao permitido neste endpoint publico.",
+        applyPublicImageHeaders(res, {
+          contentType: safeMime,
+          contentLength: headOnly ? result.contentLength : result.body.byteLength,
+          etag: result.etag,
+          lastModified: result.lastModified,
+          contentRange: result.contentRange,
+          acceptRanges: result.acceptRanges,
         })
+
+        res.status(result.status)
+        if (headOnly) {
+          res.end()
+          return
+        }
+        res.end(Buffer.from(result.body))
         return
       }
-
-      applyPublicImageHeaders(res, {
-        contentType: result.contentType!.split(";")[0].trim().toLowerCase(),
-        contentLength: headOnly ? result.contentLength : result.body.byteLength,
-        etag: result.etag,
-        lastModified: result.lastModified,
-        contentRange: result.contentRange,
-        acceptRanges: result.acceptRanges,
-      })
-
-      res.status(result.status)
-      if (headOnly) {
-        res.end()
-        return
-      }
-      res.end(Buffer.from(result.body))
-      return
     } catch (err) {
       console.error(
         "[media-proxy] Failed to read object from Tigris:",
@@ -158,6 +160,11 @@ async function handleMediaRequest(
       })
       return
     }
+  }
+
+  if (tigrisMiss && process.env.NODE_ENV === "production") {
+    res.status(404).json({ error: true, message: "Imagem nao encontrada." })
+    return
   }
 
   // Local development fallback when Tigris is not configured

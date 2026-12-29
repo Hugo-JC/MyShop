@@ -116,6 +116,7 @@ const nextConfig = {
   },
   images: {
     unoptimized: false,
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
     formats: ["image/avif", "image/webp"],
     qualities: [75, 80, 82, 85],
     minimumCacheTTL: 3600,
@@ -125,6 +126,10 @@ const nextConfig = {
       {
         protocol: "http",
         hostname: "localhost",
+      },
+      {
+        protocol: "http",
+        hostname: "127.0.0.1",
       },
       {
         protocol: "https",

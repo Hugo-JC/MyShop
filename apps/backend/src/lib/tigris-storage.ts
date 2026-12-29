@@ -42,8 +42,16 @@ const ALLOWED_FOLDERS = new Set([
 export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
   "image/webp",
   "image/jpeg",
+  "image/jpg",
   "image/png",
 ])
+
+const PUBLIC_IMAGE_EXT_MIME: Record<string, string> = {
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+}
 
 export type TigrisVisibility = "public" | "private"
 export type TigrisProxyMode = "custom-domain" | "backend-proxy" | "direct-public" | "local"
@@ -56,6 +64,65 @@ export function isAllowedPublicImageContentType(rawContentType?: string | null):
   if (!rawContentType) return false
   const mime = rawContentType.split(";")[0].trim().toLowerCase()
   return ALLOWED_PUBLIC_IMAGE_MIME_TYPES.has(mime)
+}
+
+/**
+ * Resolves a safe public raster MIME type from S3 metadata, falling back to
+ * the filename extension ONLY when S3 returns a generic/missing MIME type
+ * (common with presigned browser PUTs). Always blocks SVG, HTML, JS, XML, video.
+ */
+export function resolveSafePublicImageMimeType(
+  rawContentType?: string | null,
+  filename?: string | null
+): string | null {
+  const mime = rawContentType?.split(";")[0].trim().toLowerCase() || ""
+  if (mime) {
+    if (
+      mime.includes("svg") ||
+      mime.includes("html") ||
+      mime.includes("xml") ||
+      mime.includes("javascript") ||
+      mime.startsWith("video/")
+    ) {
+      return null
+    }
+    if (mime === "image/jpg" || mime === "image/jpeg") return "image/jpeg"
+    if (mime === "image/png") return "image/png"
+    if (mime === "image/webp") return "image/webp"
+    if (mime !== "application/octet-stream" && mime !== "binary/octet-stream") {
+      return null
+    }
+  }
+
+  if (!filename) return null
+  const dot = filename.lastIndexOf(".")
+  if (dot < 0) return null
+  const ext = filename.slice(dot).toLowerCase()
+  return PUBLIC_IMAGE_EXT_MIME[ext] ?? null
+}
+
+/**
+ * Returns deduplicated Tigris bucket candidates so objects saved to either
+ * TIGRIS_PUBLIC_BUCKET, TIGRIS_PRIVATE_BUCKET, or TIGRIS_BUCKET are always
+ * found by reads and deletes regardless of visibility env mismatches.
+ */
+export function resolveTigrisCandidateBuckets(config: {
+  privateBucket?: string | null
+  publicBucket?: string | null
+  bucket?: string | null
+  preferPublic?: boolean
+}): string[] {
+  const ordered = config.preferPublic
+    ? [config.publicBucket, config.privateBucket, config.bucket]
+    : [config.privateBucket, config.publicBucket, config.bucket]
+
+  return Array.from(
+    new Set(
+      ordered
+        .map((b) => (typeof b === "string" ? b.trim() : ""))
+        .filter(Boolean)
+    )
+  )
 }
 
 function isDisallowedEndpointHost(hostname: string): boolean {
@@ -574,10 +641,15 @@ export async function readObjectFromTigris(input: {
   ifModifiedSince?: string
   range?: string
   headOnly?: boolean
+  allowRootKey?: boolean
 }): Promise<TigrisReadObjectResult> {
+  const isValidPrefix = input.allowRootKey
+    ? !input.key.includes("/") || input.key.startsWith("myshop/")
+    : input.key.startsWith("myshop/")
+
   if (
     !input.key ||
-    !input.key.startsWith("myshop/") ||
+    !isValidPrefix ||
     input.key.includes("..") ||
     input.key.includes("\\") ||
     input.key.includes("\0")
@@ -589,11 +661,16 @@ export async function readObjectFromTigris(input: {
   }
 
   const { client, config } = getTigrisS3Client()
-  const bucket = config.privateBucket || config.bucket
-  if (!bucket) {
+  const buckets = resolveTigrisCandidateBuckets({
+    privateBucket: config.privateBucket,
+    publicBucket: config.publicBucket,
+    bucket: config.bucket,
+    preferPublic: config.visibility === "public",
+  })
+  if (buckets.length === 0) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      "Bucket privado do Tigris nao configurado."
+      "Bucket do Tigris nao configurado."
     )
   }
 
@@ -605,49 +682,57 @@ export async function readObjectFromTigris(input: {
     }
   }
 
-  try {
-    const output = await client.send(
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: input.key,
-        IfNoneMatch: input.ifNoneMatch || undefined,
-        IfModifiedSince: parsedIfModifiedSince,
-        Range: input.range || undefined,
-      })
-    )
+  let lastError: unknown = null
+  for (const bucket of buckets) {
+    try {
+      const output = await client.send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: input.key,
+          IfNoneMatch: input.ifNoneMatch || undefined,
+          IfModifiedSince: parsedIfModifiedSince,
+          Range: input.range || undefined,
+        })
+      )
 
-    const statusCode = output.$metadata?.httpStatusCode === 206 ? 206 : 200
-    const bytes =
-      input.headOnly || !output.Body
-        ? new Uint8Array(0)
-        : await output.Body.transformToByteArray()
+      const statusCode = output.$metadata?.httpStatusCode === 206 ? 206 : 200
+      const bytes =
+        input.headOnly || !output.Body
+          ? new Uint8Array(0)
+          : await output.Body.transformToByteArray()
 
-    return {
-      status: statusCode,
-      body: bytes,
-      contentType: output.ContentType,
-      contentLength: output.ContentLength,
-      etag: output.ETag,
-      lastModified: output.LastModified?.toUTCString(),
-      contentRange: output.ContentRange,
-      acceptRanges: output.AcceptRanges,
+      return {
+        status: statusCode,
+        body: bytes,
+        contentType: output.ContentType,
+        contentLength: output.ContentLength,
+        etag: output.ETag,
+        lastModified: output.LastModified?.toUTCString(),
+        contentRange: output.ContentRange,
+        acceptRanges: output.AcceptRanges,
+      }
+    } catch (err: unknown) {
+      const meta = err as {
+        name?: string
+        Code?: string
+        $metadata?: { httpStatusCode?: number }
+      }
+      const statusCode = meta?.$metadata?.httpStatusCode
+      const code = meta?.Code || meta?.name
+      if (statusCode === 304 || code === "NotModified") {
+        return { status: 304 }
+      }
+      if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
+        continue
+      }
+      lastError = err
     }
-  } catch (err: unknown) {
-    const meta = err as {
-      name?: string
-      Code?: string
-      $metadata?: { httpStatusCode?: number }
-    }
-    const statusCode = meta?.$metadata?.httpStatusCode
-    const code = meta?.Code || meta?.name
-    if (statusCode === 304 || code === "NotModified") {
-      return { status: 304 }
-    }
-    if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
-      return { status: 404 }
-    }
-    throw err
   }
+
+  if (lastError) {
+    throw lastError
+  }
+  return { status: 404 }
 }
 
 export async function deleteObjectFromTigris(input: {
@@ -662,35 +747,52 @@ export async function deleteObjectFromTigris(input: {
   }
 
   const { client, config } = getTigrisS3Client()
-  const bucket = config.privateBucket || config.bucket
-  if (!bucket) {
+  const buckets = resolveTigrisCandidateBuckets({
+    privateBucket: config.privateBucket,
+    publicBucket: config.publicBucket,
+    bucket: config.bucket,
+    preferPublic: config.visibility === "public",
+  })
+  if (buckets.length === 0) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
       "Bucket do Tigris nao configurado."
     )
   }
 
-  try {
-    await client.send(
-      new DeleteObjectCommand({
-        Bucket: bucket,
-        Key: input.key,
-      })
-    )
-    return { deleted: true, key: input.key, bucket }
-  } catch (err: unknown) {
-    const meta = err as {
-      name?: string
-      Code?: string
-      $metadata?: { httpStatusCode?: number }
+  let deletedAny = false
+  let lastBucket = buckets[0]
+  let lastError: unknown = null
+
+  for (const bucket of buckets) {
+    lastBucket = bucket
+    try {
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+          Key: input.key,
+        })
+      )
+      deletedAny = true
+    } catch (err: unknown) {
+      const meta = err as {
+        name?: string
+        Code?: string
+        $metadata?: { httpStatusCode?: number }
+      }
+      const statusCode = meta?.$metadata?.httpStatusCode
+      const code = meta?.Code || meta?.name
+      if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
+        continue
+      }
+      lastError = err
     }
-    const statusCode = meta?.$metadata?.httpStatusCode
-    const code = meta?.Code || meta?.name
-    if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
-      return { deleted: false, key: input.key, bucket }
-    }
-    throw err
   }
+
+  if (!deletedAny && lastError) {
+    throw lastError
+  }
+  return { deleted: deletedAny, key: input.key, bucket: lastBucket }
 }
 
 /**

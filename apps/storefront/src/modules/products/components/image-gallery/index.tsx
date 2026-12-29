@@ -1,6 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
+import SmartImage from "@modules/common/components/smart-image"
 import { Container } from "@modules/common/components/ui"
-import Image from "next/image"
 
 type ImageGalleryProps = {
   images: HttpTypes.StoreProductImage[]
@@ -18,7 +18,7 @@ const ImageGallery = ({ images }: ImageGalleryProps) => {
               id={image.id}
             >
               {!!image.url && (
-                <Image
+                <SmartImage
                   src={image.url}
                   priority={index <= 2 ? true : false}
                   className="absolute inset-0 rounded-rounded"

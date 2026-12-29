@@ -6,6 +6,16 @@ import type {
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MYSHOP_MODULE } from "../modules/myshop"
 import type MyshopModuleService from "../modules/myshop/service"
+import {
+  dedupeImageUrls,
+  pickUniqueStoreHandle,
+  slugifyProductHandle,
+} from "./product-handle"
+import {
+  maskProductSkusInPayload,
+  resolveUniqueStoreSku,
+  type SkuVariantSnapshot,
+} from "./product-sku"
 import { getAdminActorId } from "./store-ownership"
 
 /**
@@ -275,6 +285,184 @@ function forceChannel(target: Json, channelId: string) {
   target.sales_channels = [{ id: channelId }]
 }
 
+function stampProductOwnership(
+  target: Json,
+  store: { id: string; slug: string }
+) {
+  const existing =
+    target.metadata && typeof target.metadata === "object"
+      ? (target.metadata as Json)
+      : {}
+  target.metadata = {
+    ...existing,
+    myshop_store_id: store.id,
+    myshop_store_slug: store.slug,
+  }
+}
+
+function dedupeProductPayloadImages(target: Json) {
+  if (!Array.isArray(target.images)) return
+  const seen = new Set<string>()
+  const next: unknown[] = []
+  for (const item of target.images) {
+    if (typeof item === "string") {
+      const [clean] = dedupeImageUrls([item])
+      if (clean && !seen.has(clean)) {
+        seen.add(clean)
+        next.push(clean)
+      }
+      continue
+    }
+    if (item && typeof item === "object") {
+      const url = (item as Json).url
+      if (typeof url === "string") {
+        const [clean] = dedupeImageUrls([url])
+        if (clean && !seen.has(clean)) {
+          seen.add(clean)
+          next.push({ ...(item as Json), url: clean })
+        }
+        continue
+      }
+    }
+    next.push(item)
+  }
+  target.images = next
+}
+
+async function loadExistingHandlesByBase(
+  req: MedusaRequest,
+  base: string
+): Promise<string[]> {
+  try {
+    const query = req.scope.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "product",
+      fields: ["handle"],
+      filters: { handle: { $like: `${base}%` } },
+    })
+    return ((data ?? []) as Array<{ handle?: string | null }>)
+      .map((row) => row.handle)
+      .filter((h): h is string => Boolean(h))
+  } catch {
+    return []
+  }
+}
+
+async function loadSkuVariantSnapshots(
+  req: MedusaRequest,
+  skuPrefix: string
+): Promise<SkuVariantSnapshot[]> {
+  try {
+    const query = req.scope.resolve<GraphQuery>(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "variant",
+      fields: [
+        "id",
+        "sku",
+        "metadata",
+        "product.metadata",
+        "product.sales_channels.id",
+      ],
+      filters: { sku: { $ilike: `${skuPrefix}%` } },
+    })
+    return ((data ?? []) as Array<{
+      id?: string
+      sku?: string | null
+      metadata?: Record<string, unknown> | null
+      product?: {
+        metadata?: Record<string, unknown> | null
+        sales_channels?: Array<{ id?: string | null } | null> | null
+      } | null
+    }>).map((row) => ({
+      id: row.id ?? null,
+      sku: row.sku ?? null,
+      metadata: row.metadata ?? null,
+      storeId:
+        typeof row.product?.metadata?.myshop_store_id === "string"
+          ? row.product.metadata.myshop_store_id
+          : null,
+      salesChannelIds: (row.product?.sales_channels ?? [])
+        .map((c) => c?.id)
+        .filter((id): id is string => Boolean(id)),
+    }))
+  } catch {
+    return []
+  }
+}
+
+async function normalizeVariantSkusInPayload(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  target: Json,
+  store: { id: string; slug: string; sales_channel_id: string | null },
+  excludeVariantId?: string | null
+): Promise<boolean> {
+  const variants = Array.isArray(target.variants) ? (target.variants as Json[]) : null
+  const targets: Json[] = variants
+    ? variants.filter((v): v is Json => Boolean(v && typeof v === "object"))
+    : typeof target.sku === "string"
+      ? [target]
+      : []
+
+  if (!targets.length) return true
+
+  const batchSnapshots: SkuVariantSnapshot[] = []
+  for (const variant of targets) {
+    if (typeof variant.sku !== "string") continue
+    const rawSku = variant.sku.trim()
+    if (!rawSku) continue
+
+    const existing = await loadSkuVariantSnapshots(req, rawSku)
+    const variantId =
+      excludeVariantId ||
+      (typeof variant.id === "string" ? variant.id : null)
+    const resolved = resolveUniqueStoreSku({
+      desiredSku: rawSku,
+      storeId: store.id,
+      storeSlug: store.slug,
+      salesChannelId: store.sales_channel_id,
+      excludeVariantId: variantId,
+      existingVariants: [...existing, ...batchSnapshots],
+    })
+    if (!resolved.ok) {
+      res.status(409).json({
+        type: "duplicate_error",
+        message: resolved.message,
+      })
+      return false
+    }
+
+    variant.sku = resolved.dbSku
+    const meta =
+      variant.metadata && typeof variant.metadata === "object"
+        ? (variant.metadata as Json)
+        : {}
+    variant.metadata = {
+      ...meta,
+      myshop_sku: resolved.displaySku,
+      myshop_store_id: store.id,
+    }
+    batchSnapshots.push({
+      id: variantId,
+      sku: resolved.dbSku,
+      metadata: variant.metadata as Json,
+      storeId: store.id,
+      salesChannelIds: store.sales_channel_id ? [store.sales_channel_id] : [],
+    })
+  }
+  return true
+}
+
+function attachSkuDisplayMask(res: MedusaResponse) {
+  const original = res.json.bind(res)
+  res.json = ((payload: unknown) => {
+    if (res.statusCode < 400 && payload && typeof payload === "object") {
+      maskProductSkusInPayload(payload)
+    }
+    return original(payload)
+  }) as MedusaResponse["json"]
+}
+
 export async function scopeAdminProductsMiddleware(
   req: MedusaRequest,
   res: MedusaResponse,
@@ -284,9 +472,14 @@ export async function scopeAdminProductsMiddleware(
   if (segments[0] !== "products") return next()
 
   const ctx = await getAdminStoreContext(req)
-  const channelId = ctx?.store?.sales_channel_id ?? null
+  const store = ctx?.store ?? null
+  const channelId = store?.sales_channel_id ?? null
   const method = req.method.toUpperCase()
   const second = segments[1]
+
+  if (method === "GET") {
+    attachSkuDisplayMask(res)
+  }
 
   // List / create
   if (!second) {
@@ -295,8 +488,27 @@ export async function scopeAdminProductsMiddleware(
       return next()
     }
     if (method === "POST") {
-      if (!channelId) return noActiveStore(res)
-      forceChannel(bodyOf(req), channelId)
+      if (!channelId || !store) return noActiveStore(res)
+      const body = bodyOf(req)
+      forceChannel(body, channelId)
+      stampProductOwnership(body, store)
+      dedupeProductPayloadImages(body)
+
+      const baseHandle =
+        slugifyProductHandle(typeof body.handle === "string" ? body.handle : undefined) ||
+        slugifyProductHandle(typeof body.title === "string" ? body.title : undefined) ||
+        "produto"
+      const existingHandles = await loadExistingHandlesByBase(req, baseHandle)
+      body.handle = pickUniqueStoreHandle({
+        desiredHandle: typeof body.handle === "string" ? body.handle : undefined,
+        title: typeof body.title === "string" ? body.title : undefined,
+        storeSlug: store.slug,
+        existingHandles,
+      })
+
+      const ok = await normalizeVariantSkusInPayload(req, res, body, store)
+      if (!ok) return
+      attachSkuDisplayMask(res)
       return next()
     }
     return next()
@@ -315,15 +527,30 @@ export async function scopeAdminProductsMiddleware(
       )
     }
     // batch
-    if (!channelId) return noActiveStore(res)
+    if (!channelId || !store) return noActiveStore(res)
     const body = bodyOf(req)
     const create = Array.isArray(body.create) ? (body.create as Json[]) : []
     const update = Array.isArray(body.update) ? (body.update as Json[]) : []
     const remove = Array.isArray(body.delete) ? (body.delete as unknown[]) : []
-    create.forEach((item) => item && forceChannel(item, channelId))
-    update.forEach((item) => {
-      if (item && item.sales_channels !== undefined) forceChannel(item, channelId)
-    })
+    for (const item of create) {
+      if (!item) continue
+      forceChannel(item, channelId)
+      stampProductOwnership(item, store)
+      dedupeProductPayloadImages(item)
+      const baseHandle =
+        slugifyProductHandle(typeof item.handle === "string" ? item.handle : undefined) ||
+        slugifyProductHandle(typeof item.title === "string" ? item.title : undefined) ||
+        "produto"
+      const existingHandles = await loadExistingHandlesByBase(req, baseHandle)
+      item.handle = pickUniqueStoreHandle({
+        desiredHandle: typeof item.handle === "string" ? item.handle : undefined,
+        title: typeof item.title === "string" ? item.title : undefined,
+        storeSlug: store.slug,
+        existingHandles,
+      })
+      const ok = await normalizeVariantSkusInPayload(req, res, item, store)
+      if (!ok) return
+    }
     const ids = [
       ...update.map((item) => item?.id),
       ...remove,
@@ -332,19 +559,58 @@ export async function scopeAdminProductsMiddleware(
     if (ids.some((id) => !productBelongsToChannel(channels.get(id), channelId))) {
       return notFound(res, "Produto nao encontrado nesta loja.")
     }
+    for (const item of update) {
+      if (!item) continue
+      if (item.sales_channels !== undefined) forceChannel(item, channelId)
+      stampProductOwnership(item, store)
+      dedupeProductPayloadImages(item)
+      const ok = await normalizeVariantSkusInPayload(req, res, item, store)
+      if (!ok) return
+    }
+    attachSkuDisplayMask(res)
     return next()
   }
 
   // /admin/products/:id and everything under it
-  if (!channelId) return notFound(res, "Produto nao encontrado nesta loja.")
+  if (!channelId || !store) return notFound(res, "Produto nao encontrado nesta loja.")
   const channels = await productChannels(req, [second])
   if (!channels.has(second)) return next() // let Medusa answer its own 404
   if (!productBelongsToChannel(channels.get(second), channelId)) {
     return notFound(res, "Produto nao encontrado nesta loja.")
   }
-  if (method === "POST" && segments.length === 2) {
+  if (method === "POST") {
     const body = bodyOf(req)
-    if (body.sales_channels !== undefined) forceChannel(body, channelId)
+    if (segments.length === 2) {
+      if (body.sales_channels !== undefined) forceChannel(body, channelId)
+      stampProductOwnership(body, store)
+      dedupeProductPayloadImages(body)
+      const ok = await normalizeVariantSkusInPayload(req, res, body, store)
+      if (!ok) return
+      attachSkuDisplayMask(res)
+    } else if (segments[2] === "variants") {
+      const variantId = segments[3] && segments[3] !== "batch" ? segments[3] : null
+      if (segments[3] === "batch") {
+        const entries = [
+          ...(Array.isArray(body.create) ? (body.create as Json[]) : []),
+          ...(Array.isArray(body.update) ? (body.update as Json[]) : []),
+        ]
+        for (const entry of entries) {
+          if (!entry || typeof entry !== "object") continue
+          const ok = await normalizeVariantSkusInPayload(
+            req,
+            res,
+            entry,
+            store,
+            typeof entry.id === "string" ? entry.id : null
+          )
+          if (!ok) return
+        }
+      } else {
+        const ok = await normalizeVariantSkusInPayload(req, res, body, store, variantId)
+        if (!ok) return
+      }
+      attachSkuDisplayMask(res)
+    }
   }
   return next()
 }

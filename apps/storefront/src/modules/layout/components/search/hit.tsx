@@ -1,9 +1,9 @@
 "use client"
 
-import Image from "next/image"
 import type { Hit as HitType } from "instantsearch.js"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SmartImage from "@modules/common/components/smart-image"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
 import { Text } from "@modules/common/components/ui"
 
@@ -33,7 +33,7 @@ const SearchHit = ({ hit, onNavigate }: SearchHitProps) => {
       >
         <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-rounded bg-ui-bg-subtle">
           {hit.thumbnail ? (
-            <Image
+            <SmartImage
               src={hit.thumbnail}
               alt=""
               fill

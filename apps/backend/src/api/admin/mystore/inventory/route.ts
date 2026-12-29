@@ -4,6 +4,7 @@ import {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { updateInventoryLevelsWorkflow } from "@medusajs/medusa/core-flows"
+import { getDisplaySku } from "../../../../lib/product-sku"
 import { publishStoreEvent } from "../../../../lib/realtime-events"
 import {
   getAdminActorId,
@@ -127,7 +128,14 @@ export async function GET(
     pagination: { take: 10_000 },
   })
 
-  return res.json({ inventory: data ?? [] })
+  return res.json({
+    inventory: ((data ?? []) as Array<{ sku?: string | null } & Record<string, unknown>>).map(
+      (item) => ({
+        ...item,
+        sku: typeof item.sku === "string" ? getDisplaySku(item.sku) : item.sku,
+      })
+    ),
+  })
 }
 
 export async function POST(
