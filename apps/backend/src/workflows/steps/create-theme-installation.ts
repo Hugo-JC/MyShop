@@ -21,6 +21,7 @@ type CreateThemeInstallationInput = {
   store_name: string
   theme_id: string
   theme_version: string
+  tagline?: string
 }
 
 type CreateInstallationCompensation = {
@@ -54,6 +55,7 @@ export const createThemeInstallationStep = createStep(
       brand: {
         ...baseSettings.brand,
         store_name: input.store_name,
+        ...(input.tagline?.trim() ? { tagline: input.tagline.trim() } : {}),
       },
       footer: {
         ...baseSettings.footer,

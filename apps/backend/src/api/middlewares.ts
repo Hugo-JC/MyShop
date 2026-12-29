@@ -48,6 +48,12 @@ const authRateLimiter = createRateLimiterMiddleware({
   windowMs: 60_000,
 })
 
+const signupRateLimiter = createRateLimiterMiddleware({
+  prefix: "auth-signup",
+  max: 10,
+  windowMs: 15 * 60_000,
+})
+
 const cartRateLimiter = createRateLimiterMiddleware({
   prefix: "carts",
   max: 60,
@@ -156,6 +162,12 @@ export default defineMiddlewares({
     {
       matcher: "/auth/*",
       middlewares: [securityHeadersMiddleware, authRateLimiter],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/myshop/register",
+      bodyParser: { sizeLimit: "16kb" },
+      middlewares: [securityHeadersMiddleware, originGuardMiddleware, signupRateLimiter],
     },
     {
       method: ["GET", "POST"],

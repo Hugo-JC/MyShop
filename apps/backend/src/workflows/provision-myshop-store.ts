@@ -21,6 +21,8 @@ export type ProvisionMyshopStoreInput = {
   medusa_store_id?: string
   sales_channel_id?: string
   default_country_code?: string
+  tagline?: string
+  category?: string
 }
 
 export const provisionMyshopStoreWorkflow = createWorkflow(
@@ -55,6 +57,7 @@ export const provisionMyshopStoreWorkflow = createWorkflow(
       store_name: data.store.name,
       theme_id: data.input.theme_id ?? "sky-blue",
       theme_version: data.input.theme_version ?? "1.0.0",
+      tagline: data.input.tagline,
     }))
     const installation = createThemeInstallationStep(installationInput)
 

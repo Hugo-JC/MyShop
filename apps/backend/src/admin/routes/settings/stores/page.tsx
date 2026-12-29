@@ -21,6 +21,10 @@ import { FilterBar } from "../../../components/shared/filter-bar"
 import { PageHeader } from "../../../components/shared/page-header"
 import { ResourceCard } from "../../../components/shared/resource-card"
 import { StatusBadge } from "../../../components/shared/status-badge"
+import {
+  CreateStoreWizard,
+  type CreateStoreWizardPayload,
+} from "../../../components/stores/create-store-wizard"
 import { Button } from "../../../components/ui/button"
 import {
   DropdownMenu,
@@ -40,9 +44,9 @@ import {
 import { Input } from "../../../components/ui/input"
 import { Label } from "../../../components/ui/label"
 import { sdk } from "../../../lib/client"
+import { navigateAdmin, setActiveStoreId } from "../../../lib/active-store"
 import {
   normalizeAdminNameKey,
-  slugifyAdminInput,
   STOREFRONT_BASE_URL,
   validateAdminSlug,
   type AdminMystoreStore,
@@ -68,14 +72,6 @@ const SettingsStoresPage = () => {
     useState<AdminMystoreStore | null>(null)
   const [confirmDeleteStore, setConfirmDeleteStore] =
     useState<AdminMystoreStore | null>(null)
-  const [slugTouched, setSlugTouched] = useState(false)
-
-  const [newStore, setNewStore] = useState({
-    name: "",
-    slug: "",
-    primary_domain: "",
-    default_country_code: "ao",
-  })
 
   const [editStoreForm, setEditStoreForm] = useState({
     name: "",
@@ -111,32 +107,6 @@ const SettingsStoresPage = () => {
       )
     })
   }, [stores, searchQuery, statusFilter])
-
-  const cleanedNewStoreName = newStore.name.trim().replace(/\s+/g, " ")
-  const newStoreNameConflict = useMemo(() => {
-    if (!cleanedNewStoreName) return null
-    const key = normalizeAdminNameKey(cleanedNewStoreName)
-    return stores.find((s) => normalizeAdminNameKey(s.name) === key) ?? null
-  }, [cleanedNewStoreName, stores])
-
-  const newSlugValidation = useMemo(
-    () => validateAdminSlug(newStore.slug),
-    [newStore.slug]
-  )
-  const newSlugConflict = useMemo(
-    () =>
-      Boolean(
-        newSlugValidation.valid &&
-          stores.some((s) => s.slug.toLowerCase() === newStore.slug.trim())
-      ),
-    [newSlugValidation.valid, newStore.slug, stores]
-  )
-  const canCreateStore = Boolean(
-    cleanedNewStoreName.length >= 2 &&
-      !newStoreNameConflict &&
-      newSlugValidation.valid &&
-      !newSlugConflict
-  )
 
   const cleanedEditStoreName = editStoreForm.name.trim().replace(/\s+/g, " ")
   const editStoreNameConflict = useMemo(() => {
@@ -176,23 +146,26 @@ const SettingsStoresPage = () => {
   )
 
   const createStoreMutation = useMutation({
-    mutationFn: async (payload: typeof newStore) =>
-      sdk.client.fetch<{ store: AdminMystoreStore }>("/admin/mystore/stores", {
-        method: "POST",
-        body: payload,
-      }),
-    onSuccess: (res) => {
+    mutationFn: async (payload: CreateStoreWizardPayload) => {
+      const { openAfterCreate, ...apiBody } = payload
+      const res = await sdk.client.fetch<{ store: AdminMystoreStore }>(
+        "/admin/mystore/stores",
+        {
+          method: "POST",
+          body: apiBody,
+        }
+      )
+      return { res, openAfterCreate }
+    },
+    onSuccess: ({ res, openAfterCreate }) => {
       toast.success(`Loja ${res.store.name} criada e provisionada.`)
       setCreateOpen(false)
-      setSlugTouched(false)
-      setNewStore({
-        name: "",
-        slug: "",
-        primary_domain: "",
-        default_country_code: "ao",
-      })
       queryClient.invalidateQueries({ queryKey: ["mystore-stores"] })
       queryClient.invalidateQueries({ queryKey: ["mystore-admin-overview"] })
+      if (openAfterCreate && res.store?.id) {
+        setActiveStoreId(res.store.id)
+        navigateAdmin("/app/myshop-hub")
+      }
     },
     onError: (err: Error) => {
       toast.error(err.message || "Falha ao criar loja.")
@@ -499,123 +472,13 @@ const SettingsStoresPage = () => {
         />
       </ResourceCard>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Criar nova loja</DialogTitle>
-            <DialogDescription>
-              Defina o nome público, slug de rota e domínio da loja.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4 p-5">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-store-name">Nome da Loja</Label>
-              <Input
-                id="new-store-name"
-                value={newStore.name}
-                placeholder="Ex: CapShop"
-                onChange={(e) => {
-                  const nextName = e.target.value
-                  const autoSlug = slugifyAdminInput(nextName)
-                  setNewStore((p) => ({
-                    ...p,
-                    name: nextName,
-                    slug: slugTouched ? p.slug : autoSlug,
-                    primary_domain: slugTouched
-                      ? p.primary_domain
-                      : autoSlug
-                        ? `${autoSlug}.myshop.ao`
-                        : "",
-                  }))
-                }}
-              />
-              {newStoreNameConflict && (
-                <p className="text-[12px] text-[var(--myshop-danger)]">
-                  O nome &quot;{cleanedNewStoreName}&quot; já está em uso.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="new-store-slug">Slug da URL (minúsculas)</Label>
-              <Input
-                id="new-store-slug"
-                value={newStore.slug}
-                placeholder="capshop"
-                className="font-mono"
-                onChange={(e) => {
-                  setSlugTouched(true)
-                  setNewStore((p) => ({
-                    ...p,
-                    slug: e.target.value.replace(/[^a-zA-Z0-9-]/g, ""),
-                  }))
-                }}
-              />
-              {!newSlugValidation.valid && (
-                <p className="text-[12px] text-[var(--myshop-danger)]">
-                  {newSlugValidation.reason}
-                </p>
-              )}
-              {newSlugConflict && (
-                <p className="text-[12px] text-[var(--myshop-danger)]">
-                  O slug &apos;{newStore.slug}&apos; já está em uso.
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2 flex flex-col gap-1.5">
-                <Label htmlFor="new-store-domain">Domínio Principal</Label>
-                <Input
-                  id="new-store-domain"
-                  value={newStore.primary_domain}
-                  placeholder="capshop.myshop.ao"
-                  onChange={(e) =>
-                    setNewStore((p) => ({
-                      ...p,
-                      primary_domain: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="new-store-country">País (ISO 2)</Label>
-                <Input
-                  id="new-store-country"
-                  value={newStore.default_country_code}
-                  maxLength={2}
-                  className="font-mono uppercase"
-                  onChange={(e) =>
-                    setNewStore((p) => ({
-                      ...p,
-                      default_country_code: e.target.value.toLowerCase(),
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!canCreateStore}
-              loading={createStoreMutation.isPending}
-              onClick={() =>
-                createStoreMutation.mutate({
-                  ...newStore,
-                  name: cleanedNewStoreName,
-                  slug: newStore.slug.trim(),
-                })
-              }
-            >
-              Provisionar Loja
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CreateStoreWizard
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        existingStores={stores}
+        isSubmitting={createStoreMutation.isPending}
+        onSubmit={(payload) => createStoreMutation.mutate(payload)}
+      />
 
       <Dialog
         open={Boolean(editingStore)}

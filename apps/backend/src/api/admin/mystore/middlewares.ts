@@ -81,6 +81,8 @@ export const ProvisionStoreSchema = z.strictObject({
     .transform((val) => val.toLowerCase()),
   theme_id: z.string().trim().optional(),
   theme_version: z.string().trim().optional(),
+  tagline: z.string().trim().max(120).optional(),
+  category: z.string().trim().max(40).optional(),
   default_country_code: z
     .string()
     .trim()
