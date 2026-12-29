@@ -3,7 +3,7 @@ main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
 [vars]
-TIGRIS_PRIVATE_BUCKET = "myshop-private"
+TIGRIS_PRIVATE_BUCKET = "myshop-storage"
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 TIGRIS_REGION = "auto"
 
