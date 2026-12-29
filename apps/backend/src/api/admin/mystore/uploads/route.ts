@@ -168,10 +168,9 @@ export async function POST(
   }
   await fs.writeFile(localFilePath, validated.buffer)
   const configuredBase =
-    env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "") ||
-    (env.NODE_ENV !== "production" ? "http://localhost:9000" : "")
+    env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "") || "http://localhost:9000"
   const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${deterministicName}`
-  const url = configuredBase ? `${configuredBase}${relativePath}` : relativePath
+  const url = `${configuredBase}${relativePath}`
 
   return res.status(201).json({
     ok: true,

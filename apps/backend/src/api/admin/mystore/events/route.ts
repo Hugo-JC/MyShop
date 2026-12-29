@@ -62,7 +62,7 @@ export async function GET(
 
   let cleaned = false
   let heartbeat: ReturnType<typeof setInterval> | null = null
-  let unsubscribe = () => undefined
+  let unsubscribe: () => void = () => {}
 
   const cleanup = () => {
     if (cleaned) return
