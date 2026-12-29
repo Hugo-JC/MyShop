@@ -168,4 +168,10 @@ const nextConfig = {
   },
 }
 
-module.exports = nextConfig
+const { withSentryConfig } = require("@sentry/nextjs/config")
+
+module.exports = withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG || "null-tu",
+  project: process.env.SENTRY_PROJECT || "myshop-sentry",
+  silent: !process.env.CI,
+})
