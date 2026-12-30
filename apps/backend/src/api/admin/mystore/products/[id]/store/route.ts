@@ -8,6 +8,8 @@ import { MYSHOP_MODULE } from "../../../../../../modules/myshop"
 import type MyshopModuleService from "../../../../../../modules/myshop/service"
 import { getAdminActorId } from "../../../../../../lib/store-ownership"
 import type { MoveProductStoreSchema } from "../../../middlewares"
+import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
+import { moveProductMediaBetweenStores } from "../../../../../../lib/product-media-promotion"
 import { moveProductStoreWorkflow } from "../../../../../../workflows/mcp-mutations"
 
 type OwnedStore = { id: string; name: string; slug: string; sales_channel_id?: string | null }
@@ -83,6 +85,21 @@ export async function POST(
     return res.status(404).json({ type: "not_found", message: "Produto nao encontrado." })
   }
 
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: productRows } = await query.graph({
+    entity: "product",
+    fields: ["id", "thumbnail", "images.url", "metadata"],
+    filters: { id: productId },
+  })
+  const currentProduct = productRows?.[0] as
+    | {
+        id?: string
+        thumbnail?: string | null
+        images?: Array<{ url?: string | null }> | null
+        metadata?: Record<string, unknown> | null
+      }
+    | undefined
+
   const toDismiss = channels.filter((id) => id !== target.sales_channel_id)
   await moveProductStoreWorkflow(req.scope).run({
     input: {
@@ -92,6 +109,45 @@ export async function POST(
       create_link: !channels.includes(target.sales_channel_id),
     },
   })
+
+  if (currentProduct) {
+    const oldStoreId =
+      typeof currentProduct.metadata?.myshop_store_id === "string"
+        ? currentProduct.metadata.myshop_store_id
+        : null
+    const existingImages = (currentProduct.images ?? [])
+      .map((img) => img?.url)
+      .filter((u): u is string => Boolean(u))
+    const movedMedia = await moveProductMediaBetweenStores({
+      fromStoreId: oldStoreId,
+      toStoreId: target.id,
+      productId,
+      images: existingImages,
+      thumbnail: currentProduct.thumbnail ?? null,
+    })
+    if (movedMedia.changed || oldStoreId !== target.id) {
+      await updateProductsWorkflow(req.scope).run({
+        input: {
+          products: [
+            {
+              id: productId,
+              ...(movedMedia.changed
+                ? {
+                    thumbnail: movedMedia.thumbnail ?? undefined,
+                    images: movedMedia.images.map((url) => ({ url })),
+                  }
+                : {}),
+              metadata: {
+                ...(currentProduct.metadata ?? {}),
+                myshop_store_id: target.id,
+                myshop_store_slug: target.slug,
+              },
+            },
+          ],
+        },
+      })
+    }
+  }
 
   return res.status(200).json({ product_id: productId, store: target })
 }

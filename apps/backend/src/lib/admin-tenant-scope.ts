@@ -17,6 +17,14 @@ import {
   type SkuVariantSnapshot,
 } from "./product-sku"
 import { getAdminActorId } from "./store-ownership"
+import {
+  extractTigrisKeyFromUrl,
+  isKeyOwnedByStore,
+  runWithUploadContext,
+  sanitizeEntityId,
+  sanitizeUploadFolder,
+  STAGING_ENTITY_SEGMENT,
+} from "./tigris-storage"
 
 /**
  * Multi-store isolation for the core Medusa admin routes
@@ -874,6 +882,99 @@ export async function scopeAdminStoresMiddleware(
     )
     return res
   }) as MedusaResponse["json"]
+
+  return next()
+}
+
+// ---------------------------------------------------------------------------
+// /admin/uploads
+
+function extractProductIdFromReferer(referer?: string): string | undefined {
+  if (!referer) return undefined
+  const match = referer.match(/\/products\/(prod_[a-zA-Z0-9_-]+)/i)
+  return match?.[1] ? sanitizeEntityId(match[1]) : undefined
+}
+
+/**
+ * Enforces active-store scoping on native Medusa `/admin/uploads*` endpoints.
+ *
+ * - Rejects `POST /admin/uploads` and `POST /admin/uploads/presigned-urls` with
+ *   409 when no active store is selected (preventing root bucket writes).
+ * - Stores `{ storeId, folder, entityId }` in AsyncLocalStorage so our custom
+ *   Tigris file provider organizes files under
+ *   `myshop/<store_id>/products/<product_id|staging>/<name>-<hash>.<ext>`.
+ * - Blocks deleting `myshop/<other_store_id>/...` objects belonging to other stores.
+ */
+export async function scopeAdminUploadsMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const segments = adminPathSegments(req)
+  if (segments[0] !== "uploads") return next()
+
+  const ctx = await getAdminStoreContext(req)
+  const store = ctx?.store ?? null
+  const method = req.method.toUpperCase()
+
+  if (method === "POST") {
+    if (!store?.id) {
+      return noActiveStore(res)
+    }
+
+    const queryRecord =
+      req.query && typeof req.query === "object"
+        ? (req.query as Record<string, unknown>)
+        : {}
+    const rawFolder =
+      (typeof queryRecord.folder === "string" ? queryRecord.folder : undefined) ||
+      (typeof req.headers["x-myshop-folder"] === "string"
+        ? req.headers["x-myshop-folder"]
+        : undefined)
+    const folder = sanitizeUploadFolder(rawFolder || "products")
+
+    const rawEntityId =
+      (typeof queryRecord.product_id === "string"
+        ? queryRecord.product_id
+        : undefined) ||
+      (typeof queryRecord.entity_id === "string"
+        ? queryRecord.entity_id
+        : undefined) ||
+      (typeof req.headers["x-myshop-product-id"] === "string"
+        ? req.headers["x-myshop-product-id"]
+        : undefined) ||
+      (typeof req.headers["x-myshop-entity-id"] === "string"
+        ? req.headers["x-myshop-entity-id"]
+        : undefined) ||
+      (folder === "products"
+        ? extractProductIdFromReferer(
+            typeof req.headers.referer === "string" ? req.headers.referer : undefined
+          )
+        : undefined)
+
+    const entityId =
+      sanitizeEntityId(rawEntityId) ??
+      (folder === "products" ? STAGING_ENTITY_SEGMENT : undefined)
+
+    return runWithUploadContext(
+      {
+        storeId: store.id,
+        folder,
+        entityId,
+      },
+      () => next()
+    )
+  }
+
+  if (method === "DELETE" && segments[1]) {
+    if (!store?.id) {
+      return noActiveStore(res)
+    }
+    const maybeKey = extractTigrisKeyFromUrl(segments[1])
+    if (maybeKey && !isKeyOwnedByStore(maybeKey, store.id)) {
+      return forbidden(res, "Nao tem permissao para eliminar este ficheiro.")
+    }
+  }
 
   return next()
 }

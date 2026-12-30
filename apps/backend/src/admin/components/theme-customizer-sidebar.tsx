@@ -168,6 +168,9 @@ export const ThemeCustomizerSidebar = ({
       const preset = target === "logo" ? "logo" : "banner"
       const optimized = await compressImageFile(file, preset)
       const folder = target === "logo" ? "brand" : target === "hero" ? "hero" : "editorial"
+      const semanticPrefix = target === "logo" ? "logo" : target === "hero" ? "hero" : "editorial"
+      const extMatch = optimized.name.match(/\.[a-z0-9]+$/i)
+      const semanticFilename = `${semanticPrefix}${extMatch ? extMatch[0].toLowerCase() : ".webp"}`
       let uploadedUrl: string | null = null
       let uploadedProvider = "local"
 
@@ -188,7 +191,7 @@ export const ThemeCustomizerSidebar = ({
             visibility: "public",
             files: [
               {
-                filename: optimized.name,
+                filename: semanticFilename,
                 mime_type: optimized.type || "image/webp",
                 size_bytes: optimized.size,
               },
@@ -208,8 +211,11 @@ export const ThemeCustomizerSidebar = ({
           uploadedUrl = signed.publicUrl
           uploadedProvider = "tigris"
         }
-      } catch {
-        // Fallback to server upload endpoint when direct presign is unavailable in dev
+      } catch (err) {
+        console.warn(
+          "[ThemeCustomizer] Upload direto Tigris falhou (a usar fallback pelo servidor):",
+          err instanceof Error ? err.message : err
+        )
       }
 
       if (!uploadedUrl) {
@@ -217,7 +223,7 @@ export const ThemeCustomizerSidebar = ({
         const res = await sdk.client.fetch<UploadResponse>("/admin/mystore/uploads", {
           method: "POST",
           body: {
-            filename: optimized.name,
+            filename: semanticFilename,
             mime_type: optimized.type || "image/webp",
             content_base64: dataUrl,
             store_slug: uploadStoreSlug,

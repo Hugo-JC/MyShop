@@ -6,6 +6,11 @@ export const PUBLIC_MEDIA_FOLDERS = new Set([
   "themes",
 ])
 
+export const NESTED_MEDIA_FOLDERS = new Set([
+  "products",
+  "themes",
+])
+
 export const PRIVATE_ONLY_FOLDERS = new Set([
   "invoices",
   "digital",
@@ -18,6 +23,13 @@ export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
   "image/png",
 ])
 
+const PUBLIC_IMAGE_EXT_MIME: Record<string, string> = {
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+}
+
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 export const CORS_HEADERS: Record<string, string> = {
@@ -28,14 +40,25 @@ export const CORS_HEADERS: Record<string, string> = {
 }
 
 export type PathValidationResult =
-  | { ok: true; key: string; storeId: string; folder: string; filename: string }
+  | {
+      ok: true
+      key: string
+      storeId: string
+      folder: string
+      entityId?: string
+      filename: string
+    }
   | { ok: false; status: 400 | 403; message: string }
 
 /**
  * Validates that an incoming URL pathname strictly addresses a public catalog
- * image under `/myshop/<storeId>/<publicFolder>/<filename>` without traversal,
- * encoded separator, null-byte tricks, or access to private-only folders
- * (`invoices`, `digital`, `documents`).
+ * image under either:
+ * - `/myshop/<storeId>/<publicFolder>/<filename>` (4 segments)
+ * - `/myshop/<storeId>/<nestedPublicFolder>/<entityId>/<filename>` (5 segments,
+ *   e.g. `products/<productId>/<file>`, `products/staging/<file>`, `themes/<themeId>/<file>`)
+ *
+ * Blocks traversal, encoded separators, null bytes, unknown folders, and all
+ * private-only folders (`invoices`, `digital`, `documents`).
  */
 export function validateProxyObjectPath(rawPathname: string): PathValidationResult {
   if (!rawPathname || rawPathname.includes("\0")) {
@@ -68,7 +91,7 @@ export function validateProxyObjectPath(rawPathname: string): PathValidationResu
   const key = decoded.slice(1)
   const segments = key.split("/")
   if (
-    segments.length !== 4 ||
+    (segments.length !== 4 && segments.length !== 5) ||
     segments.some((segment) => !segment || segment === "." || segment === "..")
   ) {
     return { ok: false, status: 400, message: "Estrutura de chave de ficheiro invalida." }
@@ -77,17 +100,41 @@ export function validateProxyObjectPath(rawPathname: string): PathValidationResu
     return { ok: false, status: 400, message: "Caracteres nao permitidos no caminho." }
   }
 
-  const [, storeId, folder, filename] = segments
-  const normalizedFolder = folder.toLowerCase()
-  if (PRIVATE_ONLY_FOLDERS.has(normalizedFolder) || !PUBLIC_MEDIA_FOLDERS.has(normalizedFolder)) {
+  const storeId = segments[1]
+  const normalizedFolder = segments[2].toLowerCase()
+  if (
+    PRIVATE_ONLY_FOLDERS.has(normalizedFolder) ||
+    !PUBLIC_MEDIA_FOLDERS.has(normalizedFolder)
+  ) {
     return {
       ok: false,
       status: 403,
-      message: "Pasta restrita. Utilize um link assinado autenticado para aceder a este ficheiro.",
+      message:
+        "Pasta restrita. Utilize um link assinado autenticado para aceder a este ficheiro.",
     }
   }
 
-  return { ok: true, key, storeId, folder: normalizedFolder, filename }
+  if (segments.length === 5) {
+    if (!NESTED_MEDIA_FOLDERS.has(normalizedFolder)) {
+      return { ok: false, status: 400, message: "Subpasta nao permitida para este recurso." }
+    }
+    return {
+      ok: true,
+      key,
+      storeId,
+      folder: normalizedFolder,
+      entityId: segments[3],
+      filename: segments[4],
+    }
+  }
+
+  return {
+    ok: true,
+    key,
+    storeId,
+    folder: normalizedFolder,
+    filename: segments[3],
+  }
 }
 
 export function normalizeTigrisEndpoint(endpoint: string | undefined): string {
@@ -124,7 +171,45 @@ export function isAllowedPublicImageContentType(rawContentType: string | null): 
   return ALLOWED_PUBLIC_IMAGE_MIME_TYPES.has(mime)
 }
 
-export function sanitizePublicImageHeaders(source: Headers): Headers {
+/**
+ * Resolves a safe public raster MIME type from S3 metadata, falling back to
+ * the filename extension ONLY when Tigris returns a generic/missing MIME type
+ * (common with browser presigned PUTs). Always blocks SVG, HTML, JS, XML, video.
+ */
+export function resolveSafePublicImageMimeType(
+  rawContentType?: string | null,
+  filename?: string | null
+): string | null {
+  const mime = rawContentType?.split(";")[0].trim().toLowerCase() || ""
+  if (mime) {
+    if (
+      mime.includes("svg") ||
+      mime.includes("html") ||
+      mime.includes("xml") ||
+      mime.includes("javascript") ||
+      mime.startsWith("video/")
+    ) {
+      return null
+    }
+    if (mime === "image/jpg" || mime === "image/jpeg") return "image/jpeg"
+    if (mime === "image/png") return "image/png"
+    if (mime === "image/webp") return "image/webp"
+    if (mime !== "application/octet-stream" && mime !== "binary/octet-stream") {
+      return null
+    }
+  }
+
+  if (!filename) return null
+  const dot = filename.lastIndexOf(".")
+  if (dot < 0) return null
+  const ext = filename.slice(dot).toLowerCase()
+  return PUBLIC_IMAGE_EXT_MIME[ext] ?? null
+}
+
+export function sanitizePublicImageHeaders(
+  source: Headers,
+  overrideContentType?: string
+): Headers {
   const headers = new Headers()
   source.forEach((value, name) => {
     const lower = name.toLowerCase()
@@ -141,6 +226,9 @@ export function sanitizePublicImageHeaders(source: Headers): Headers {
     }
     headers.set(name, value)
   })
+  if (overrideContentType) {
+    headers.set("Content-Type", overrideContentType)
+  }
   headers.set("Cache-Control", IMMUTABLE_CACHE_CONTROL)
   headers.set("X-Content-Type-Options", "nosniff")
   headers.set("Cross-Origin-Resource-Policy", "cross-origin")

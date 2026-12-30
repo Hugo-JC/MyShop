@@ -20,7 +20,14 @@ export async function POST(
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Sessão inválida.")
   }
 
-  const { store_slug: storeSlug, folder, visibility, files } = req.validatedBody
+  const {
+    store_slug: storeSlug,
+    folder,
+    product_id: productId,
+    entity_id: entityId,
+    visibility,
+    files,
+  } = req.validatedBody
   const slugCheck = validateStoreSlug(storeSlug)
   if (!slugCheck.valid) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, slugCheck.reason)
@@ -59,6 +66,7 @@ export async function POST(
       createTigrisPresignedPutUrl({
         storeId: store.id,
         folder: folder || "products",
+        entityId: entityId || productId,
         filename: file.filename,
         mimeType: file.mime_type,
         sizeBytes: file.size_bytes,

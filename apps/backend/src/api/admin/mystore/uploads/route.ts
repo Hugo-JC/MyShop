@@ -19,6 +19,8 @@ import {
   extractTigrisKeyFromUrl,
   isKeyOwnedByStore,
   isPublicMediaFolder,
+  NESTED_MEDIA_FOLDERS,
+  sanitizeEntityId,
   sanitizePathSegment,
   uploadBufferToTigris,
 } from "../../../../lib/tigris-storage"
@@ -58,6 +60,8 @@ export async function POST(
     content_base64: contentBase64,
     store_slug: storeSlug,
     folder,
+    product_id: productId,
+    entity_id: entityId,
   } = req.validatedBody
 
   const userId = getAdminActorId(req)
@@ -99,12 +103,13 @@ export async function POST(
     throw new MedusaError(MedusaError.Types.INVALID_DATA, validated.message)
   }
 
+  const safeEntityId = sanitizeEntityId(entityId || productId)
   const objectKey = buildTigrisObjectKey({
     storeId: store.id,
     folder: safeFolder,
+    entityId: safeEntityId,
     filename,
     ext: validated.ext,
-    sizeBytes: validated.buffer.length,
   })
 
   const env = getBackendEnv()
@@ -146,12 +151,11 @@ export async function POST(
     )
   }
 
-  const safeTenant = sanitizePathSegment(store.id, 96) || "store"
-  const safeBaseName =
-    sanitizePathSegment(filename.replace(/\.[^.]+$/, ""), 64) || "asset"
-  const deterministicName = `${safeBaseName}-${validated.buffer.length}.${validated.ext}`
+  const relativeAfterMyshop = objectKey.replace(/^myshop\//, "")
+  const relSegments = relativeAfterMyshop.split("/")
+  const fileName = relSegments[relSegments.length - 1]
   const staticBaseDir = path.resolve(process.cwd(), "static", "uploads")
-  const staticDir = path.resolve(staticBaseDir, safeTenant, safeFolder)
+  const staticDir = path.resolve(staticBaseDir, ...relSegments.slice(0, -1))
   if (!staticDir.startsWith(staticBaseDir + path.sep)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -159,7 +163,7 @@ export async function POST(
     )
   }
   await fs.mkdir(staticDir, { recursive: true })
-  const localFilePath = path.resolve(staticDir, deterministicName)
+  const localFilePath = path.resolve(staticDir, fileName)
   if (!localFilePath.startsWith(staticDir + path.sep)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -169,14 +173,14 @@ export async function POST(
   await fs.writeFile(localFilePath, validated.buffer)
   const configuredBase =
     env.MEDUSA_BACKEND_URL?.replace(/\/+$/, "") || "http://localhost:9000"
-  const relativePath = `/static/uploads/${safeTenant}/${safeFolder}/${deterministicName}`
+  const relativePath = `/static/uploads/${relativeAfterMyshop}`
   const url = `${configuredBase}${relativePath}`
 
   return res.status(201).json({
     ok: true,
-    id: deterministicName,
+    id: objectKey,
     url,
-    key: `uploads/${safeTenant}/${safeFolder}/${deterministicName}`,
+    key: objectKey,
     provider: "local",
     bytes: validated.buffer.length,
   })
@@ -256,20 +260,23 @@ export async function DELETE(
   if (markerIdx >= 0 && safeTenant) {
     const relAfterStore = rawPath.slice(markerIdx + marker.length)
     const parts = relAfterStore.split("/").filter(Boolean)
+    const isValidLocalDepth =
+      parts.length === 2 ||
+      (parts.length === 3 && NESTED_MEDIA_FOLDERS.has(sanitizePathSegment(parts[0], 32)))
     if (
-      parts.length === 2 &&
+      isValidLocalDepth &&
       !relAfterStore.includes("..") &&
       !relAfterStore.includes("\\")
     ) {
       const staticBaseDir = path.resolve(process.cwd(), "static", "uploads", safeTenant)
-      const filePath = path.resolve(staticBaseDir, parts[0], parts[1])
+      const filePath = path.resolve(staticBaseDir, ...parts)
       if (filePath.startsWith(staticBaseDir + path.sep)) {
         try {
           await fs.unlink(filePath)
           return res.status(200).json({
             ok: true,
             deleted: true,
-            key: `uploads/${safeTenant}/${parts[0]}/${parts[1]}`,
+            key: `myshop/${safeTenant}/${parts.join("/")}`,
             provider: "local",
           })
         } catch {
