@@ -15,7 +15,6 @@ loadBackendEnvFile(backendDir)
 function resolveAppPort() {
   const candidates = [
     process.env.MEDUSA_DEV_PORT,
-    process.env.DEFAULT_APP_PORT,
     process.env.APP_PORT,
   ]
   for (const raw of candidates) {
@@ -24,7 +23,7 @@ function resolveAppPort() {
       return parsed
     }
   }
-  return 3000
+  return 9000
 }
 
 function resolveDatabaseTarget() {
