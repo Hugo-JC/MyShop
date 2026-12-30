@@ -9,11 +9,13 @@ import {
   buildTigrisMediaUrl,
   buildTigrisObjectKey,
   buildTigrisPublicUrl,
+  extractTigrisKeyFromUrl,
   isAllowedPresignMimeType,
   isAllowedPublicImageContentType,
   isKeyOwnedByStore,
   isPublicMediaFolder,
   normalizeTigrisEndpoint,
+  STAGING_ENTITY_SEGMENT,
 } from "../tigris-storage"
 
 test("resolveStorageConfig defaults to private Tigris bucket with backend proxy and ignores legacy B2/S3 vars", () => {
@@ -58,7 +60,7 @@ test("resolveStorageConfig defaults to private Tigris bucket with backend proxy 
 test("resolveStorageConfig supports custom proxy domain, explicit public bucket, and local dev override", () => {
   const customPrivate = resolveStorageConfig({
     TIGRIS_PRIVATE_BUCKET: "myshop-private",
-    TIGRIS_PUBLIC_URL: "https://media.myshop.ao/",
+    TIGRIS_PUBLIC_URL: "https://media.myshop.ao/media/",
     TIGRIS_ACCESS_KEY_ID: "tid_1",
     TIGRIS_SECRET_ACCESS_KEY: "tsec_1",
   })
@@ -99,19 +101,93 @@ test("Tigris endpoint, media URL modes, folder isolation, key scoping, and MIME 
   const key = buildTigrisObjectKey({
     storeId: "store_alpha",
     folder: "products",
+    entityId: "prod_123",
     filename: "../Foto Produto.png",
     ext: "webp",
+    hash: "a1b2c3d4",
   })
-  assert.ok(key.startsWith("myshop/store_alpha/products/"))
+  assert.equal(key, "myshop/store_alpha/products/prod_123/foto-produto-a1b2c3d4.webp")
   assert.equal(key.includes(".."), false)
   assert.equal(isKeyOwnedByStore(key, "store_alpha"), true)
   assert.equal(isKeyOwnedByStore(key, "store_beta"), false)
   assert.equal(isKeyOwnedByStore("myshop/store_alpha/../store_beta/a.webp", "store_alpha"), false)
 
-  // Public custom domain proxy URL
+  // New unsaved products go to staging/ until promoted
+  const stagingKey = buildTigrisObjectKey({
+    storeId: "store_alpha",
+    folder: "products",
+    filename: "imagem.png",
+    ext: "webp",
+    hash: "deadbeef",
+  })
+  assert.equal(
+    stagingKey,
+    `myshop/store_alpha/products/${STAGING_ENTITY_SEGMENT}/product-deadbeef.webp`
+  )
+
+  // Hero / brand / editorial use semantic names + short hash (4 segments)
+  assert.equal(
+    buildTigrisObjectKey({
+      storeId: "store_alpha",
+      folder: "hero",
+      filename: "image.webp",
+      ext: "webp",
+      hash: "11223344",
+    }),
+    "myshop/store_alpha/hero/hero-11223344.webp"
+  )
+  assert.equal(
+    buildTigrisObjectKey({
+      storeId: "store_alpha",
+      folder: "brand",
+      filename: "upload.png",
+      ext: "webp",
+      hash: "55667788",
+    }),
+    "myshop/store_alpha/brand/logo-55667788.webp"
+  )
+  assert.equal(
+    buildTigrisObjectKey({
+      storeId: "store_alpha",
+      folder: "themes",
+      entityId: "theme_noir",
+      filename: "banner.jpg",
+      ext: "webp",
+      hash: "99aabbcc",
+    }),
+    "myshop/store_alpha/themes/theme_noir/banner-99aabbcc.webp"
+  )
+
+  // Extraction accepts 4-segment and 5-segment (products/themes) keys only
+  assert.equal(
+    extractTigrisKeyFromUrl(`https://media.myshop.ao/${key}`),
+    key
+  )
+  assert.equal(
+    extractTigrisKeyFromUrl(`https://media.myshop.ao/${stagingKey}`),
+    stagingKey
+  )
+  assert.equal(
+    extractTigrisKeyFromUrl("/media/myshop/store_alpha/hero/hero-11223344.webp"),
+    "myshop/store_alpha/hero/hero-11223344.webp"
+  )
+  assert.equal(
+    extractTigrisKeyFromUrl("/media/myshop/store_alpha/brand/sub/logo.webp"),
+    null
+  )
+  assert.equal(
+    extractTigrisKeyFromUrl("/media/myshop/store_alpha/products/prod_1/extra/a.webp"),
+    null
+  )
+  assert.equal(
+    extractTigrisKeyFromUrl("/media/myshop/store_alpha/%2e%2e/store_beta/hero/a.webp"),
+    null
+  )
+
+  // Public custom domain proxy URL (even if caller accidentally passed trailing /media)
   assert.equal(
     buildTigrisPublicUrl({
-      publicUrl: "https://media.myshop.ao/",
+      publicUrl: "https://media.myshop.ao/media/",
       endpoint: "https://t3.storage.dev",
       bucket: "myshop-private",
       key,

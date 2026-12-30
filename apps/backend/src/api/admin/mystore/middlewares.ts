@@ -198,6 +198,8 @@ export const UploadMediaSchema = z.object({
   content_base64: z.string().min(4).max(6_500_000),
   store_slug: z.string().trim().min(2).max(64),
   folder: z.enum(["products", "brand", "hero", "editorial", "themes"]).optional(),
+  product_id: z.string().trim().min(1).max(96).optional(),
+  entity_id: z.string().trim().min(1).max(96).optional(),
 })
 export type UploadMediaSchema = z.infer<typeof UploadMediaSchema>
 
@@ -222,6 +224,8 @@ export const PresignUploadsSchema = z.strictObject({
       "documents",
     ])
     .optional(),
+  product_id: z.string().trim().min(1).max(96).optional(),
+  entity_id: z.string().trim().min(1).max(96).optional(),
   visibility: z.enum(["public", "private"]).optional(),
   files: z
     .array(

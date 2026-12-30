@@ -109,7 +109,11 @@ export function resolveStorageConfig(
       : "private"
 
   if (primaryBucket && accessKeyId && secretAccessKey) {
-    const customPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
+    const rawCustomPublicUrl = rawEnv.TIGRIS_PUBLIC_URL?.trim()?.replace(/\/+$/, "")
+    // The media-proxy Worker serves /myshop/... directly at its domain root (never /media/myshop/...).
+    const customPublicUrl = rawCustomPublicUrl
+      ? rawCustomPublicUrl.replace(/\/media$/i, "")
+      : undefined
     const backendUrl =
       rawEnv.MEDUSA_BACKEND_URL?.trim()?.replace(/\/+$/, "") ||
       (rawEnv.NODE_ENV !== "production" ? "http://localhost:9000" : "")

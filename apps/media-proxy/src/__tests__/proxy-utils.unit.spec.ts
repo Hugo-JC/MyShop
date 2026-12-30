@@ -5,6 +5,7 @@ import {
   IMMUTABLE_CACHE_CONTROL,
   isAllowedPublicImageContentType,
   normalizeTigrisEndpoint,
+  resolveSafePublicImageMimeType,
   sanitizePublicImageHeaders,
   validateProxyObjectPath,
 } from "../proxy-utils"
@@ -29,10 +30,34 @@ test("validateProxyObjectPath allows public catalog folders and blocks private f
     }
   }
 
+  const nestedProduct = validateProxyObjectPath(
+    "/myshop/store_a/products/prod_123/camisola-a1b2c3d4.webp"
+  )
+  assert.deepEqual(nestedProduct, {
+    ok: true,
+    key: "myshop/store_a/products/prod_123/camisola-a1b2c3d4.webp",
+    storeId: "store_a",
+    folder: "products",
+    entityId: "prod_123",
+    filename: "camisola-a1b2c3d4.webp",
+  })
+
+  const nestedStaging = validateProxyObjectPath(
+    "/myshop/store_a/products/staging/product-deadbeef.webp"
+  )
+  assert.equal(nestedStaging.ok, true)
+
+  const nestedTheme = validateProxyObjectPath(
+    "/myshop/store_a/themes/theme_noir/banner-11223344.webp"
+  )
+  assert.equal(nestedTheme.ok, true)
+
   assert.equal(validateProxyObjectPath("/other/store_a/products/a.webp").ok, false)
   assert.equal(validateProxyObjectPath("/myshop/store_a/../store_b/products/a.webp").ok, false)
   assert.equal(validateProxyObjectPath("/myshop/store_a/%2e%2e/store_b/a.webp").ok, false)
-  assert.equal(validateProxyObjectPath("/myshop/store_a/products/sub/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/brand/sub/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/products/prod_1/extra/a.webp").ok, false)
+  assert.equal(validateProxyObjectPath("/myshop/store_a/invoices/sub/a.pdf").ok, false)
   assert.equal(validateProxyObjectPath("/myshop/store_a/a.webp").ok, false)
 })
 
@@ -60,6 +85,17 @@ test("isAllowedPublicImageContentType allows WebP, JPEG, and PNG only", () => {
   assert.equal(isAllowedPublicImageContentType("application/pdf"), false)
   assert.equal(isAllowedPublicImageContentType("image/svg+xml"), false)
   assert.equal(isAllowedPublicImageContentType("text/html"), false)
+})
+
+test("resolveSafePublicImageMimeType recovers octet-stream raster images and blocks active/video content", () => {
+  assert.equal(resolveSafePublicImageMimeType("application/octet-stream", "hero-a1b2.webp"), "image/webp")
+  assert.equal(resolveSafePublicImageMimeType(null, "foto.jpg"), "image/jpeg")
+  assert.equal(resolveSafePublicImageMimeType("binary/octet-stream", "logo.png"), "image/png")
+  assert.equal(resolveSafePublicImageMimeType("image/jpg", "a.jpg"), "image/jpeg")
+  assert.equal(resolveSafePublicImageMimeType("application/octet-stream", "evil.svg"), null)
+  assert.equal(resolveSafePublicImageMimeType("image/svg+xml", "logo.png"), null)
+  assert.equal(resolveSafePublicImageMimeType("text/html", "hero.webp"), null)
+  assert.equal(resolveSafePublicImageMimeType("video/mp4", "clip.webp"), null)
 })
 
 test("sanitizePublicImageHeaders enforces immutable public cache and strips upstream secrets", () => {

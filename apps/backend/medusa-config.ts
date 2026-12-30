@@ -118,7 +118,7 @@ const dynamicModules: InputConfigModules = [
   },
 ]
 
-// Tigris Storage (S3-compatible, private bucket served via proxy/custom domain)
+// Tigris Storage (S3-compatible, private bucket served via Cloudflare Worker / proxy)
 if (
   storageConfig.provider === "tigris" &&
   storageConfig.configured &&
@@ -132,7 +132,7 @@ if (
     options: {
       providers: [
         {
-          resolve: "@medusajs/medusa/file-s3",
+          resolve: "./src/modules/tigris-file",
           id: "s3",
           options: {
             file_url: storageConfig.fileUrl,
@@ -140,11 +140,12 @@ if (
             secret_access_key: storageConfig.secretAccessKey,
             region: storageConfig.region,
             bucket: storageConfig.bucket,
+            private_bucket: storageConfig.privateBucket,
+            public_bucket: storageConfig.publicBucket,
             endpoint: storageConfig.endpoint,
+            proxy_mode: storageConfig.proxyMode,
             additional_client_config: {
               ...(storageConfig.forcePathStyle ? { forcePathStyle: true } : {}),
-              requestChecksumCalculation: "WHEN_REQUIRED",
-              responseChecksumValidation: "WHEN_REQUIRED",
             },
           },
         },

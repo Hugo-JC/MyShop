@@ -46,6 +46,8 @@ export interface MediaDropzoneProps {
   onChange: (nextImages: string[]) => void
   storeSlug?: string
   folder?: "products" | "brand" | "hero" | "editorial" | "themes"
+  productId?: string
+  entityId?: string
   preset?: ImageCompressionPreset
   videoUrls?: string[]
   onVideoUrlsChange?: (nextVideoUrls: string[]) => void
@@ -69,6 +71,8 @@ export const MediaDropzone = ({
   onChange,
   storeSlug,
   folder = "products",
+  productId,
+  entityId,
   preset = "product",
   videoUrls,
   onVideoUrlsChange,
@@ -136,9 +140,14 @@ export const MediaDropzone = ({
         if (response.ok) {
           return presigned.publicUrl
         }
-      } catch {
-        // Direct PUT can fail when Tigris CORS isn't configured yet or network blocks it;
-        // fall back seamlessly to server-side Tigris upload below.
+        console.warn(
+          `[MediaDropzone] Upload direto Tigris devolveu HTTP ${response.status}; a usar envio pelo servidor.`
+        )
+      } catch (err) {
+        console.warn(
+          "[MediaDropzone] Upload direto Tigris falhou (verifique CORS do bucket); a usar envio pelo servidor.",
+          err instanceof Error ? err.message : err
+        )
       }
     }
 
@@ -151,6 +160,8 @@ export const MediaDropzone = ({
         content_base64: dataUrl,
         store_slug: uploadStoreSlug,
         folder,
+        ...(productId ? { product_id: productId } : {}),
+        ...(entityId ? { entity_id: entityId } : {}),
       },
     })
     if (!res?.url) {
@@ -230,6 +241,8 @@ export const MediaDropzone = ({
           body: {
             store_slug: uploadStoreSlug,
             folder,
+            ...(productId ? { product_id: productId } : {}),
+            ...(entityId ? { entity_id: entityId } : {}),
             visibility: "public",
             files: ready.map(({ item, file }) => ({
               client_id: item.id,
@@ -245,8 +258,11 @@ export const MediaDropzone = ({
           presignRes.uploads.map((entry) => [entry.client_id, entry])
         )
       }
-    } catch {
-      // Fall back gracefully to server upload endpoint when direct presign isn't ready
+    } catch (err) {
+      console.warn(
+        "[MediaDropzone] Presign indisponivel; a usar envio pelo servidor.",
+        err instanceof Error ? err.message : err
+      )
     }
 
     const uploadedUrls: string[] = []

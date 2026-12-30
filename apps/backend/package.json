@@ -15,7 +15,8 @@
   "scripts": {
     "build": "medusa build",
     "start": "medusa start",
-    "dev": "node ./scripts/ensure-db-schema.cjs && medusa develop",
+    "dev": "node ./scripts/dev-server.cjs",
+    "dev:medusa": "node ./scripts/ensure-db-schema.cjs && medusa develop -p ${DEFAULT_APP_PORT:-3000} -H 0.0.0.0",
     "dev:raw": "medusa develop",
     "db:migrate": "medusa db:migrate",
     "search:reindex": "medusa exec ./src/scripts/reindex-search.ts",

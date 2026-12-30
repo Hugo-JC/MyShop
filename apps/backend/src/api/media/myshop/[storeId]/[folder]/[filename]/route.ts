@@ -115,6 +115,7 @@ async function handleMediaRequest(
         res.setHeader("Cache-Control", PUBLIC_CACHE_CONTROL)
         res.setHeader("X-Content-Type-Options", "nosniff")
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
+        res.setHeader("Access-Control-Allow-Origin", "*")
         res.status(304).end()
         return
       } else {

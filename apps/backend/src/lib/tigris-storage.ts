@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import crypto from "node:crypto"
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -20,11 +22,18 @@ export const DEFAULT_TIGRIS_REGION = "auto"
 export const PRESIGN_PUT_TTL_SECONDS = 300
 export const PRESIGN_GET_TTL_SECONDS = 300
 
+export const STAGING_ENTITY_SEGMENT = "staging"
+
 export const PUBLIC_MEDIA_FOLDERS = new Set([
   "products",
   "brand",
   "hero",
   "editorial",
+  "themes",
+])
+
+export const NESTED_MEDIA_FOLDERS = new Set([
+  "products",
   "themes",
 ])
 
@@ -38,6 +47,25 @@ const ALLOWED_FOLDERS = new Set([
   ...PUBLIC_MEDIA_FOLDERS,
   ...PRIVATE_ONLY_FOLDERS,
 ])
+
+export type ActiveUploadContext = {
+  storeId: string
+  folder?: string
+  entityId?: string
+}
+
+const uploadContextStorage = new AsyncLocalStorage<ActiveUploadContext>()
+
+export function runWithUploadContext<T>(
+  context: ActiveUploadContext,
+  fn: () => T
+): T {
+  return uploadContextStorage.run(context, fn)
+}
+
+export function getActiveUploadContext(): ActiveUploadContext | undefined {
+  return uploadContextStorage.getStore()
+}
 
 export const ALLOWED_PUBLIC_IMAGE_MIME_TYPES = new Set([
   "image/webp",
@@ -234,11 +262,51 @@ export function sanitizeUploadFolder(rawFolder?: string | null): string {
   return ALLOWED_FOLDERS.has(clean) ? clean : "products"
 }
 
+export function sanitizeEntityId(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== "string") return undefined
+  const clean = sanitizePathSegment(raw, 96)
+  if (!clean || clean === "." || clean === "..") return undefined
+  return clean
+}
+
+const GENERIC_ASSET_BASENAMES = new Set([
+  "asset",
+  "image",
+  "imagem",
+  "img",
+  "file",
+  "photo",
+  "foto",
+  "upload",
+  "blob",
+])
+
+function resolveSemanticBaseName(rawFilename: string, folder: string): string {
+  const withoutExt = rawFilename.replace(/\.[^.]+$/, "")
+  const safe = sanitizePathSegment(withoutExt, 64)
+  if (safe && !GENERIC_ASSET_BASENAMES.has(safe)) {
+    return safe
+  }
+  if (folder === "hero") return "hero"
+  if (folder === "brand") return "logo"
+  if (folder === "editorial") return "editorial"
+  if (folder === "themes") return "theme"
+  if (folder === "products") return "product"
+  return safe || "asset"
+}
+
+export function createShortCacheHash(length = 8): string {
+  return crypto.randomBytes(Math.ceil(length / 2)).toString("hex").slice(0, length)
+}
+
 export function buildTigrisObjectKey(input: {
   storeId: string
   folder: string
+  entityId?: string | null
   filename: string
   ext: string
+  hash?: string
+  /** @deprecated Kept for call-site compatibility; semantic + short hash is always used. */
   sizeBytes?: number
 }): string {
   const safeStoreId = sanitizePathSegment(input.storeId, 96)
@@ -249,20 +317,20 @@ export function buildTigrisObjectKey(input: {
     )
   }
   const safeFolder = sanitizeUploadFolder(input.folder)
-  const safeBase =
-    sanitizePathSegment(input.filename.replace(/\.[^.]+$/, ""), 64) || "asset"
+  const safeBase = resolveSemanticBaseName(input.filename, safeFolder)
   const safeExt = sanitizePathSegment(input.ext, 8) || "webp"
+  const rawHash = input.hash ? sanitizePathSegment(input.hash, 16) : ""
+  const shortHash = rawHash || createShortCacheHash(8)
+  const objectFilename = `${safeBase}-${shortHash}.${safeExt}`
 
-  // Deterministic key when sizeBytes is known: uploading the same filename with
-  // the exact same byte size cleanly replaces/overwrites the object in Tigris
-  // instead of creating duplicate files.
-  const hasValidSize =
-    typeof input.sizeBytes === "number" &&
-    Number.isFinite(input.sizeBytes) &&
-    input.sizeBytes > 0
-  const objectFilename = hasValidSize
-    ? `${safeBase}-${Math.trunc(input.sizeBytes!)}.${safeExt}`
-    : `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeBase}.${safeExt}`
+  if (NESTED_MEDIA_FOLDERS.has(safeFolder)) {
+    const safeEntityId =
+      sanitizeEntityId(input.entityId) ??
+      (safeFolder === "products" ? STAGING_ENTITY_SEGMENT : undefined)
+    if (safeEntityId) {
+      return `myshop/${safeStoreId}/${safeFolder}/${safeEntityId}/${objectFilename}`
+    }
+  }
 
   return `myshop/${safeStoreId}/${safeFolder}/${objectFilename}`
 }
@@ -286,13 +354,17 @@ export function buildTigrisMediaUrl(input: {
   }
 
   const customBase = normalizeTigrisPublicBaseUrl(input.publicUrl)
-  if (customBase) {
-    return `${customBase}/${encodedKey}`
-  }
-
   if (input.proxyMode === "custom-domain") {
+    const normalizedCustom = customBase?.replace(/\/media$/i, "")
+    if (normalizedCustom) {
+      return `${normalizedCustom}/${encodedKey}`
+    }
     // Fallback safely to backend proxy if custom domain was malformed
     return `/media/${encodedKey}`
+  }
+
+  if (customBase) {
+    return `${customBase}/${encodedKey}`
   }
 
   const parsed = new URL(normalizeTigrisEndpoint(input.endpoint))
@@ -318,9 +390,10 @@ export function isKeyOwnedByStore(key: string, storeId: string): boolean {
 }
 
 /**
- * Extracts a safe `myshop/<storeId>/<folder>/<filename>` object key from any
- * supported media URL (relative `/media/...`, backend proxy URL, custom domain,
- * direct Tigris bucket URL, or a raw key). Returns null for external/invalid URLs.
+ * Extracts a safe `myshop/<storeId>/<folder>/<filename>` (4 segments) or
+ * `myshop/<storeId>/<folder>/<entityId>/<filename>` (5 segments, e.g.
+ * `products/<productId>/<file>` or `themes/<themeId>/<file>`) object key
+ * from any supported media URL or raw key. Returns null for invalid/external URLs.
  */
 export function extractTigrisKeyFromUrl(
   rawUrlOrKey?: string | null
@@ -328,6 +401,7 @@ export function extractTigrisKeyFromUrl(
   if (!rawUrlOrKey || typeof rawUrlOrKey !== "string") return null
   const trimmed = rawUrlOrKey.trim()
   if (!trimmed) return null
+  if (/%2e|%2f|%5c|%00/i.test(trimmed)) return null
 
   let candidatePath = trimmed
   if (/^https?:\/\//i.test(trimmed)) {
@@ -347,7 +421,12 @@ export function extractTigrisKeyFromUrl(
     return null
   }
 
-  if (decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+  if (
+    decoded.includes("..") ||
+    decoded.includes("\\") ||
+    decoded.includes("\0") ||
+    decoded.includes("//")
+  ) {
     return null
   }
 
@@ -364,11 +443,22 @@ export function extractTigrisKeyFromUrl(
 
   const key = normalized.slice(idx)
   const parts = key.split("/")
-  if (parts.length !== 4 || parts[0] !== "myshop") return null
-  if (!parts[1] || !parts[2] || !parts[3]) return null
-  if (!ALLOWED_FOLDERS.has(sanitizePathSegment(parts[2], 32))) return null
+  if (parts[0] !== "myshop") return null
+  if (parts.some((segment) => !segment || segment === "." || segment === "..")) {
+    return null
+  }
 
-  return key
+  const folder = sanitizePathSegment(parts[2], 32)
+  if (!ALLOWED_FOLDERS.has(folder)) return null
+
+  if (parts.length === 4) {
+    return key
+  }
+  if (parts.length === 5 && NESTED_MEDIA_FOLDERS.has(folder)) {
+    return key
+  }
+
+  return null
 }
 
 export function isAllowedPresignMimeType(rawMime: string): {
@@ -450,6 +540,7 @@ export function getTigrisS3Client(): {
 export async function createTigrisPresignedPutUrl(input: {
   storeId: string
   folder: string
+  entityId?: string | null
   filename: string
   mimeType: string
   sizeBytes: number
@@ -502,9 +593,9 @@ export async function createTigrisPresignedPutUrl(input: {
   const key = buildTigrisObjectKey({
     storeId: input.storeId,
     folder: safeFolder,
+    entityId: input.entityId,
     filename: input.filename,
     ext: mimeCheck.ext,
-    sizeBytes: input.sizeBytes,
   })
 
   // Keep signed headers minimal (Content-Type only) so browser presigned PUT
@@ -602,7 +693,7 @@ export async function uploadBufferToTigris(input: {
       ContentType: input.mimeType,
       CacheControl:
         requestedVisibility === "public"
-          ? "public, max-age=86400, must-revalidate"
+          ? "public, max-age=31536000, immutable"
           : "private, no-store",
     })
   )
@@ -793,6 +884,110 @@ export async function deleteObjectFromTigris(input: {
     throw lastError
   }
   return { deleted: deletedAny, key: input.key, bucket: lastBucket }
+}
+
+/**
+ * Copies an object inside Tigris (e.g. from `products/staging/` to
+ * `products/<product_id>/` or between stores when a product is reassigned) and
+ * deletes the source key ONLY after the copy succeeds.
+ */
+export async function moveObjectInTigris(input: {
+  sourceKey: string
+  sourceStoreId: string
+  targetKey: string
+  targetStoreId: string
+}): Promise<{ moved: boolean; url: string; key: string; bucket: string } | null> {
+  if (
+    !isKeyOwnedByStore(input.sourceKey, input.sourceStoreId) ||
+    !isKeyOwnedByStore(input.targetKey, input.targetStoreId)
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Operacao de movimentacao de ficheiro fora do ambito da loja."
+    )
+  }
+
+  const { client, config } = getTigrisS3Client()
+  const buckets = resolveTigrisCandidateBuckets({
+    privateBucket: config.privateBucket,
+    publicBucket: config.publicBucket,
+    bucket: config.bucket,
+    preferPublic: config.visibility === "public",
+  })
+  if (buckets.length === 0) {
+    return null
+  }
+
+  if (input.sourceKey === input.targetKey) {
+    const primaryBucket = buckets[0]
+    return {
+      moved: false,
+      key: input.targetKey,
+      bucket: primaryBucket,
+      url: buildTigrisMediaUrl({
+        publicUrl: config.fileUrl,
+        endpoint: config.endpoint || DEFAULT_TIGRIS_ENDPOINT,
+        bucket: primaryBucket,
+        key: input.targetKey,
+        proxyMode: config.proxyMode,
+      }),
+    }
+  }
+
+  const encodedSource = input.sourceKey
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")
+
+  for (const bucket of buckets) {
+    try {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket: bucket,
+          Key: input.targetKey,
+          CopySource: `${bucket}/${encodedSource}`,
+          MetadataDirective: "COPY",
+        })
+      )
+      await client
+        .send(
+          new DeleteObjectCommand({
+            Bucket: bucket,
+            Key: input.sourceKey,
+          })
+        )
+        .catch(() => {
+          // Best-effort cleanup of source after copy succeeded
+        })
+
+      return {
+        moved: true,
+        key: input.targetKey,
+        bucket,
+        url: buildTigrisMediaUrl({
+          publicUrl: config.fileUrl,
+          endpoint: config.endpoint || DEFAULT_TIGRIS_ENDPOINT,
+          bucket,
+          key: input.targetKey,
+          proxyMode: config.proxyMode,
+        }),
+      }
+    } catch (err: unknown) {
+      const meta = err as {
+        name?: string
+        Code?: string
+        $metadata?: { httpStatusCode?: number }
+      }
+      const statusCode = meta?.$metadata?.httpStatusCode
+      const code = meta?.Code || meta?.name
+      if (statusCode === 404 || code === "NoSuchKey" || code === "NotFound") {
+        continue
+      }
+      throw err
+    }
+  }
+
+  return null
 }
 
 /**

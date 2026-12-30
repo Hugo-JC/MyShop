@@ -2,7 +2,7 @@ import { AwsClient } from "aws4fetch"
 import {
   buildTigrisObjectUrl,
   CORS_HEADERS,
-  isAllowedPublicImageContentType,
+  resolveSafePublicImageMimeType,
   sanitizePublicImageHeaders,
   validateProxyObjectPath,
 } from "./proxy-utils"
@@ -10,7 +10,8 @@ import {
 export interface Env {
   TIGRIS_ACCESS_KEY_ID: string
   TIGRIS_SECRET_ACCESS_KEY: string
-  TIGRIS_PRIVATE_BUCKET: string
+  TIGRIS_PRIVATE_BUCKET?: string
+  TIGRIS_BUCKET?: string
   TIGRIS_REGION?: string
   TIGRIS_ENDPOINT?: string
 }
@@ -26,7 +27,9 @@ function errorResponse(status: number, message: string): Response {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "cross-origin",
       "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     },
   })
 }
@@ -52,14 +55,15 @@ export default {
       })
     }
 
+    const bucket = (env.TIGRIS_PRIVATE_BUCKET || env.TIGRIS_BUCKET || "").trim()
     if (
       !env.TIGRIS_ACCESS_KEY_ID ||
       !env.TIGRIS_SECRET_ACCESS_KEY ||
-      !env.TIGRIS_PRIVATE_BUCKET
+      !bucket
     ) {
       return errorResponse(
         500,
-        "Configuracao do bucket privado Tigris incompleta no Worker."
+        "Configuracao do bucket Tigris incompleta no Worker (defina TIGRIS_PRIVATE_BUCKET ou TIGRIS_BUCKET)."
       )
     }
 
@@ -85,7 +89,7 @@ export default {
 
     const tigrisUrl = buildTigrisObjectUrl({
       endpoint: env.TIGRIS_ENDPOINT,
-      bucket: env.TIGRIS_PRIVATE_BUCKET,
+      bucket,
       key: pathCheck.key,
     })
 
@@ -133,15 +137,18 @@ export default {
       )
     }
 
-    const contentType = upstream.headers.get("Content-Type")
-    if (!isAllowedPublicImageContentType(contentType)) {
+    const safeMime = resolveSafePublicImageMimeType(
+      upstream.headers.get("Content-Type"),
+      pathCheck.filename
+    )
+    if (!safeMime) {
       return errorResponse(
         415,
         "Tipo de ficheiro bloqueado. Apenas imagens WebP, JPEG ou PNG sao permitidas."
       )
     }
 
-    const cleanHeaders = sanitizePublicImageHeaders(upstream.headers)
+    const cleanHeaders = sanitizePublicImageHeaders(upstream.headers, safeMime)
     const response = new Response(request.method === "HEAD" ? null : upstream.body, {
       status: upstream.status,
       headers: cleanHeaders,

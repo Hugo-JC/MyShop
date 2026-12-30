@@ -7,7 +7,11 @@ import {
   MedusaError,
   Modules,
 } from "@medusajs/framework/utils"
-import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  createProductsWorkflow,
+  updateProductsWorkflow,
+} from "@medusajs/medusa/core-flows"
+import { promoteProductStagingMedia } from "../../../../lib/product-media-promotion"
 import {
   dedupeImageUrls,
   pickUniqueStoreHandle,
@@ -445,6 +449,32 @@ export async function POST(
   })
 
   const created = result[0]
+  const promoted = await promoteProductStagingMedia({
+    storeId: store.id,
+    productId: created.id,
+    images,
+    thumbnail,
+  })
+  if (promoted.changed) {
+    try {
+      await updateProductsWorkflow(req.scope).run({
+        input: {
+          products: [
+            {
+              id: created.id,
+              thumbnail: promoted.thumbnail ?? undefined,
+              images: promoted.images.map((url) => ({ url })),
+            },
+          ],
+        },
+      })
+    } catch (err) {
+      console.error(
+        "[mystore/products] Failed to update product URLs after staging promotion:",
+        err instanceof Error ? err.message : err
+      )
+    }
+  }
   const { data } = await query.graph({
     entity: "product",
     fields: [
