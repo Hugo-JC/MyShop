@@ -21,7 +21,7 @@ function resolveAppPort() {
   return 9000
 }
 
-function checkPortAvailable(port, host = "0.0.0.0") {
+function checkPortAvailable(port, host = "localhost") {
   return new Promise((resolve) => {
     const probe = net.createServer()
     let settled = false
@@ -141,7 +141,7 @@ function startFullMedusaBackend(port) {
   const cliEntry = resolveMedusaCliEntry()
   const child = spawn(
     process.execPath,
-    [cliEntry, "develop", "-p", String(port), "-H", "0.0.0.0"],
+    [cliEntry, "develop", "-p", String(port), "-H", "localhost"],
     {
       cwd: backendDir,
       stdio: "inherit",
@@ -458,9 +458,9 @@ function startAdminPreviewServer(port) {
     process.exit(1)
   })
 
-  server.listen(port, "0.0.0.0", () => {
+  server.listen(port, "localhost", () => {
     console.log(
-      `[MyShop Admin Preview] DATABASE_URL not set. Serving compiled Medusa Admin (Polaris Sandbox mode) at http://0.0.0.0:${port}/app/myshop-hub`
+      `[MyShop Admin Preview] DATABASE_URL not set. Serving compiled Medusa Admin (Polaris Sandbox mode) at http://localhost:${port}/app/myshop-hub`
     )
   })
 
@@ -480,7 +480,7 @@ async function main() {
     `[MyShop Dev Server] Backend + Admin configurado para http://localhost:${port}/app (porta via ${portSource}).`
   )
 
-  const portStatus = await checkPortAvailable(port, "0.0.0.0")
+  const portStatus = await checkPortAvailable(port, "localhost")
   if (!portStatus.available) {
     if (portStatus.code === "EADDRINUSE") {
       console.error(formatPortInUseMessage(port))
