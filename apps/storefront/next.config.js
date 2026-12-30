@@ -8,6 +8,18 @@ checkEnvVariables()
 const S3_HOSTNAME = process.env.MEDUSA_CLOUD_S3_HOSTNAME
 const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
 
+// Product images are served by the backend (/media, /static). When that
+// backend runs on this machine, `next build && next start` must still be able
+// to optimise them, so local IPs are allowed whenever the backend is local.
+const BACKEND_IS_LOCAL = (() => {
+  try {
+    const host = new URL(process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000").hostname
+    return host === "localhost" || host === "127.0.0.1" || host === "::1"
+  } catch {
+    return false
+  }
+})()
+
 function buildReportOnlyCsp() {
   const backendOrigin = (() => {
     try {
@@ -116,7 +128,7 @@ const nextConfig = {
   },
   images: {
     unoptimized: false,
-    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production" || BACKEND_IS_LOCAL,
     formats: ["image/avif", "image/webp"],
     qualities: [75, 80, 82, 85],
     minimumCacheTTL: 3600,
