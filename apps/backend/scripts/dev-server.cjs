@@ -13,17 +13,57 @@ const adminIndexHtml = path.join(adminDistDir, "index.html")
 loadBackendEnvFile(backendDir)
 
 function resolveAppPort() {
-  const candidates = [
-    process.env.MEDUSA_DEV_PORT,
-    process.env.APP_PORT,
-  ]
-  for (const raw of candidates) {
-    const parsed = Number.parseInt(String(raw || "").trim(), 10)
-    if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) {
-      return parsed
-    }
+  const raw = process.env.MEDUSA_DEV_PORT
+  const parsed = Number.parseInt(String(raw || "").trim(), 10)
+  if (Number.isFinite(parsed) && parsed > 0 && parsed < 65536) {
+    return parsed
   }
   return 9000
+}
+
+function checkPortAvailable(port, host = "0.0.0.0") {
+  return new Promise((resolve) => {
+    const probe = net.createServer()
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+
+    probe.once("error", (err) => {
+      const code = err && typeof err === "object" ? err.code : undefined
+      finish({ available: false, code: code || "UNKNOWN", error: err })
+    })
+
+    probe.once("listening", () => {
+      probe.close(() => finish({ available: true }))
+    })
+
+    probe.listen({ port, host, exclusive: true })
+  })
+}
+
+function formatPortInUseMessage(port) {
+  const lines = [
+    `[MyShop Dev Server] A porta ${port} ja esta em uso por outro processo.`,
+    `[MyShop Dev Server] Encerre o processo antigo antes de iniciar novamente para evitar loop de "Creating server" / EADDRINUSE:`,
+  ]
+  if (process.platform === "win32") {
+    lines.push(
+      `  PowerShell: netstat -ano | findstr :${port}`,
+      `  Depois:     taskkill /PID <PID> /F /T`
+    )
+  } else {
+    lines.push(
+      `  Terminal:   lsof -i :${port}`,
+      `  Depois:     kill -9 <PID>`
+    )
+  }
+  lines.push(
+    `[MyShop Dev Server] Ou defina MEDUSA_DEV_PORT=<outra_porta> para rodar noutra porta.`
+  )
+  return lines.join("\n")
 }
 
 function resolveDatabaseTarget() {
@@ -109,13 +149,27 @@ function startFullMedusaBackend(port) {
     }
   )
 
-  const forwardSignal = (signal) => {
-    if (!child.killed) {
-      child.kill(signal)
+  let isShuttingDown = false
+  const shutdown = (signal) => {
+    if (isShuttingDown) return
+    isShuttingDown = true
+    if (child.pid && !child.killed) {
+      if (process.platform === "win32") {
+        // Kill full process tree on Windows so forked `medusa start` does not stay bound to the port.
+        try {
+          spawnSync("taskkill", ["/PID", String(child.pid), "/F", "/T"], {
+            stdio: "ignore",
+          })
+        } catch {
+          child.kill(signal)
+        }
+      } else {
+        child.kill(signal)
+      }
     }
   }
-  process.on("SIGINT", () => forwardSignal("SIGINT"))
-  process.on("SIGTERM", () => forwardSignal("SIGTERM"))
+  process.on("SIGINT", () => shutdown("SIGINT"))
+  process.on("SIGTERM", () => shutdown("SIGTERM"))
   child.on("exit", (code) => {
     process.exit(typeof code === "number" ? code : 0)
   })
@@ -395,6 +449,15 @@ function startAdminPreviewServer(port) {
     res.end()
   })
 
+  server.on("error", (err) => {
+    if (err && typeof err === "object" && err.code === "EADDRINUSE") {
+      console.error(formatPortInUseMessage(port))
+    } else {
+      console.error("[MyShop Admin Preview] Server error:", err)
+    }
+    process.exit(1)
+  })
+
   server.listen(port, "0.0.0.0", () => {
     console.log(
       `[MyShop Admin Preview] DATABASE_URL not set. Serving compiled Medusa Admin (Polaris Sandbox mode) at http://0.0.0.0:${port}/app/myshop-hub`
@@ -410,6 +473,26 @@ function startAdminPreviewServer(port) {
 
 async function main() {
   const port = resolveAppPort()
+  const portSource = process.env.MEDUSA_DEV_PORT?.trim()
+    ? "MEDUSA_DEV_PORT"
+    : "padrao"
+  console.log(
+    `[MyShop Dev Server] Backend + Admin configurado para http://localhost:${port}/app (porta via ${portSource}).`
+  )
+
+  const portStatus = await checkPortAvailable(port, "0.0.0.0")
+  if (!portStatus.available) {
+    if (portStatus.code === "EADDRINUSE") {
+      console.error(formatPortInUseMessage(port))
+    } else {
+      console.error(
+        `[MyShop Dev Server] Nao foi possivel reservar a porta ${port} (${portStatus.code}).`,
+        portStatus.error
+      )
+    }
+    process.exit(1)
+  }
+
   const dbTarget = resolveDatabaseTarget()
   if (dbTarget) {
     const reachable = await checkTcpReachable(dbTarget.host, dbTarget.port)
