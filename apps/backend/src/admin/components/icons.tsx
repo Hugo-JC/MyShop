@@ -25,6 +25,14 @@ import {
   ArrowUpDownIcon,
   ArrowUpRight01Icon,
   BankIcon,
+  Briefcase01Icon,
+  CheckmarkBadge01Icon,
+  FootballIcon,
+  LaptopIcon,
+  PerfumeIcon,
+  Restaurant01Icon,
+  Sofa01Icon,
+  TShirtIcon,
   CableIcon,
   Calendar03Icon,
   Cancel01Icon,
@@ -301,3 +309,11 @@ export const Gem = make(DiamondIcon, "Gem")
 export const ImageOff = make(ImageNotFound01Icon, "ImageOff")
 export const Pipette = make(ColorPickerIcon, "Pipette")
 export const Cursor = make(CursorPointer01Icon, "Cursor")
+export const Shirt = make(TShirtIcon, "Shirt")
+export const Laptop = make(LaptopIcon, "Laptop")
+export const Perfume = make(PerfumeIcon, "Perfume")
+export const Utensils = make(Restaurant01Icon, "Utensils")
+export const Sofa = make(Sofa01Icon, "Sofa")
+export const Football = make(FootballIcon, "Football")
+export const Briefcase = make(Briefcase01Icon, "Briefcase")
+export const BadgeCheck = make(CheckmarkBadge01Icon, "BadgeCheck")
