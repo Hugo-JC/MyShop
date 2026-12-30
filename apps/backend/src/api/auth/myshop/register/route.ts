@@ -70,7 +70,7 @@ export async function POST(
 
   const authInput: AuthenticationInput = {
     url: req.url,
-    headers: req.headers,
+    headers: req.headers as Record<string, string>,
     query: req.query as Record<string, string>,
     body: { email, password },
     protocol: req.protocol,

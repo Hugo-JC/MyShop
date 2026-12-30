@@ -34,6 +34,8 @@ import MyshopModuleService from "../modules/myshop/service"
 import { WISHLIST_MODULE } from "../modules/wishlist"
 import WishlistModuleService from "../modules/wishlist/service"
 
+import { deleteOrphanStoreData, findOrphanStoreData } from "../lib/orphan-store-data-runner"
+
 export type DeleteMyshopStoreInput = {
   store_id: string
 }
@@ -602,7 +604,18 @@ export const deleteStoreCatalogStep = createStep(
       // Product module may not be registered in minimal test containers
     }
 
+    // Sweep anything older versions left behind: rows stamped with stores that
+    // no longer exist, unused unstamped taxonomies and unlinked inventory items.
+    let orphansRemoved = 0
+    try {
+      const swept = await deleteOrphanStoreData(container, await findOrphanStoreData(container))
+      orphansRemoved = Object.values(swept).reduce((n, ids) => n + ids.length, 0)
+    } catch {
+      // Best-effort: the store itself is already gone
+    }
+
     return new StepResponse({
+      orphans_removed: orphansRemoved,
       deleted_products: deletedProducts,
       deleted_product_tags: deletedTags,
       deleted_product_types: deletedTypes,
