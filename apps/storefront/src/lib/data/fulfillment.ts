@@ -9,10 +9,6 @@ export const listCartShippingMethods = async (cartId: string) => {
     ...(await getAuthHeaders()),
   }
 
-  const next = {
-    ...(await getCacheOptions("fulfillment")),
-  }
-
   return sdk.client
     .fetch<HttpTypes.StoreShippingOptionListResponse>(
       `/store/shipping-options`,
@@ -22,8 +18,8 @@ export const listCartShippingMethods = async (cartId: string) => {
           cart_id: cartId,
         },
         headers,
-        next,
-        cache: "force-cache",
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       }
     )
     .then(({ shipping_options }) => shipping_options)
@@ -59,6 +55,8 @@ export const calculatePriceForShippingOption = async (
         body,
         headers,
         next,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       }
     )
     .then(({ shipping_option }) => shipping_option)

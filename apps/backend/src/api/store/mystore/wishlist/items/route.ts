@@ -56,7 +56,11 @@ export async function POST(
       sales_channel_id: owner.salesChannelId,
       product_id,
       variant_id: variant_id ?? null,
-      metadata: metadata ?? null,
+      metadata: {
+        ...(metadata ?? {}),
+        store_id: owner.storeId,
+        ...(owner.storeSlug ? { store_slug: owner.storeSlug } : {}),
+      },
     },
   })
 

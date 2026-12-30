@@ -23,6 +23,40 @@ if (typeof process.loadEnvFile === "function") {
 const env = getBackendEnv()
 const storageConfig = resolveStorageConfig(toEnvStringRecord(env))
 
+function resolveDatabaseDriverOptions(databaseUrl?: string) {
+  if (!databaseUrl) {
+    return undefined
+  }
+  try {
+    const parsed = new URL(databaseUrl)
+    const hostname = parsed.hostname.toLowerCase()
+    const sslmode = parsed.searchParams.get("sslmode")?.toLowerCase()
+    if (sslmode === "disable") {
+      return undefined
+    }
+    const isNeon = hostname.endsWith(".neon.tech")
+    if (isNeon || sslmode === "verify-full" || sslmode === "verify-ca") {
+      return {
+        connection: {
+          ssl: { rejectUnauthorized: true },
+        },
+      }
+    }
+    if (sslmode && sslmode !== "disable") {
+      return {
+        connection: {
+          ssl: { rejectUnauthorized: false },
+        },
+      }
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+const databaseDriverOptions = resolveDatabaseDriverOptions(env.DATABASE_URL)
+
 // Brand assets for the Admin SPA live in `apps/backend/public`, so Vite serves
 // them under the admin base path (`/app/myshop-icon-dark.svg`) and copies them
 // into the admin build output.
@@ -293,6 +327,7 @@ module.exports = defineConfig({
   },
   projectConfig: {
     databaseUrl: env.DATABASE_URL,
+    ...(databaseDriverOptions ? { databaseDriverOptions } : {}),
     redisUrl: redisSupportsLua ? env.REDIS_URL : undefined,
     http: {
       storeCors: env.STORE_CORS,

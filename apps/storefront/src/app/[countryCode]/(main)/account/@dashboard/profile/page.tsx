@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 
+import ProfileAvatar from "@modules/account/components/profile-avatar"
 import ProfilePhone from "@modules/account//components/profile-phone"
 import ProfileBillingAddress from "@modules/account/components/profile-billing-address"
 import ProfileEmail from "@modules/account/components/profile-email"
@@ -32,6 +33,8 @@ export default async function Profile() {
         </p>
       </div>
       <div className="flex flex-col gap-y-8 w-full">
+        <ProfileAvatar customer={customer} />
+        <Divider />
         <ProfileName customer={customer} />
         <Divider />
         <ProfileEmail customer={customer} />

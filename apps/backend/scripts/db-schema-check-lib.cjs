@@ -122,7 +122,18 @@ function shouldUseSsl(databaseUrl) {
   if (!databaseUrl) return false
   try {
     const parsed = new URL(databaseUrl)
+    const hostname = parsed.hostname.toLowerCase()
     const sslmode = parsed.searchParams.get("sslmode")?.toLowerCase()
+    if (sslmode === "disable") {
+      return false
+    }
+    if (
+      hostname.endsWith(".neon.tech") ||
+      sslmode === "verify-full" ||
+      sslmode === "verify-ca"
+    ) {
+      return { rejectUnauthorized: true }
+    }
     if (sslmode && sslmode !== "disable") {
       return { rejectUnauthorized: false }
     }

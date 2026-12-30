@@ -21,6 +21,7 @@ const EnvSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   DATABASE_URL: z.string().trim().min(1).optional(),
+  DIRECT_DATABASE_URL: z.string().trim().min(1).optional(),
   REDIS_URL: z.string().trim().optional(),
   EVENTS_REDIS_URL: z.string().trim().optional(),
   WE_REDIS_URL: z.string().trim().optional(),
@@ -71,6 +72,7 @@ const EnvSchema = z.object({
     ),
   STOREFRONT_URL: z.string().trim().default("http://localhost:3000"),
   COOKIE_SAME_SITE: z.enum(["auto", "none", "lax"]).default("auto"),
+  COOKIE_DOMAIN: z.string().trim().optional(),
 
   // AppyPay Angola (Multicaixa Express GPO & Pagamento por Referência)
   APPYPAY_AUTH_URL: z

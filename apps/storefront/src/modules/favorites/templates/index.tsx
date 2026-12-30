@@ -15,6 +15,32 @@ import { ArrowRight, Heart } from "@medusajs/icons"
 import { ProductCard } from "@modules/common/components/ui"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence, motion } from "framer-motion"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { normalizeTenantSlug } from "@lib/tenant"
+
+type GlobalWishlistItem = {
+  id: string
+  product_id: string
+  store_id?: string | null
+  store_name?: string | null
+  store_slug?: string | null
+  product: {
+    id: string
+    title: string
+    handle: string
+    thumbnail: string | null
+    subtitle: string | null
+  } | null
+}
+
+type GlobalWishlistResponse = {
+  wishlist?: {
+    owner_type?: "customer" | "guest" | "none"
+    scope?: "store" | "all"
+    items?: GlobalWishlistItem[]
+  }
+}
 
 export default function FavoritesTemplate({
   region,
@@ -24,6 +50,8 @@ export default function FavoritesTemplate({
   salesChannelId: string | null
 }) {
   const { favoriteIds, hydrated } = useWishlistIds()
+  const params = useParams() as { countryCode?: string }
+  const countryCode = params?.countryCode || "ao"
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["favorites", region.id, salesChannelId, favoriteIds],
@@ -40,6 +68,32 @@ export default function FavoritesTemplate({
       return fetched ?? []
     },
   })
+
+  const { data: globalItems = [] } = useQuery({
+    queryKey: ["favorites-global"],
+    enabled: hydrated,
+    queryFn: async () => {
+      const res = await fetch("/api/mystore/wishlist?scope=all", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      })
+      if (!res.ok) return []
+      const data = (await res.json()) as GlobalWishlistResponse
+      if (data.wishlist?.owner_type !== "customer") {
+        return []
+      }
+      return Array.isArray(data.wishlist.items) ? data.wishlist.items : []
+    },
+  })
+
+  const currentProductIds = new Set(products.map((p) => p.id))
+  const otherStoreItems = globalItems.filter(
+    (item) =>
+      item.product &&
+      !currentProductIds.has(item.product_id) &&
+      !favoriteIds.includes(item.product_id)
+  )
 
   return (
     <div className="content-container py-10 small:py-14 min-h-[60vh]">
@@ -72,7 +126,8 @@ export default function FavoritesTemplate({
 
       {!hydrated || (favoriteIds.length > 0 && isLoading) ? (
         <ProductGridSkeleton count={Math.min(Math.max(favoriteIds.length, 3), 6)} columns={3} />
-      ) : favoriteIds.length === 0 || products.length === 0 ? (
+      ) : (favoriteIds.length === 0 || products.length === 0) &&
+        otherStoreItems.length === 0 ? (
         <div
           data-testid="favorites-empty-state"
           className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] py-16 px-6 flex flex-col items-center text-center gap-4 max-w-lg mx-auto"
@@ -189,6 +244,83 @@ export default function FavoritesTemplate({
             })}
           </AnimatePresence>
         </ul>
+      )}
+
+      {otherStoreItems.length > 0 && (
+        <section
+          className="mt-14 pt-8 border-t border-[var(--ms-border-subtle)]"
+          data-testid="favorites-other-stores"
+        >
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--ms-fg-primary)]">
+              Guardados noutras lojas
+            </h2>
+            <p className="text-sm text-[var(--ms-fg-muted)] mt-1">
+              Favoritos sincronizados com a sua conta em todas as lojas MyShop.
+            </p>
+          </div>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6">
+            {otherStoreItems.map((item) => {
+              const product = item.product!
+              const safeSlug = item.store_slug
+                ? normalizeTenantSlug(item.store_slug)
+                : null
+              const storeLabel = item.store_name || safeSlug || "Outra loja"
+              const productHref = safeSlug
+                ? `/${safeSlug}/${countryCode}/products/${product.handle}`
+                : `/${countryCode}/products/${product.handle}`
+
+              return (
+                <li key={item.id} className="group block h-full">
+                  <article className="h-full">
+                    <ProductCard>
+                      <Link
+                        href={productHref}
+                        className="relative z-0 block aspect-[4/5] w-full overflow-hidden rounded-[var(--ms-radius)] bg-[var(--ms-bg-subtle)] group-hover:bg-[#ECECEE] transition-colors duration-300"
+                      >
+                        {product.thumbnail ? (
+                          <SmartImage
+                            src={product.thumbnail}
+                            alt={product.title}
+                            fill
+                            sizes="(max-width: 768px) 90vw, 33vw"
+                            className="object-contain p-4 sm:p-5 transition-transform duration-300 group-hover:scale-[1.04]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[var(--ms-fg-muted)]">
+                            <PlaceholderImage size={24} />
+                          </div>
+                        )}
+                      </Link>
+                      <div className="flex flex-col gap-1 pt-4 px-1.5 pb-1">
+                        <span className="text-[11px] text-[var(--ms-fg-muted)] truncate">
+                          <span className="font-semibold text-[var(--ms-fg-primary)]">
+                            {storeLabel}
+                          </span>
+                          {safeSlug ? ` · @${safeSlug}` : ""}
+                        </span>
+                        <Link
+                          href={productHref}
+                          className="text-[15px] font-semibold tracking-[-0.015em] text-zinc-800 group-hover:text-[var(--ms-fg-primary)] leading-snug truncate"
+                        >
+                          {product.title}
+                        </Link>
+                        <Link
+                          href={productHref}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ms-accent)] hover:underline mt-1"
+                        >
+                          <span>Ver na loja</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
+                    </ProductCard>
+                  </article>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
     </div>
   )

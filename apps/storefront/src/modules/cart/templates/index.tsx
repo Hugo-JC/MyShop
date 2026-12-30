@@ -1,6 +1,7 @@
 import ItemsTemplate from "./items"
 import Summary from "./summary"
 import EmptyCartMessage from "../components/empty-cart-message"
+import OtherStoreCarts from "../components/other-store-carts"
 import SignInPrompt from "../components/sign-in-prompt"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
@@ -43,6 +44,7 @@ const CartTemplate = ({
             <EmptyCartMessage />
           </div>
         )}
+        <OtherStoreCarts currentCartId={cart?.id} />
       </div>
     </div>
   )

@@ -5,8 +5,8 @@ import compareAddresses from "@lib/util/compare-addresses"
 import { CheckCircleSolid } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Heading, Text } from "@modules/common/components/ui"
-import Spinner from "@modules/common/icons/spinner"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useActionState } from "react"
 import BillingAddress from "../billing_address"
@@ -47,7 +47,7 @@ const Addresses = ({
           className="flex flex-row text-3xl-regular gap-x-2 items-baseline"
         >
           Shipping Address
-          {!isOpen && <CheckCircleSolid />}
+          {!isOpen && Boolean(cart?.shipping_address) && <CheckCircleSolid />}
         </Heading>
         {!isOpen && cart?.shipping_address && (
           <Text>
@@ -64,6 +64,20 @@ const Addresses = ({
       {isOpen ? (
         <form action={formAction}>
           <div className="pb-8">
+            {!customer && (
+              <div className="mb-6 pb-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 text-small-regular text-ui-fg-muted">
+                <span>
+                  Pode finalizar a compra sem conta. Criar ou entrar na conta
+                  ajuda a guardar pedidos, favoritos e avaliações.
+                </span>
+                <LocalizedClientLink
+                  href="/account"
+                  className="text-ui-fg-interactive hover:underline font-medium whitespace-nowrap"
+                >
+                  Entrar / Criar conta
+                </LocalizedClientLink>
+              </div>
+            )}
             <ShippingAddress
               customer={customer}
               checked={sameAsBilling}
@@ -169,8 +183,15 @@ const Addresses = ({
                 </div>
               </div>
             ) : (
-              <div>
-                <Spinner />
+              <div className="text-ui-fg-muted flex flex-col gap-2">
+                <span>Nenhum endereço de entrega definido ainda.</span>
+                <button
+                  type="button"
+                  onClick={handleEdit}
+                  className="self-start text-ui-fg-interactive hover:underline font-medium"
+                >
+                  Adicionar endereço
+                </button>
               </div>
             )}
           </div>

@@ -82,9 +82,45 @@ export async function isHttpsContext(): Promise<boolean> {
   )
 }
 
+export async function resolveCookieDomain(): Promise<string | undefined> {
+  let host = ""
+  try {
+    const reqHeaders = await nextHeaders()
+    const rawHost =
+      reqHeaders.get("x-forwarded-host") || reqHeaders.get("host") || ""
+    host = rawHost.split(",")[0]?.trim().toLowerCase().split(":")[0] || ""
+  } catch {
+    return undefined
+  }
+
+  if (!host || host === "localhost" || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[")) {
+    return undefined
+  }
+
+  const configured = process.env.COOKIE_DOMAIN?.trim().toLowerCase()
+  if (configured) {
+    if (!/^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(configured)) {
+      return undefined
+    }
+    const bare = configured.startsWith(".") ? configured.slice(1) : configured
+    if (host === bare || host.endsWith(`.${bare}`)) {
+      return `.${bare}`
+    }
+    return undefined
+  }
+
+  // Enable cross-subdomain SSO out of the box for *.localhost in local dev.
+  if (host.endsWith(".localhost")) {
+    return ".localhost"
+  }
+
+  return undefined
+}
+
 export async function getCookieSecurityOptions(overrides?: {
   httpOnly?: boolean
   maxAge?: number
+  crossSubdomain?: boolean
 }) {
   const isHttps = await isHttpsContext()
   const configuredSameSite = process.env.COOKIE_SAME_SITE
@@ -103,12 +139,17 @@ export async function getCookieSecurityOptions(overrides?: {
         : "lax"
 
   const secure = sameSite === "none" ? true : isHttps
+  const domain =
+    overrides?.crossSubdomain === false
+      ? undefined
+      : await resolveCookieDomain()
 
   return {
     path: "/",
     httpOnly: overrides?.httpOnly ?? true,
     sameSite,
     secure,
+    ...(domain ? { domain } : {}),
     ...(secure && sameSite === "none" ? { partitioned: true } : {}),
     ...(overrides?.maxAge !== undefined ? { maxAge: overrides.maxAge } : {}),
   }
@@ -205,15 +246,29 @@ export const setAuthToken = async (token: string) => {
   const opts = await getCookieSecurityOptions({
     httpOnly: true,
     maxAge: 60 * 60 * 24 * 7,
+    crossSubdomain: true,
   })
   cookies.set("_mystore_jwt", token, opts)
 }
 
 export const removeAuthToken = async () => {
   const cookies = await nextCookies()
-  const opts = await getCookieSecurityOptions({ httpOnly: true, maxAge: -1 })
-  cookies.set("_mystore_jwt", "", opts)
-  cookies.set("_medusa_jwt", "", opts)
+  const sharedOpts = await getCookieSecurityOptions({
+    httpOnly: true,
+    maxAge: -1,
+    crossSubdomain: true,
+  })
+  const hostOpts = await getCookieSecurityOptions({
+    httpOnly: true,
+    maxAge: -1,
+    crossSubdomain: false,
+  })
+  cookies.set("_mystore_jwt", "", sharedOpts)
+  cookies.set("_medusa_jwt", "", sharedOpts)
+  if (sharedOpts.domain) {
+    cookies.set("_mystore_jwt", "", hostOpts)
+    cookies.set("_medusa_jwt", "", hostOpts)
+  }
 }
 
 export type PendingCustomer = {

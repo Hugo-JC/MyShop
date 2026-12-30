@@ -122,6 +122,15 @@ export const storeMystoreMiddlewares: MiddlewareRoute[] = [
     middlewares: [authenticate("customer", ["session", "bearer"])],
   },
   {
+    matcher: "/store/mystore/carts",
+    method: "GET",
+    middlewares: [
+      authenticate("customer", ["session", "bearer"], {
+        allowUnauthenticated: true,
+      }),
+    ],
+  },
+  {
     matcher: "/store/customers/me/wishlist",
     method: "POST",
     middlewares: [validateAndTransformBody(AddWishlistItemSchema)],

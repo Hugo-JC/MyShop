@@ -14,6 +14,8 @@ import {
 } from "./cache"
 import { hashGuestToken, readVerifiedGuestId } from "./security"
 import { TenantScopedRequest } from "./tenant-guard"
+import { MYSHOP_MODULE } from "../modules/myshop"
+import MyshopModuleService from "../modules/myshop/service"
 import { WISHLIST_MODULE } from "../modules/wishlist"
 import WishlistModuleService from "../modules/wishlist/service"
 
@@ -34,6 +36,9 @@ export type HydratedWishlistItem = {
   product_id: string
   variant_id: string | null
   metadata: Record<string, unknown> | null
+  store_id?: string | null
+  store_name?: string | null
+  store_slug?: string | null
   product: WishlistProductSummary | null
 }
 
@@ -41,6 +46,7 @@ export type HydratedWishlistPayload = {
   wishlist_id: string | null
   store_id: string | null
   owner_type: "customer" | "guest" | "none"
+  scope?: "store" | "all"
   product_ids: string[]
   items: HydratedWishlistItem[]
   count: number
@@ -362,6 +368,7 @@ export async function readHydratedWishlist(
     wishlist_id: wishlistId,
     store_id: storeId,
     owner_type: ownerType,
+    scope: "store",
     product_ids: Array.from(new Set(hydratedItems.map((i) => i.product_id))),
     items: hydratedItems,
     count: hydratedItems.length,
@@ -369,4 +376,132 @@ export async function readHydratedWishlist(
 
   await setCachedJson(cacheKey, payload, HYDRATED_WISHLIST_TTL_SECONDS)
   return payload
+}
+
+export async function readGlobalCustomerWishlist(
+  req: MedusaRequest,
+  customerId: string
+): Promise<HydratedWishlistPayload> {
+  const wishlistService =
+    req.scope.resolve<WishlistModuleService>(WISHLIST_MODULE)
+  const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
+
+  const lists = await wishlistService.listWishlists(
+    { customer_id: customerId },
+    {
+      select: ["id", "store_id", "sales_channel_id"],
+      take: 50,
+    }
+  )
+
+  if (lists.length === 0) {
+    return {
+      wishlist_id: null,
+      store_id: null,
+      owner_type: "customer",
+      scope: "all",
+      product_ids: [],
+      items: [],
+      count: 0,
+    }
+  }
+
+  const listById = new Map(lists.map((l) => [l.id, l]))
+  const wishlistIds = lists.map((l) => l.id)
+  const storeIds = Array.from(
+    new Set(
+      lists
+        .map((l) => l.store_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    )
+  )
+
+  const storeMap = new Map<string, { name: string; slug: string }>()
+  if (storeIds.length > 0) {
+    const stores = await myshopService.listMyshopStores(
+      { id: storeIds },
+      { select: ["id", "name", "slug"], take: 50 }
+    )
+    for (const store of stores) {
+      storeMap.set(store.id, { name: store.name, slug: store.slug })
+    }
+  }
+
+  const items = await wishlistService.listWishlistItems({
+    wishlist_id: wishlistIds,
+  })
+
+  if (items.length === 0) {
+    return {
+      wishlist_id: lists[0].id,
+      store_id: null,
+      owner_type: "customer",
+      scope: "all",
+      product_ids: [],
+      items: [],
+      count: 0,
+    }
+  }
+
+  const uniqueProductIds = Array.from(
+    new Set(items.map((item) => item.product_id))
+  )
+
+  const productMap = new Map<string, WishlistProductSummary>()
+  if (uniqueProductIds.length > 0) {
+    const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+    const { data: products } = await query.graph({
+      entity: "product",
+      fields: ["id", "title", "handle", "thumbnail", "subtitle"],
+      filters: { id: uniqueProductIds },
+    })
+
+    for (const prod of (products ?? []) as WishlistProductSummary[]) {
+      productMap.set(prod.id, {
+        id: prod.id,
+        title: prod.title,
+        handle: prod.handle,
+        thumbnail: prod.thumbnail ?? null,
+        subtitle: prod.subtitle ?? null,
+      })
+    }
+  }
+
+  const seenKeys = new Set<string>()
+  const hydratedItems: HydratedWishlistItem[] = []
+  for (const item of items) {
+    const parentList = listById.get(item.wishlist_id)
+    const itemStoreId = parentList?.store_id ?? null
+    const dedupeKey = `${itemStoreId ?? "global"}:${item.product_id}`
+    if (seenKeys.has(dedupeKey)) {
+      continue
+    }
+    seenKeys.add(dedupeKey)
+
+    const storeMeta = itemStoreId ? storeMap.get(itemStoreId) : undefined
+    const rawMeta = (item.metadata as Record<string, unknown> | null) ?? null
+    const fallbackSlug =
+      typeof rawMeta?.store_slug === "string" ? rawMeta.store_slug : null
+
+    hydratedItems.push({
+      id: item.id,
+      product_id: item.product_id,
+      variant_id: item.variant_id ?? null,
+      metadata: rawMeta,
+      store_id: itemStoreId,
+      store_name: storeMeta?.name ?? null,
+      store_slug: storeMeta?.slug ?? fallbackSlug,
+      product: productMap.get(item.product_id) ?? null,
+    })
+  }
+
+  return {
+    wishlist_id: lists[0].id,
+    store_id: null,
+    owner_type: "customer",
+    scope: "all",
+    product_ids: Array.from(new Set(hydratedItems.map((i) => i.product_id))),
+    items: hydratedItems,
+    count: hydratedItems.length,
+  }
 }

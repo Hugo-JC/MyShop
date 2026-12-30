@@ -61,13 +61,16 @@ function resolveMedusaCliEntry() {
   return null
 }
 
-function runMedusaDbMigrate() {
+function runMedusaDbMigrate(migrationUrl) {
+  const migrateEnv = migrationUrl
+    ? { ...process.env, DATABASE_URL: migrationUrl }
+    : process.env
   const cliEntry = resolveMedusaCliEntry()
   if (cliEntry) {
     const res = spawnSync(process.execPath, [cliEntry, "db:migrate"], {
       cwd: backendDir,
       stdio: "inherit",
-      env: process.env,
+      env: migrateEnv,
     })
     return typeof res.status === "number" ? res.status : 1
   }
@@ -78,7 +81,7 @@ function runMedusaDbMigrate() {
     {
       cwd: backendDir,
       stdio: "inherit",
-      env: process.env,
+      env: migrateEnv,
       shell: process.platform === "win32",
     }
   )
@@ -148,7 +151,8 @@ async function findBrokenSearchIndexes(client) {
 async function main() {
   loadBackendEnvFile(backendDir)
 
-  const databaseUrl = process.env.DATABASE_URL?.trim()
+  const databaseUrl =
+    process.env.DIRECT_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim()
   if (!databaseUrl) {
     return 0
   }
@@ -219,7 +223,7 @@ async function main() {
     )
     console.log('[MyShop DB Guard] Running "medusa db:migrate" automatically...')
 
-    const migrateExit = runMedusaDbMigrate()
+    const migrateExit = runMedusaDbMigrate(databaseUrl)
     if (migrateExit !== 0) {
       console.error(
         `[MyShop DB Guard] "medusa db:migrate" failed with exit code ${migrateExit}. Fix the database issue before starting the backend.`

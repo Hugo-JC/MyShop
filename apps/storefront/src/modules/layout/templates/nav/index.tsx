@@ -11,10 +11,11 @@ import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MyShopLogo from "@modules/common/components/myshop-logo"
 import CartButton from "@modules/layout/components/cart-button"
+import NavAccountChip from "@modules/layout/components/nav-account-chip"
 import Search from "@modules/layout/components/search"
 import SideMenu from "@modules/layout/components/side-menu"
 import WishlistNavLink from "@modules/layout/components/wishlist-nav-link"
-import { ShoppingBag, User } from "lucide-react"
+import { ShoppingBag } from "lucide-react"
 
 export default async function Nav({
   tenantTheme,
@@ -89,14 +90,7 @@ export default async function Nav({
             {settings.header.show_search && <Search />}
             <WishlistNavLink />
             <div className="hidden small:flex items-center h-full">
-              <LocalizedClientLink
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ms-fg-primary)] hover:opacity-75 transition-opacity whitespace-nowrap px-1.5 py-1 rounded-md"
-                href="/account"
-                data-testid="nav-account-link"
-              >
-                <User className="w-[18px] h-[18px]" strokeWidth={1.85} />
-                <span>Conta</span>
-              </LocalizedClientLink>
+              <NavAccountChip />
             </div>
             <Suspense
               fallback={

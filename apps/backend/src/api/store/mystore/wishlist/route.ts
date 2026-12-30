@@ -3,6 +3,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { normalizeSafeHost } from "../../../../lib/security"
 import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 import {
+  readGlobalCustomerWishlist,
   readHydratedWishlist,
   resolveWishlistOwner,
 } from "../../../../lib/wishlist-helper"
@@ -10,6 +11,17 @@ import { MYSHOP_MODULE } from "../../../../modules/myshop"
 import MyshopModuleService from "../../../../modules/myshop/service"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
+  const scopeParam =
+    typeof req.query?.scope === "string"
+      ? req.query.scope.trim().toLowerCase()
+      : "store"
+  const owner = resolveWishlistOwner(req)
+
+  if (scopeParam === "all" && owner.customerId) {
+    const wishlist = await readGlobalCustomerWishlist(req, owner.customerId)
+    return res.status(200).json({ wishlist })
+  }
+
   const myshopService = req.scope.resolve<MyshopModuleService>(MYSHOP_MODULE)
   const headerTenant = (
     req.headers["x-myshop-tenant"] || req.headers["x-mystore-tenant"]
@@ -32,7 +44,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const tenant = resolved.store
-  const owner = resolveWishlistOwner(req)
   const wishlist = await readHydratedWishlist(req, {
     customerId: owner.customerId,
     guestTokenHash: owner.guestTokenHash,

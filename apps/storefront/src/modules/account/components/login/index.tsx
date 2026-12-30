@@ -1,3 +1,4 @@
+import { dispatchAuthUpdated } from "@lib/customer-avatar"
 import { login } from "@lib/data/customer"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -16,6 +17,7 @@ const Login = ({ setCurrentView }: Props) => {
 
   useEffect(() => {
     if (message?.state === "success") {
+      dispatchAuthUpdated()
       router.refresh()
     }
   }, [message?.state, router])

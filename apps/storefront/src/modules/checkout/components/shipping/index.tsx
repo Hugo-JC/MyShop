@@ -51,7 +51,7 @@ const Shipping: React.FC<ShippingProps> = ({
   availableShippingMethods,
 }) => {
   const [isLoading, setIsLoading] = useState(false)
-  const [isLoadingPrices, setIsLoadingPrices] = useState(true)
+  const [isLoadingPrices, setIsLoadingPrices] = useState(false)
 
   const [showPickupOptions, setShowPickupOptions] =
     useState<string>(PICKUP_OPTION_OFF)
@@ -69,45 +69,71 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const isOpen = searchParams.get("step") === "delivery"
 
-  const _shippingMethods = availableShippingMethods?.filter(
+  const _shippingMethods = (availableShippingMethods ?? []).filter(
     (sm) => (sm as unknown as { service_zone?: { fulfillment_set?: { type?: string; location?: { address: HttpTypes.StoreCartAddress } } } }).service_zone?.fulfillment_set?.type !== "pickup"
   )
 
-  const _pickupMethods = availableShippingMethods?.filter(
+  const _pickupMethods = (availableShippingMethods ?? []).filter(
     (sm) => (sm as unknown as { service_zone?: { fulfillment_set?: { type?: string; location?: { address: HttpTypes.StoreCartAddress } } } }).service_zone?.fulfillment_set?.type === "pickup"
   )
 
-  const hasPickupOptions = !!_pickupMethods?.length
+  const hasPickupOptions = _pickupMethods.length > 0
+  const hasAnyOptions = _shippingMethods.length > 0 || _pickupMethods.length > 0
 
   useEffect(() => {
-    setIsLoadingPrices(true)
-
-    if (_shippingMethods?.length) {
-      const promises = _shippingMethods
-        .filter((sm) => sm.price_type === "calculated")
-        .map((sm) => calculatePriceForShippingOption(sm.id, cart.id))
-
-      if (promises.length) {
-        Promise.allSettled(promises).then((res) => {
-          const pricesMap: Record<string, number> = {}
-          res
-            .filter((r) => r.status === "fulfilled")
-            .forEach((p) => {
-              if (p.value?.id) {
-                pricesMap[p.value.id] = p.value.amount ?? 0
-              }
-            })
-
-          setCalculatedPricesMap(pricesMap)
-          setIsLoadingPrices(false)
-        })
-      }
-    }
-
-    if (_pickupMethods?.find((m) => m.id === shippingMethodId)) {
+    const cartMethodId =
+      cart.shipping_methods?.at(-1)?.shipping_option_id || null
+    setShippingMethodId(cartMethodId)
+    if (cartMethodId && _pickupMethods.find((m) => m.id === cartMethodId)) {
       setShowPickupOptions(PICKUP_OPTION_ON)
     }
-  }, [availableShippingMethods])
+  }, [cart.shipping_methods, availableShippingMethods])
+
+  useEffect(() => {
+    let cancelled = false
+    const calculatedOptions = _shippingMethods.filter(
+      (sm) => sm.price_type === "calculated"
+    )
+
+    if (!calculatedOptions.length) {
+      setIsLoadingPrices(false)
+      return
+    }
+
+    setIsLoadingPrices(true)
+    const fallbackTimer = setTimeout(() => {
+      if (!cancelled) {
+        setIsLoadingPrices(false)
+      }
+    }, 10000)
+
+    const promises = calculatedOptions.map((sm) =>
+      calculatePriceForShippingOption(sm.id, cart.id)
+    )
+
+    Promise.allSettled(promises)
+      .then((res) => {
+        if (cancelled) return
+        const pricesMap: Record<string, number> = {}
+        res.forEach((result) => {
+          if (result.status === "fulfilled" && result.value?.id) {
+            pricesMap[result.value.id] = result.value.amount ?? 0
+          }
+        })
+        setCalculatedPricesMap(pricesMap)
+      })
+      .finally(() => {
+        clearTimeout(fallbackTimer)
+        if (!cancelled) {
+          setIsLoadingPrices(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+      clearTimeout(fallbackTimer)
+    }
+  }, [availableShippingMethods, cart.id])
 
   const handleEdit = () => {
     router.push(pathname + "?step=delivery", { scroll: false })
@@ -137,10 +163,12 @@ const Shipping: React.FC<ShippingProps> = ({
     })
 
     await setShippingMethod({ cartId: cart.id, shippingMethodId: id })
+      .then(() => {
+        router.refresh()
+      })
       .catch((err) => {
         setShippingMethodId(currentId)
-
-        setError(err.message)
+        setError(err?.message || "Não foi possível definir o método de entrega.")
       })
       .finally(() => {
         setIsLoading(false)
@@ -243,6 +271,20 @@ const Shipping: React.FC<ShippingProps> = ({
                     }
                   }}
                 >
+                  {!hasAnyOptions && (
+                    <div className="py-5 px-6 border border-dashed rounded-rounded text-small-regular text-ui-fg-muted flex flex-col gap-3">
+                      <span>
+                        Nenhum método de entrega disponível para este endereço no momento.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => router.refresh()}
+                        className="self-start text-ui-fg-interactive hover:underline font-medium"
+                      >
+                        Tentar carregar novamente
+                      </button>
+                    </div>
+                  )}
                   {_shippingMethods?.map((option) => {
                     const isDisabled =
                       option.price_type === "calculated" &&
@@ -273,13 +315,13 @@ const Shipping: React.FC<ShippingProps> = ({
                             {option.name}
                           </span>
                         </div>
-                        <span className="justify-self-end text-ui-fg-base">
+                        <span className="justify-self-end text-ui-fg-base tabular-nums">
                           {option.price_type === "flat" ? (
                             convertToLocale({
-                              amount: option.amount!,
+                              amount: option.amount ?? 0,
                               currency_code: cart?.currency_code,
                             })
-                          ) : calculatedPricesMap[option.id] ? (
+                          ) : typeof calculatedPricesMap[option.id] === "number" ? (
                             convertToLocale({
                               amount: calculatedPricesMap[option.id],
                               currency_code: cart?.currency_code,
@@ -376,7 +418,7 @@ const Shipping: React.FC<ShippingProps> = ({
               className="mt"
               onClick={handleSubmit}
               isLoading={isLoading}
-              disabled={!cart.shipping_methods?.[0]}
+              disabled={!cart.shipping_methods?.length || isLoading}
               data-testid="submit-delivery-option-button"
             >
               Continue to payment
