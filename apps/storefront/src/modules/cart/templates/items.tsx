@@ -2,7 +2,7 @@ import repeat from "@lib/util/repeat"
 import { HttpTypes } from "@medusajs/types"
 import { Heading, Table } from "@modules/common/components/ui"
 
-import Item from "@modules/cart/components/item"
+import AnimatedCartItems from "@modules/cart/components/animated-cart-items"
 import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 type ItemsTemplateProps = {
@@ -30,25 +30,18 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
             </Table.HeaderCell>
           </Table.Row>
         </Table.Header>
-        <Table.Body>
-          {items
-            ? items
-                .sort((a, b) => {
-                  return (a.created_at ?? "") > (b.created_at ?? "") ? -1 : 1
-                })
-                .map((item) => {
-                  return (
-                    <Item
-                      key={item.id}
-                      item={item}
-                      currencyCode={cart?.currency_code}
-                    />
-                  )
-                })
-            : repeat(5).map((i) => {
-                return <SkeletonLineItem key={i} />
-              })}
-        </Table.Body>
+        {items ? (
+          <AnimatedCartItems
+            items={items}
+            currencyCode={cart?.currency_code ?? "eur"}
+          />
+        ) : (
+          <Table.Body>
+            {repeat(5).map((i) => {
+              return <SkeletonLineItem key={i} />
+            })}
+          </Table.Body>
+        )}
       </Table>
     </div>
   )

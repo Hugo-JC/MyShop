@@ -1,5 +1,8 @@
 import { Dialog, Transition } from "@headlessui/react"
+import { CART_EASE, CART_EASE_OUT } from "@lib/util/cart-events"
 import { Button, clx } from "@modules/common/components/ui"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { Check } from "lucide-react"
 import React, { Fragment, useMemo } from "react"
 
 import useToggleState from "@lib/hooks/use-toggle-state"
@@ -19,6 +22,7 @@ type MobileActionsProps = {
   inStock?: boolean
   handleAddToCart: () => void
   isAdding?: boolean
+  cartStatus?: "idle" | "adding" | "added"
   show: boolean
   optionsDisabled: boolean
 }
@@ -31,10 +35,13 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   inStock,
   handleAddToCart,
   isAdding,
+  cartStatus,
   show,
   optionsDisabled,
 }) => {
+  const prefersReducedMotion = useReducedMotion()
   const { state, open, close } = useToggleState()
+  const isAdded = cartStatus === "added"
 
   const price = getProductPrice({
     product: product,
@@ -121,15 +128,52 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!inStock || !variant}
-                className="w-full"
+                className="w-full active:scale-[0.985] transition-transform duration-150"
                 isLoading={isAdding}
                 data-testid="mobile-cart-button"
+                data-status={cartStatus ?? (isAdding ? "adding" : "idle")}
               >
-                {!variant
-                  ? "Select variant"
-                  : !inStock
-                  ? "Out of stock"
-                  : "Add to cart"}
+                <AnimatePresence mode="wait" initial={false}>
+                  {isAdded ? (
+                    <motion.span
+                      key="added"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, scale: 0.94 }
+                      }
+                      transition={{ duration: 0.16, ease: CART_EASE }}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <Check className="w-4 h-4" strokeWidth={2.25} />
+                      <span>Adicionado</span>
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="default"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, y: 4 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, y: -4 }
+                      }
+                      transition={{ duration: 0.14, ease: CART_EASE_OUT }}
+                    >
+                      {!variant
+                        ? "Select variant"
+                        : !inStock
+                          ? "Out of stock"
+                          : "Add to cart"}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </Button>
             </div>
           </div>
