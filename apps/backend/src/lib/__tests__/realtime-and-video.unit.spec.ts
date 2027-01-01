@@ -34,6 +34,10 @@ describe("video url validation and Vidstack classification", () => {
     expect(validateExternalVideoUrl("https://169.254.169.254/latest.mp4").ok).toBe(false)
     expect(validateExternalVideoUrl("https://user:pass@cdn.example.com/v.mp4").ok).toBe(false)
     expect(validateExternalVideoUrl("https://evil.example.com/page.html").ok).toBe(false)
+    expect(validateExternalVideoUrl("https://evil.example.com/video.mp4").ok).toBe(false)
+    expect(validateExternalVideoUrl("https://youtube.com.evil.com/watch?v=1").ok).toBe(false)
+    expect(validateExternalVideoUrl("https://[::1]/video.mp4").ok).toBe(false)
+    expect(validateExternalVideoUrl("https://100.64.0.1/video.mp4").ok).toBe(false)
   })
 
   it("maps URLs cleanly to Vidstack sources or safe TikTok/Instagram fallbacks", () => {
@@ -46,6 +50,8 @@ describe("video url validation and Vidstack classification", () => {
     expect(classifyVideoUrl("https://cdn.myshop.ao/promo.webm")?.vidstackSrc).toBe(
       "https://cdn.myshop.ao/promo.webm"
     )
+    expect(classifyVideoUrl("https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+    expect(classifyVideoUrl("https://evil.example.com/video.mp4")).toBeNull()
     const tiktok = classifyVideoUrl("https://www.tiktok.com/@loja/video/7123456789012345678")
     expect(tiktok?.embedUrl).toBe(
       "https://www.tiktok.com/embed/v2/7123456789012345678"

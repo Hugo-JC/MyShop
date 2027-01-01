@@ -4,8 +4,8 @@ import { toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import {
+  BadgeCheck,
   CheckCircle2,
-  CreditCard,
   Mail,
   MessageCircle,
   Pencil,
@@ -18,7 +18,11 @@ import { sdk } from "../lib/client"
 type AdminOrderSubset = {
   id: string
   display_id?: number
+  status?: string | null
+  payment_status?: string | null
+  fulfillment_status?: string | null
   email?: string | null
+  metadata?: Record<string, unknown> | null
   shipping_address?: {
     phone?: string | null
     first_name?: string | null
@@ -32,8 +36,8 @@ type NotifyChannel = "whatsapp" | "email"
 type NotifyTemplate =
   | "order-confirmation"
   | "order-receipt"
-  | "payment-reference"
   | "shipment-created"
+  | "order-completed"
 
 type NotifyResponse = {
   ok: boolean
@@ -45,6 +49,19 @@ type NotifyResponse = {
   sent_at?: string
 }
 
+type CompleteFlowResponse = {
+  ok: boolean
+  order_id: string
+  display_id: number | string | null
+  already_completed: boolean
+  steps_executed: string[]
+  status: string
+  payment_status: string
+  fulfillment_status: string
+  completed_at: string
+  label: string
+}
+
 const OrderNotificationsWidget = ({
   data: order,
 }: DetailWidgetProps<AdminOrderSubset>) => {
@@ -52,7 +69,25 @@ const OrderNotificationsWidget = ({
     order.shipping_address?.phone?.trim() ||
     order.billing_address?.phone?.trim() ||
     ""
-  const email = order.email?.trim() || ""
+  const rawEmail = order.email?.trim() || ""
+  const email = rawEmail.endsWith(".myshop.local") ? "" : rawEmail
+
+  const isWhatsAppOrder =
+    String(order.metadata?.order_channel ?? "").toLowerCase() === "whatsapp"
+  const deliveryNotes =
+    typeof order.metadata?.delivery_notes === "string"
+      ? order.metadata.delivery_notes.trim()
+      : ""
+
+  const [completedState, setCompletedState] = useState<{
+    status: string
+    paymentStatus: string
+    fulfillmentStatus: string
+  }>({
+    status: String(order.status ?? "pending"),
+    paymentStatus: String(order.payment_status ?? "awaiting"),
+    fulfillmentStatus: String(order.fulfillment_status ?? "not_fulfilled"),
+  })
 
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneInput, setPhoneInput] = useState(registeredPhone)
@@ -64,7 +99,51 @@ const OrderNotificationsWidget = ({
     sentAt: string
   } | null>(null)
 
-  const targetPhone = (editingPhone ? phoneInput : registeredPhone || phoneInput).trim()
+  const targetPhone = (
+    editingPhone ? phoneInput : registeredPhone || phoneInput
+  ).trim()
+
+  const isCanceled =
+    completedState.status === "canceled" || completedState.status === "cancelled"
+  const isCompletedAndPaid =
+    completedState.status === "completed" &&
+    (completedState.paymentStatus === "captured" ||
+      completedState.fulfillmentStatus === "delivered")
+
+  const completeFlowMutation = useMutation({
+    mutationFn: async (): Promise<CompleteFlowResponse> => {
+      setActiveAction("complete-flow")
+      return sdk.client.fetch<CompleteFlowResponse>(
+        `/admin/mystore/orders/${order.id}/complete-flow`,
+        {
+          method: "POST",
+          body: { notify_customer: true },
+        }
+      )
+    },
+    onSuccess: (res) => {
+      setCompletedState({
+        status: res.status || "completed",
+        paymentStatus: res.payment_status || "captured",
+        fulfillmentStatus: res.fulfillment_status || "delivered",
+      })
+      if (res.already_completed) {
+        toast.info("Este pedido já estava concluído (Entregue e Pago).")
+      } else {
+        toast.success(
+          "Pedido concluído automaticamente como Entregue e Pago."
+        )
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(
+        err.message || "Não foi possível concluir o fluxo automático do pedido."
+      )
+    },
+    onSettled: () => {
+      setActiveAction(null)
+    },
+  })
 
   const notifyMutation = useMutation({
     mutationFn: async (payload: {
@@ -117,7 +196,7 @@ const OrderNotificationsWidget = ({
           toast.success("Notificação WhatsApp enviada para o cliente.")
         }
       } else {
-        toast.success("Recibo por e-mail enviado via Resend.")
+        toast.success("Notificação enviada por e-mail via Resend.")
       }
     },
     onError: (err: Error) => {
@@ -129,7 +208,7 @@ const OrderNotificationsWidget = ({
   })
 
   const sendWhatsApp = (
-    template: "order-receipt" | "order-confirmation" | "payment-reference",
+    template: "order-receipt" | "order-confirmation" | "order-completed",
     actionKey: string
   ) => {
     if (!targetPhone) {
@@ -147,24 +226,45 @@ const OrderNotificationsWidget = ({
 
   return (
     <ResourceCard
-      title="Notificações e Comprovativo"
-      description="Envie diretamente os detalhes completos da encomenda, comprovativo ou referência Multicaixa ao cliente via API do WhatsApp."
+      title="Fluxo WhatsApp e Conclusão do Pedido"
+      description="Conclua automaticamente o pedido como Entregue e Pago ou envie confirmação e comprovativo ao cliente."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="primary"
-            disabled={notifyMutation.isPending}
-            loading={activeAction === "whatsapp-receipt"}
-            onClick={() => sendWhatsApp("order-receipt", "whatsapp-receipt")}
+            disabled={
+              isCanceled ||
+              isCompletedAndPaid ||
+              notifyMutation.isPending ||
+              completeFlowMutation.isPending
+            }
+            loading={activeAction === "complete-flow"}
+            onClick={() => completeFlowMutation.mutate()}
           >
-            <Receipt className="h-3.5 w-3.5" />
-            Enviar Comprovativo (WhatsApp)
+            <BadgeCheck className="h-3.5 w-3.5" />
+            {isCompletedAndPaid
+              ? "Entregue e Pago"
+              : "Concluir Pedido (Entregue e Pago)"}
           </Button>
           <Button
             size="sm"
             variant="secondary"
-            disabled={!targetPhone || notifyMutation.isPending}
+            disabled={notifyMutation.isPending || completeFlowMutation.isPending}
+            loading={activeAction === "whatsapp-receipt"}
+            onClick={() => sendWhatsApp("order-receipt", "whatsapp-receipt")}
+          >
+            <Receipt className="h-3.5 w-3.5" />
+            Comprovativo
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={
+              !targetPhone ||
+              notifyMutation.isPending ||
+              completeFlowMutation.isPending
+            }
             loading={activeAction === "whatsapp-confirm"}
             onClick={() =>
               sendWhatsApp("order-confirmation", "whatsapp-confirm")
@@ -176,17 +276,11 @@ const OrderNotificationsWidget = ({
           <Button
             size="sm"
             variant="secondary"
-            disabled={!targetPhone || notifyMutation.isPending}
-            loading={activeAction === "whatsapp-ref"}
-            onClick={() => sendWhatsApp("payment-reference", "whatsapp-ref")}
-          >
-            <CreditCard className="h-3.5 w-3.5" />
-            Referência
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!email || notifyMutation.isPending}
+            disabled={
+              !email ||
+              notifyMutation.isPending ||
+              completeFlowMutation.isPending
+            }
             loading={activeAction === "email-confirm"}
             onClick={() =>
               notifyMutation.mutate({
@@ -203,7 +297,7 @@ const OrderNotificationsWidget = ({
       }
       noPadding
     >
-      <div className="grid grid-cols-1 divide-y divide-[var(--border-base)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-[var(--border-base)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="px-5 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
@@ -246,10 +340,32 @@ const OrderNotificationsWidget = ({
             E-mail do pedido
           </p>
           <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--fg-base)]">
-            {email || "Sem e-mail registado"}
+            {email || "Não informado"}
+          </p>
+        </div>
+        <div className="px-5 py-3.5">
+          <p className="text-[12px] font-medium text-[var(--fg-subtle)]">
+            Canal e Estado
+          </p>
+          <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--fg-base)]">
+            {isWhatsAppOrder ? "WhatsApp" : "Loja Online"} •{" "}
+            {isCompletedAndPaid
+              ? "Entregue e Pago"
+              : isCanceled
+                ? "Cancelado"
+                : "Por concluir"}
           </p>
         </div>
       </div>
+
+      {deliveryNotes ? (
+        <div className="border-t border-[var(--border-base)] px-5 py-3 text-[12.5px] text-[var(--fg-muted)]">
+          <strong className="font-semibold text-[var(--fg-base)]">
+            Notas de entrega:
+          </strong>{" "}
+          {deliveryNotes}
+        </div>
+      ) : null}
 
       {lastReceipt ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-base)] px-5 py-3 text-[12.5px] text-[var(--fg-muted)]">

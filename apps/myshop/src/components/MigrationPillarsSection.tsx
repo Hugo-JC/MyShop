@@ -44,22 +44,22 @@ export function MigrationPillarsSection() {
               </div>
 
               <h3 className="mt-6 text-xl sm:text-[22px] font-semibold tracking-[-0.015em] text-[#1A1C20]">
-                Multicaixa Express, Referência e Pagamento na Entrega
+                Pedido organizado no Admin e confirmação rápida no WhatsApp
               </h3>
               <p className="mt-2.5 text-sm sm:text-[15px] leading-[1.65] text-[#5A606D]">
-                Deixe de enviar o seu IBAN por captura de ecrã no WhatsApp e de conferir comprovativos PDF tarde da noite. Ligue a sua conta e app da AppyPay para receber pagamentos online ou disponibilize Pagamento na Entrega onde tiver cobertura.
+                Em vez de trocar dezenas de mensagens soltas, o cliente preenche os dados de entrega uma vez e envia o pedido completo pelo WhatsApp enquanto a sua equipa recebe o alerta imediato no painel Admin.
               </p>
 
               <div
-                data-testid="appypay-pillar-callout"
+                data-testid="whatsapp-pillar-callout"
                 className="mt-4 rounded-2xl bg-white/90 p-4 text-xs leading-relaxed text-[#4B5563]"
               >
                 <span className="font-semibold text-[#1A1C20]">
-                  Requisito para pagamentos online:
+                  Fluxo automático de conclusão:
                 </span>{" "}
-                ter uma conta comercial e app criada na{" "}
-                <span className="font-semibold text-[#1A1C20]">AppyPay</span>{" "}
-                para ativar Multicaixa Express e Referência na loja.
+                acompanhe cada encomenda e marque como{" "}
+                <span className="font-semibold text-[#1A1C20]">Entregue e Pago</span>{" "}
+                em apenas um clique no painel Admin.
               </div>
             </div>
 

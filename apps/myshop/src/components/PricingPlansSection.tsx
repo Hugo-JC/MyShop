@@ -211,7 +211,7 @@ export function PricingPlansSection({
           })}
         </div>
 
-        {/* Nota clara sobre AppyPay e planos ajustáveis */}
+        {/* Nota clara sobre checkout via WhatsApp e planos ajustáveis */}
         <div className="mt-8 rounded-2xl bg-[#FAF9F7] p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#1F2937] shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
@@ -219,10 +219,10 @@ export function PricingPlansSection({
             </span>
             <div>
               <p className="text-xs sm:text-sm font-semibold text-[#1A1C20]">
-                Sobre pagamentos online em todos os planos
+                Pedidos via WhatsApp incluídos em todos os planos
               </p>
               <p className="mt-0.5 text-xs sm:text-[13px] leading-relaxed text-[#5A606D]">
-                Para aceitar Multicaixa Express e Referência diretamente no checkout, precisa de ter uma conta e app comercial ativa na AppyPay ligada à loja. O Pagamento na Entrega funciona em todos os planos sem app externa.
+                O checkout simplificado com mensagem pronta no WhatsApp, alerta de novos pedidos no Admin e conclusão rápida (Entregue e Pago) funciona em todos os planos sem depender de gateways externos.
               </p>
             </div>
           </div>

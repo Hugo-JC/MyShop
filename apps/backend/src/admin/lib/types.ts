@@ -275,7 +275,6 @@ export type PriceListItem = {
 
 export type IntegrationHealthItem = {
   id:
-    | "appypay"
     | "whatsapp"
     | "resend"
     | "tigris_storage"

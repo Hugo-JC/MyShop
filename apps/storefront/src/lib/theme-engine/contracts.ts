@@ -176,6 +176,8 @@ export type ResolvedTenantTheme = {
     slug: string
     primary_domain: string
     sales_channel_id: string | null
+    whatsapp_phone?: string | null
+    checkout_mode?: "whatsapp" | "full"
   }
   theme: {
     theme_id: string

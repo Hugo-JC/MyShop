@@ -331,7 +331,7 @@ async function executeApprovedPayload(
     case "refund_order_payment": {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "Captura/reembolso automatico nao suportado pelo provedor AppyPay neste momento. Execute manualmente no painel financeiro."
+        "Captura/reembolso automático via MCP desativado. Execute no painel Admin de encomendas."
       )
     }
 

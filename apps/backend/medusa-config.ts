@@ -101,27 +101,6 @@ const dynamicModules: InputConfigModules = [
     resolve: "./src/modules/mcp",
   },
   {
-    resolve: "@medusajs/medusa/payment",
-    options: {
-      providers: [
-        {
-          resolve: "./src/modules/appypay-payment",
-          id: "appypay",
-          options: {
-            authUrl: env.APPYPAY_AUTH_URL,
-            baseUrl: env.APPYPAY_BASE_URL,
-            clientId: env.APPYPAY_CLIENT_ID,
-            clientSecret: env.APPYPAY_CLIENT_SECRET,
-            resource: env.APPYPAY_RESOURCE,
-            gpoPaymentMethod: env.APPYPAY_GPO_PAYMENT_METHOD,
-            refPaymentMethod: env.APPYPAY_REF_PAYMENT_METHOD,
-            entity: env.APPYPAY_ENTITY,
-          },
-        },
-      ],
-    },
-  },
-  {
     resolve: "@medusajs/medusa/notification",
     options: {
       providers: [

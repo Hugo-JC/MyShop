@@ -609,10 +609,18 @@ export async function enforceTenantTaxonomyScopeMiddleware(
   const id = rest.split("/").filter(Boolean)[0]
 
   if (id) {
+    let decodedId: string
+    try {
+      decodedId = decodeURIComponent(id)
+    } catch {
+      return res
+        .status(400)
+        .json({ type: "invalid_data", message: "Identificador invalido." })
+    }
     const check = await isSingleTaxonomyOwnedByStore(
       req.scope,
       kind,
-      decodeURIComponent(id),
+      decodedId,
       tenant.id,
       tenant.sales_channel_id
     )

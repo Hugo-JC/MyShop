@@ -1,6 +1,6 @@
 # MyShop — Pacote da Landing Page no Monorepo (`apps/myshop`)
 
-Este pacote contém a Landing Page comercial oficial da plataforma **MyShop** para o mercado angolano: hero em Kwanzas, pilares de migração com destaque **AppyPay**, simulador interativo de horas/receita em AOA, tabela de planos editável, FAQ filtrável e formulário de adesão.
+Este pacote contém a Landing Page comercial oficial da plataforma **MyShop** para o mercado angolano: hero em Kwanzas, pilares de migração com **checkout via WhatsApp**, simulador interativo de horas/receita em AOA, tabela de planos editável, FAQ filtrável e formulário de adesão.
 
 ## Rotas da Landing Page
 
@@ -24,7 +24,7 @@ Todas as imagens estão organizadas em `apps/storefront/public/images/landing/`:
 | Arquivo | Uso na Landing Page |
 | :--- | :--- |
 | `01-hero-estudio-luanda.jpg` | Banner principal do Hero (16:9) |
-| `02-checkout-multicaixa-luanda.jpg` | Cartão de pagamentos locais e AppyPay / Multicaixa Express (4:3) |
+| `02-checkout-multicaixa-luanda.jpg` | Cartão de pedidos organizados no Admin e checkout via WhatsApp (4:3) |
 | `03-vitrine-loja-moda.jpg` | Vitrine de moda e catálogo com variantes (4:3) |
 | `04-migracao-estoque-envios.jpg` | Card de migração de catálogo e logística provincial (4:3) |
 | `05-depoimento-fundadora-angola.jpg` | Retrato do estudo de caso em Luanda (1:1) |

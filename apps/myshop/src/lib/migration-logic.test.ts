@@ -61,33 +61,33 @@ test("validateOnboardingForm validates store name, Angola phone, and email", () 
   )
 })
 
-test("calculateMigrationImpact computes deterministic GMV, saved hours, annual gain, and AppyPay toggle delta", () => {
-  const withAppyPay = calculateMigrationImpact({
+test("calculateMigrationImpact computes deterministic GMV, saved hours, annual gain, and WhatsApp toggle delta", () => {
+  const withWhatsApp = calculateMigrationImpact({
     monthlyOrders: 100,
     averageTicketAOA: 25000,
     currentChannel: "whatsapp",
-    appypayEnabled: true,
+    whatsappCheckoutEnabled: true,
   })
 
-  const withoutAppyPay = calculateMigrationImpact({
+  const withoutWhatsApp = calculateMigrationImpact({
     monthlyOrders: 100,
     averageTicketAOA: 25000,
     currentChannel: "whatsapp",
-    appypayEnabled: false,
+    whatsappCheckoutEnabled: false,
   })
 
-  assert.equal(withAppyPay.monthlyGMV, 2500000)
-  assert.equal(withAppyPay.hoursSavedPerMonth, 23)
-  assert.equal(withAppyPay.recoveredRevenueAOA, 600000)
-  assert.equal(withAppyPay.annualRecoveredRevenueAOA, 7200000)
-  assert.equal(withAppyPay.checkoutSpeedMultiplier, "4.5x mais rápido")
-  assert.equal(withAppyPay.estimatedLaunchHours, 24)
+  assert.equal(withWhatsApp.monthlyGMV, 2500000)
+  assert.equal(withWhatsApp.hoursSavedPerMonth, 23)
+  assert.equal(withWhatsApp.recoveredRevenueAOA, 600000)
+  assert.equal(withWhatsApp.annualRecoveredRevenueAOA, 7200000)
+  assert.equal(withWhatsApp.checkoutSpeedMultiplier, "4.5x mais rápido")
+  assert.equal(withWhatsApp.estimatedLaunchHours, 24)
 
-  assert.ok(withoutAppyPay.hoursSavedPerMonth < withAppyPay.hoursSavedPerMonth)
+  assert.ok(withoutWhatsApp.hoursSavedPerMonth < withWhatsApp.hoursSavedPerMonth)
   assert.ok(
-    withoutAppyPay.recoveredRevenueAOA < withAppyPay.recoveredRevenueAOA
+    withoutWhatsApp.recoveredRevenueAOA < withWhatsApp.recoveredRevenueAOA
   )
-  assert.equal(withoutAppyPay.checkoutSpeedMultiplier, "2.0x mais rápido")
+  assert.equal(withoutWhatsApp.checkoutSpeedMultiplier, "2.0x mais rápido")
 })
 
 test("MYSHOP_PLANS defines complete editable Kwanza tiers and privileges", () => {
@@ -109,19 +109,19 @@ test("MYSHOP_PLANS defines complete editable Kwanza tiers and privileges", () =>
   )
 })
 
-test("HOW_IT_WORKS_STEPS, FAQ_CATEGORIES, and LANDING_FAQ_ITEMS cover AppyPay and core flows", () => {
+test("HOW_IT_WORKS_STEPS, FAQ_CATEGORIES, and LANDING_FAQ_ITEMS cover WhatsApp checkout and core flows", () => {
   assert.equal(HOW_IT_WORKS_STEPS.length, 3)
   assert.ok(
     HOW_IT_WORKS_STEPS.some((step) =>
-      step.description.toLowerCase().includes("appypay")
+      step.description.toLowerCase().includes("whatsapp")
     )
   )
   assert.ok(FAQ_CATEGORIES.length >= 4)
   assert.ok(LANDING_FAQ_ITEMS.length >= 8)
 
-  const appypayFaq = LANDING_FAQ_ITEMS.find((item) => item.id === "faq-appypay")
-  assert.ok(appypayFaq, "Expected dedicated AppyPay FAQ item")
-  assert.ok(appypayFaq.answer.toLowerCase().includes("conta"))
-  assert.ok(appypayFaq.answer.toLowerCase().includes("app"))
+  const whatsappFaq = LANDING_FAQ_ITEMS.find((item) => item.id === "faq-whatsapp-checkout")
+  assert.ok(whatsappFaq, "Expected dedicated WhatsApp checkout FAQ item")
+  assert.ok(whatsappFaq.answer.toLowerCase().includes("admin"))
+  assert.ok(whatsappFaq.answer.toLowerCase().includes("whatsapp"))
   assert.ok(LANDING_FAQ_ITEMS.every((item) => item.question && item.answer))
 })

@@ -678,7 +678,10 @@ export async function scopeAdminOrdersMiddleware(
   if (order.channelId !== channelId) {
     return notFound(res, "Encomenda nao encontrada nesta loja.")
   }
-  if (method === "POST" && segments.length === 2) {
+  if (
+    (method === "POST" || method === "PATCH" || method === "PUT") &&
+    segments.length === 2
+  ) {
     const body = bodyOf(req)
     if (body.sales_channel_id !== undefined) body.sales_channel_id = channelId
   }
@@ -855,7 +858,12 @@ export async function scopeAdminStoresMiddleware(
         )
     )
 
+    let responded = false
     const sendWithChannel = (channelObj: Json | null) => {
+      if (responded || res.headersSent) {
+        return res
+      }
+      responded = true
       const nextBody: Json = { ...body }
       if (storesList) {
         nextBody.stores = storesList.map((entry) =>
@@ -952,9 +960,25 @@ export async function scopeAdminUploadsMiddleware(
           )
         : undefined)
 
-    const entityId =
+    let entityId =
       sanitizeEntityId(rawEntityId) ??
       (folder === "products" ? STAGING_ENTITY_SEGMENT : undefined)
+
+    // Never trust client-supplied or Referer-derived product IDs without
+    // confirming the product belongs to the active store's sales channel.
+    if (
+      folder === "products" &&
+      entityId &&
+      entityId !== STAGING_ENTITY_SEGMENT
+    ) {
+      const activeChannelId = store.sales_channel_id ?? null
+      const channels = activeChannelId
+        ? await productChannels(req, [entityId]).catch(() => new Map<string, string[]>())
+        : new Map<string, string[]>()
+      if (!productBelongsToChannel(channels.get(entityId), activeChannelId)) {
+        entityId = STAGING_ENTITY_SEGMENT
+      }
+    }
 
     return runWithUploadContext(
       {
@@ -966,11 +990,12 @@ export async function scopeAdminUploadsMiddleware(
     )
   }
 
-  if (method === "DELETE" && segments[1]) {
+  if (method === "DELETE" && segments.length > 1) {
     if (!store?.id) {
       return noActiveStore(res)
     }
-    const maybeKey = extractTigrisKeyFromUrl(segments[1])
+    const targetKeyPath = segments.slice(1).join("/")
+    const maybeKey = extractTigrisKeyFromUrl(targetKeyPath)
     if (maybeKey && !isKeyOwnedByStore(maybeKey, store.id)) {
       return forbidden(res, "Nao tem permissao para eliminar este ficheiro.")
     }

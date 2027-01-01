@@ -22,6 +22,7 @@ import {
   NESTED_MEDIA_FOLDERS,
   sanitizeEntityId,
   sanitizePathSegment,
+  sanitizeUploadFolder,
   uploadBufferToTigris,
 } from "../../../../lib/tigris-storage"
 import { MYSHOP_MODULE } from "../../../../modules/myshop"
@@ -86,7 +87,7 @@ export async function POST(
     )
   }
 
-  const safeFolder = sanitizePathSegment(folder || "brand", 32) || "brand"
+  const safeFolder = sanitizeUploadFolder(folder || "brand")
   const validated = validateRasterImageUpload({
     mimeType,
     contentBase64,
@@ -140,7 +141,7 @@ export async function POST(
       if (env.NODE_ENV === "production") {
         throw new MedusaError(
           MedusaError.Types.UNEXPECTED_STATE,
-          `Falha ao guardar imagem no Tigris Storage: ${error instanceof Error ? error.message : "erro desconhecido"}`
+          "Falha ao guardar imagem no armazenamento. Tente novamente."
         )
       }
     }

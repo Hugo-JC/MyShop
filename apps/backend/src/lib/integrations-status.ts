@@ -1,6 +1,5 @@
 export type IntegrationStatusItem = {
   id:
-    | "appypay"
     | "whatsapp"
     | "resend"
     | "tigris_storage"
@@ -20,16 +19,6 @@ export type IntegrationStatusItem = {
 export type IntegrationsSummary = {
   checkedAt: string
   items: IntegrationStatusItem[]
-}
-
-export function isAppyPayConfiguredFromEnv(
-  rawEnv: Record<string, string | undefined> = process.env
-): boolean {
-  return Boolean(
-    rawEnv.APPYPAY_CLIENT_ID?.trim() &&
-      rawEnv.APPYPAY_CLIENT_SECRET?.trim() &&
-      rawEnv.APPYPAY_RESOURCE?.trim()
-  )
 }
 
 export function isWhatsAppConfiguredFromEnv(
@@ -219,7 +208,6 @@ export function isSentryConfiguredFromEnv(
 export function getIntegrationsSummary(
   rawEnv: Record<string, string | undefined> = process.env
 ): IntegrationsSummary {
-  const appypayReady = isAppyPayConfiguredFromEnv(rawEnv)
   const whatsappReady = isWhatsAppConfiguredFromEnv(rawEnv)
   const resendReady = isResendConfiguredFromEnv(rawEnv)
   const storageConfig = resolveStorageConfig(rawEnv)
@@ -230,16 +218,6 @@ export function getIntegrationsSummary(
   const triggerReady = isTriggerConfiguredFromEnv(rawEnv)
   const cloudflareSaasReady = isCloudflareSaasConfiguredFromEnv(rawEnv)
   const sentryReady = isSentryConfiguredFromEnv(rawEnv)
-
-  const appypayHost = (() => {
-    try {
-      return new URL(
-        rawEnv.APPYPAY_BASE_URL || "https://gwy-api.appypay.co.ao/v2.0"
-      ).host
-    } catch {
-      return "gwy-api.appypay.co.ao"
-    }
-  })()
 
   const meilisearchHost = (() => {
     if (!rawEnv.MEILISEARCH_HOST) return null
@@ -253,22 +231,6 @@ export function getIntegrationsSummary(
   return {
     checkedAt: new Date().toISOString(),
     items: [
-      {
-        id: "appypay",
-        name: "AppyPay Angola (GPO & Referência)",
-        category: "payment",
-        configured: appypayReady,
-        mode: appypayReady ? "live" : "sandbox",
-        summary: appypayReady
-          ? `OAuth2 ativo via ${appypayHost} (Multicaixa Express e Referência)`
-          : "Modo de simulação local (configure Client ID, Secret e Resource AppyPay)",
-        requiredEnvVars: [
-          "APPYPAY_CLIENT_ID",
-          "APPYPAY_CLIENT_SECRET",
-          "APPYPAY_RESOURCE",
-          "APPYPAY_WEBHOOK_SECRET",
-        ],
-      },
       {
         id: "whatsapp",
         name: "WhatsApp Business (Meta Cloud API)",

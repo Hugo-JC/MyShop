@@ -142,7 +142,7 @@ describe("cloudflare saas and kv helpers", () => {
 describe("trigger.dev dispatcher helpers", () => {
   it("enforces strict task allowlist and API URL validation", () => {
     expect(isTriggerTaskId("catalog-search-reconcile")).toBe(true)
-    expect(isTriggerTaskId("appypay-webhook-retry")).toBe(true)
+    expect(isTriggerTaskId("order-auto-complete-notify")).toBe(true)
     expect(isTriggerTaskId("arbitrary-shell-task")).toBe(false)
     expect(resolveTriggerTaskConfig("domain-kv-sync")?.fallbackQueue).toBe(
       "theme-snapshots"

@@ -32,6 +32,44 @@ const ALLOWED_VIDEO_HOSTS = [
   "www.instagram.com",
 ]
 
+const TRUSTED_DIRECT_VIDEO_SUFFIXES = [
+  "myshop.ao",
+  "t3.storage.dev",
+  "tigris.dev",
+]
+
+function isDisallowedPreviewHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  const bare =
+    lower.startsWith("[") && lower.endsWith("]") ? lower.slice(1, -1) : lower
+  if (
+    !bare ||
+    bare === "localhost" ||
+    bare === "127.0.0.1" ||
+    bare === "::1" ||
+    bare === "::" ||
+    bare === "0.0.0.0" ||
+    bare === "169.254.169.254" ||
+    bare.endsWith(".local") ||
+    bare.endsWith(".internal")
+  ) {
+    return true
+  }
+  if (bare.startsWith("fc") || bare.startsWith("fd") || bare.startsWith("fe80")) {
+    return true
+  }
+  const ipv4Candidate = bare.startsWith("::ffff:") ? bare.slice(7) : bare
+  return (
+    /^0\./.test(ipv4Candidate) ||
+    /^10\./.test(ipv4Candidate) ||
+    /^127\./.test(ipv4Candidate) ||
+    /^192\.168\./.test(ipv4Candidate) ||
+    /^169\.254\./.test(ipv4Candidate) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(ipv4Candidate) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ipv4Candidate)
+  )
+}
+
 export function classifyVideoUrl(rawUrl: string): ClassifiedVideo | null {
   const trimmed = rawUrl.trim()
   if (!trimmed) return null
@@ -45,69 +83,61 @@ export function classifyVideoUrl(rawUrl: string): ClassifiedVideo | null {
   if (parsed.username || parsed.password) return null
 
   const host = parsed.hostname.toLowerCase()
-  if (
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "::1" ||
-    host === "169.254.169.254" ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
-  ) {
+  if (isDisallowedPreviewHost(host)) {
     return null
   }
 
-  if (host.includes("youtu")) {
-    let videoId: string | null = null
-    if (host === "youtu.be") {
-      videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? null
-    } else if (parsed.pathname.startsWith("/shorts/")) {
-      videoId = parsed.pathname.split("/")[2] ?? null
-    } else if (parsed.pathname.startsWith("/embed/")) {
-      videoId = parsed.pathname.split("/")[2] ?? null
-    } else {
-      videoId = parsed.searchParams.get("v")
-    }
-    if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+  if (ALLOWED_VIDEO_HOSTS.includes(host)) {
+    if (host.includes("youtu")) {
+      let videoId: string | null = null
+      if (host === "youtu.be") {
+        videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? null
+      } else if (parsed.pathname.startsWith("/shorts/")) {
+        videoId = parsed.pathname.split("/")[2] ?? null
+      } else if (parsed.pathname.startsWith("/embed/")) {
+        videoId = parsed.pathname.split("/")[2] ?? null
+      } else {
+        videoId = parsed.searchParams.get("v")
+      }
+      if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+        return {
+          url: parsed.toString(),
+          platform: "youtube",
+          vidstackSrc: `youtube/${videoId}`,
+          label: "YouTube",
+        }
+      }
       return {
         url: parsed.toString(),
         platform: "youtube",
-        vidstackSrc: `youtube/${videoId}`,
         label: "YouTube",
       }
     }
-    return {
-      url: parsed.toString(),
-      platform: "youtube",
-      label: "YouTube",
-    }
-  }
 
-  if (host.includes("vimeo")) {
-    const match = parsed.pathname.match(/\/(?:video\/)?(\d{5,15})/)
-    const vimeoId = match?.[1]
-    return {
-      url: parsed.toString(),
-      platform: "vimeo",
-      vidstackSrc: vimeoId ? `vimeo/${vimeoId}` : undefined,
-      label: "Vimeo",
+    if (host.includes("vimeo")) {
+      const match = parsed.pathname.match(/\/(?:video\/)?(\d{5,15})/)
+      const vimeoId = match?.[1]
+      return {
+        url: parsed.toString(),
+        platform: "vimeo",
+        vidstackSrc: vimeoId ? `vimeo/${vimeoId}` : undefined,
+        label: "Vimeo",
+      }
     }
-  }
 
-  if (host.includes("tiktok")) {
-    const match = parsed.pathname.match(/\/video\/(\d{6,25})/)
-    const tiktokId = match?.[1]
-    return {
-      url: parsed.toString(),
-      platform: "tiktok",
-      embedUrl: tiktokId
-        ? `https://www.tiktok.com/embed/v2/${encodeURIComponent(tiktokId)}`
-        : undefined,
-      label: "TikTok",
+    if (host.includes("tiktok")) {
+      const match = parsed.pathname.match(/\/video\/(\d{6,25})/)
+      const tiktokId = match?.[1]
+      return {
+        url: parsed.toString(),
+        platform: "tiktok",
+        embedUrl: tiktokId
+          ? `https://www.tiktok.com/embed/v2/${encodeURIComponent(tiktokId)}`
+          : undefined,
+        label: "TikTok",
+      }
     }
-  }
 
-  if (host.includes("instagram")) {
     return {
       url: parsed.toString(),
       platform: "instagram",
@@ -115,7 +145,10 @@ export function classifyVideoUrl(rawUrl: string): ClassifiedVideo | null {
     }
   }
 
-  if (!ALLOWED_VIDEO_HOSTS.includes(host) && /\.(mp4|webm|m3u8|ogg)$/i.test(parsed.pathname)) {
+  const isTrustedDirectHost = TRUSTED_DIRECT_VIDEO_SUFFIXES.some(
+    (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+  )
+  if (isTrustedDirectHost && /\.(mp4|webm|m3u8|ogg)$/i.test(parsed.pathname)) {
     return {
       url: parsed.toString(),
       platform: "direct",

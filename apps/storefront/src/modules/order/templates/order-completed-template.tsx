@@ -1,11 +1,7 @@
 import { Heading } from "@modules/common/components/ui"
 import { cookies as nextCookies } from "next/headers"
 
-import {
-  getPaymentInfo,
-  isAppyPayGpo,
-  isAppyPayRef,
-} from "@lib/constants"
+import { getPaymentInfo } from "@lib/constants"
 import CartTotals from "@modules/common/components/cart-totals"
 import Help from "@modules/order/components/help"
 import Items from "@modules/order/components/items"
@@ -25,16 +21,13 @@ export default async function OrderCompletedTemplate({
   const cookies = await nextCookies()
   const isOnboarding = cookies.get("_mystore_onboarding")?.value === "true"
   const payment = order.payment_collections?.[0]?.payments?.[0]
-  const reference = payment?.data?.reference as
-    | { entity?: string; referenceNumber?: string }
-    | undefined
-  const phoneMasked =
-    typeof payment?.data?.phone_masked === "string"
-      ? payment.data.phone_masked
-      : undefined
-  const paymentTitle = payment?.provider_id
-    ? getPaymentInfo(payment.provider_id)?.title || payment.provider_id
-    : "Manual Payment"
+  const isWhatsAppOrder =
+    String(order.metadata?.order_channel ?? "").toLowerCase() === "whatsapp"
+  const paymentTitle = isWhatsAppOrder
+    ? "Pedido via WhatsApp"
+    : payment?.provider_id
+      ? getPaymentInfo(payment.provider_id)?.title || payment.provider_id
+      : "Manual Payment"
 
   return (
     <div className="py-6 min-h-[calc(100vh-64px)]">
@@ -91,28 +84,10 @@ export default async function OrderCompletedTemplate({
               <div className="text-small-regular text-ui-fg-subtle">
                 <p data-testid="payment-method">{paymentTitle}</p>
                 <p data-testid="payment-amount" className="tabular-nums">
-                  {payment?.provider_id &&
-                  isAppyPayRef(payment.provider_id) &&
-                  reference?.referenceNumber
-                    ? `Entidade ${reference.entity || "00191"} · Ref ${reference.referenceNumber} · ${convertToLocale(
-                        {
-                          amount: order.total,
-                          currency_code: order.currency_code,
-                        }
-                      )}`
-                    : payment?.provider_id &&
-                        isAppyPayGpo(payment.provider_id) &&
-                        phoneMasked
-                      ? `Multicaixa Express (${phoneMasked}) · ${convertToLocale(
-                          {
-                            amount: order.total,
-                            currency_code: order.currency_code,
-                          }
-                        )}`
-                      : convertToLocale({
-                          amount: order.total,
-                          currency_code: order.currency_code,
-                        })}
+                  {convertToLocale({
+                    amount: order.total,
+                    currency_code: order.currency_code,
+                  })}
                 </p>
               </div>
             </div>

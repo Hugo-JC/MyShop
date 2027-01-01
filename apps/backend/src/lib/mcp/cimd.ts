@@ -215,14 +215,39 @@ export async function fetchCimdClientMetadata(
       ? json.client_name.trim().slice(0, 80)
       : parsed.hostname
 
-  const logoUri =
-    typeof json.logo_uri === "string" && json.logo_uri.startsWith("https://")
-      ? json.logo_uri.slice(0, 300)
-      : undefined
-  const clientUri =
-    typeof json.client_uri === "string" && json.client_uri.startsWith("https://")
-      ? json.client_uri.slice(0, 300)
-      : undefined
+  const sanitizeOptionalPublicHttpsUrl = (raw: unknown): string | undefined => {
+    if (typeof raw !== "string") return undefined
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.length > 300) return undefined
+    try {
+      const candidate = new URL(trimmed)
+      if (candidate.protocol !== "https:" || candidate.username || candidate.password) {
+        return undefined
+      }
+      const candidateHost = candidate.hostname.toLowerCase()
+      if (
+        !candidateHost ||
+        candidateHost === "localhost" ||
+        candidateHost.endsWith(".local") ||
+        candidateHost.endsWith(".internal")
+      ) {
+        return undefined
+      }
+      const bare =
+        candidateHost.startsWith("[") && candidateHost.endsWith("]")
+          ? candidateHost.slice(1, -1)
+          : candidateHost
+      if (net.isIP(bare) !== 0 && isPrivateOrReservedIp(bare)) {
+        return undefined
+      }
+      return candidate.toString()
+    } catch {
+      return undefined
+    }
+  }
+
+  const logoUri = sanitizeOptionalPublicHttpsUrl(json.logo_uri)
+  const clientUri = sanitizeOptionalPublicHttpsUrl(json.client_uri)
 
   return {
     client_id: clientId,

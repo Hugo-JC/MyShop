@@ -13,13 +13,21 @@ const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 
+const GUEST_COOKIE_PATTERN = new RegExp(
+  `(?:^|;\\s*)${WISHLIST_GUEST_COOKIE}=([^;]+)`
+)
+const SAFE_GUEST_COOKIE_VALUE = /^[a-zA-Z0-9._:-]{1,200}$/
+
 function extractGuestIdFromSetCookie(setCookies: string[]): string | null {
   for (const header of setCookies) {
-    const match = header.match(
-      new RegExp(`(?:^|;\\s*)${WISHLIST_GUEST_COOKIE}=([^;]+)`)
-    )
+    const match = header.match(GUEST_COOKIE_PATTERN)
     if (match && match[1]) {
-      return decodeURIComponent(match[1])
+      try {
+        const decoded = decodeURIComponent(match[1])
+        return SAFE_GUEST_COOKIE_VALUE.test(decoded) ? decoded : null
+      } catch {
+        return null
+      }
     }
   }
   return null
@@ -91,7 +99,7 @@ export async function proxyWishlistRequest(
       ...authHeaders,
     }
 
-    if (guestCookieValue) {
+    if (guestCookieValue && SAFE_GUEST_COOKIE_VALUE.test(guestCookieValue)) {
       forwardHeaders.cookie = `${WISHLIST_GUEST_COOKIE}=${guestCookieValue}`
     }
 
@@ -101,6 +109,7 @@ export async function proxyWishlistRequest(
       headers: forwardHeaders,
       body: options.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
     })
 
     const data = await upstream.json().catch(() => ({}))

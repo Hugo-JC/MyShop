@@ -569,7 +569,11 @@ export async function createTigrisPresignedPutUrl(input: {
   }
 
   const maxBytes = getMaxUploadBytesForFolder(safeFolder)
-  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0 || input.sizeBytes > maxBytes) {
+  if (
+    !Number.isInteger(input.sizeBytes) ||
+    input.sizeBytes <= 0 ||
+    input.sizeBytes > maxBytes
+  ) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       `O ficheiro excede o limite permitido de ${(maxBytes / (1024 * 1024)).toFixed(1)} MB para esta pasta.`
@@ -734,9 +738,13 @@ export async function readObjectFromTigris(input: {
   headOnly?: boolean
   allowRootKey?: boolean
 }): Promise<TigrisReadObjectResult> {
-  const isValidPrefix = input.allowRootKey
-    ? !input.key.includes("/") || input.key.startsWith("myshop/")
-    : input.key.startsWith("myshop/")
+  const isSafeFlatRootKey =
+    Boolean(input.allowRootKey) &&
+    !input.key.includes("/") &&
+    /^[a-zA-Z0-9._-]+$/.test(input.key) &&
+    input.key !== "." &&
+    input.key !== ".."
+  const isValidPrefix = input.key.startsWith("myshop/") || isSafeFlatRootKey
 
   if (
     !input.key ||

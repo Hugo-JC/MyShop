@@ -31,4 +31,4 @@ npm run lint
 ## Notas de Integração e Pagamentos
 
 - **Theme Engine**: Aplica os temas publicados pelo Painel Admin (`Obsidian Noir`, `Sky Blue`, `Slate Minimal`) com pré-visualização segura de rascunhos.
-- **Pagamentos em Angola (AppyPay)**: Pagamentos automáticos por Multicaixa Express e Referência no checkout exigem que a loja possua conta e aplicação ativa da AppyPay configuradas no backend.
+- **Checkout via WhatsApp**: O checkout direto está temporariamente desativado (`NEXT_PUBLIC_CHECKOUT_MODE=whatsapp`). O cliente preenche apenas os dados básicos de contacto e entrega e finaliza pelo botão moderno do WhatsApp com mensagem pré-preenchida.

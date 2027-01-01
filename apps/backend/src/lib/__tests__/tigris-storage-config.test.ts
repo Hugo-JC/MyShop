@@ -40,13 +40,22 @@ test("resolveStorageConfig defaults to private Tigris bucket with backend proxy 
   assert.equal(cfg.fileUrl, "https://api.myshop.ao/media")
   assert.equal(cfg.forcePathStyle, false)
 
-  const noBackendUrl = resolveStorageConfig({
+  const noBackendUrlDev = resolveStorageConfig({
     TIGRIS_PRIVATE_BUCKET: "myshop-private",
     TIGRIS_ACCESS_KEY_ID: "tid_test_123",
     TIGRIS_SECRET_ACCESS_KEY: "tsec_never_leak",
   })
-  assert.equal(noBackendUrl.proxyMode, "backend-proxy")
-  assert.equal(noBackendUrl.fileUrl, "/media")
+  assert.equal(noBackendUrlDev.proxyMode, "backend-proxy")
+  assert.equal(noBackendUrlDev.fileUrl, "http://localhost:9000/media")
+
+  const noBackendUrlProd = resolveStorageConfig({
+    NODE_ENV: "production",
+    TIGRIS_PRIVATE_BUCKET: "myshop-private",
+    TIGRIS_ACCESS_KEY_ID: "tid_test_123",
+    TIGRIS_SECRET_ACCESS_KEY: "tsec_never_leak",
+  })
+  assert.equal(noBackendUrlProd.proxyMode, "backend-proxy")
+  assert.equal(noBackendUrlProd.fileUrl, "/media")
 
   assert.equal(
     isTigrisConfiguredFromEnv({

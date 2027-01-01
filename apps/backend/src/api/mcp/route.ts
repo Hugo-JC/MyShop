@@ -9,6 +9,7 @@ import {
 } from "../../lib/mcp/auth"
 import { MCP_PAT_PREFIX } from "../../lib/mcp/constants"
 import { createMyshopMcpServer } from "../../lib/mcp/server"
+import { resolveSafeClientIp } from "../../lib/security"
 
 function applyMcpCorsHeaders(res: MedusaResponse) {
   res.setHeader("Access-Control-Allow-Origin", "*")
@@ -70,12 +71,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     })
   }
 
-  const clientIp =
-    (Array.isArray(req.headers["x-forwarded-for"])
-      ? req.headers["x-forwarded-for"][req.headers["x-forwarded-for"].length - 1]
-      : typeof req.headers["x-forwarded-for"] === "string"
-        ? req.headers["x-forwarded-for"].split(",").pop()?.trim()
-        : undefined) || req.ip || null
+  const resolvedIp = resolveSafeClientIp(req)
+  const clientIp = resolvedIp === "unknown" ? null : resolvedIp
 
   const server = createMyshopMcpServer({
     container: req.scope,

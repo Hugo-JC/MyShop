@@ -29,7 +29,7 @@ export function MigrationSimulatorSection({
   const [averageTicketAOA, setAverageTicketAOA] = useState(35000)
   const [currentChannel, setCurrentChannel] =
     useState<CurrentChannelKey>("whatsapp")
-  const [appypayEnabled, setAppypayEnabled] = useState(true)
+  const [whatsappCheckoutEnabled, setWhatsappCheckoutEnabled] = useState(true)
   const [compareFocus, setCompareFocus] = useState<
     "myshop" | "whatsapp" | "marketplace"
   >("myshop")
@@ -40,9 +40,9 @@ export function MigrationSimulatorSection({
         monthlyOrders,
         averageTicketAOA,
         currentChannel,
-        appypayEnabled,
+        whatsappCheckoutEnabled,
       }),
-    [monthlyOrders, averageTicketAOA, currentChannel, appypayEnabled]
+    [monthlyOrders, averageTicketAOA, currentChannel, whatsappCheckoutEnabled]
   )
 
   return (
@@ -185,30 +185,30 @@ export function MigrationSimulatorSection({
                 </div>
               </div>
 
-              {/* Switch AppyPay */}
+              {/* Switch Checkout WhatsApp */}
               <div className="rounded-2xl bg-white p-4 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-[#1A1C20]">
-                    Pagamentos automáticos via AppyPay
+                    Checkout simplificado via WhatsApp
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-[#6B7280]">
-                    Ative com a sua conta e app AppyPay (Multicaixa Express / Referência) para menos desistências fora de hora.
+                    Registo automático no Painel Admin com dados do cliente, alerta ao lojista e mensagem pronta no WhatsApp.
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={appypayEnabled}
-                  aria-label="Ativar pagamentos automáticos via AppyPay na simulação"
-                  onClick={() => setAppypayEnabled((prev) => !prev)}
-                  data-testid="sim-appypay-toggle"
+                  aria-checked={whatsappCheckoutEnabled}
+                  aria-label="Ativar checkout simplificado via WhatsApp na simulação"
+                  onClick={() => setWhatsappCheckoutEnabled((prev) => !prev)}
+                  data-testid="sim-whatsapp-toggle"
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937]/30 ${
-                    appypayEnabled ? "bg-[#1F2937]" : "bg-[#D1D5DB]"
+                    whatsappCheckoutEnabled ? "bg-[#1F2937]" : "bg-[#D1D5DB]"
                   }`}
                 >
                   <span
                     className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                      appypayEnabled ? "translate-x-6" : "translate-x-1"
+                      whatsappCheckoutEnabled ? "translate-x-6" : "translate-x-1"
                     }`}
                   />
                 </button>

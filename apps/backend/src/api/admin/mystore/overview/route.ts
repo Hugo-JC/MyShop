@@ -381,24 +381,14 @@ export async function GET(
         href: "/settings/integrations",
       },
       {
-        id: "appypay",
-        label: "Pagamentos AppyPay (Multicaixa)",
-        done: Boolean(
-          integrationsSummary.items.find((i) => i.id === "appypay")?.configured
-        ),
-        detail:
-          "Multicaixa Express e Referência requerem conta e aplicação ativa na AppyPay.",
-        href: "/settings/integrations",
-      },
-      {
         id: "whatsapp",
-        label: "Notificações WhatsApp Business",
+        label: "Pedidos & Alertas WhatsApp Business",
         done: Boolean(
           integrationsSummary.items.find((i) => i.id === "whatsapp")?.configured
         ),
         detail:
-          "Confirmações de pedido e referências Multicaixa enviadas automaticamente.",
-        href: "/settings/integrations",
+          "Receba pedidos via WhatsApp com mensagem pronta, alertas no painel e conclusão automática (Entregue e Pago).",
+        href: "/settings/payments",
       },
     ],
   })

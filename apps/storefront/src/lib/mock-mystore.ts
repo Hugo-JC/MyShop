@@ -47,8 +47,6 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
       { id: "c_it", iso_2: "it", iso_3: "ita", num_code: "380", name: "ITALY", display_name: "Italy" },
     ],
     payment_providers: [
-      { id: "pp_appypay-gpo_appypay", is_enabled: true },
-      { id: "pp_appypay-ref_appypay", is_enabled: true },
       { id: "pp_system_default", is_enabled: true },
     ],
     metadata: MOCK_DEFAULT_POLICIES,
@@ -62,8 +60,6 @@ export const MOCK_REGIONS: HttpTypes.StoreRegion[] = [
       { id: "c_us", iso_2: "us", iso_3: "usa", num_code: "840", name: "UNITED STATES", display_name: "United States" },
     ],
     payment_providers: [
-      { id: "pp_appypay-gpo_appypay", is_enabled: true },
-      { id: "pp_appypay-ref_appypay", is_enabled: true },
       { id: "pp_system_default", is_enabled: true },
     ],
     metadata: { ...MOCK_DEFAULT_POLICIES, free_returns: true },
@@ -1041,8 +1037,6 @@ export async function mockMyStoreFetch<T>(
   if (pathname === "/store/payment-providers" && method === "GET") {
     return {
       payment_providers: [
-        { id: "pp_appypay-gpo_appypay", is_enabled: true },
-        { id: "pp_appypay-ref_appypay", is_enabled: true },
         { id: "pp_system_default", is_enabled: true },
       ],
     } as T
@@ -1277,29 +1271,7 @@ export async function mockMyStoreFetch<T>(
     const payColId = pathname.split("/")[3]
     const providerId = String(body.provider_id || "pp_system_default")
     const sessionInputData = (body.data ?? {}) as Record<string, unknown>
-    let sessionData: Record<string, unknown> = { ...sessionInputData }
-
-    if (providerId.includes("appypay-gpo")) {
-      const rawPhone = String(sessionInputData.phone_number || "923456789").replace(/\D/g, "")
-      const local9 = rawPhone.length >= 9 ? rawPhone.slice(-9) : "923456789"
-      sessionData = {
-        ...sessionData,
-        method: "GPO",
-        mode: "sandbox",
-        phone_masked: `${local9.slice(0, 3)} *** ${local9.slice(6)}`,
-      }
-    } else if (providerId.includes("appypay-ref")) {
-      sessionData = {
-        ...sessionData,
-        method: "REF",
-        mode: "sandbox",
-        reference: {
-          entity: "00191",
-          referenceNumber: String(Math.floor(100000000 + (Date.now() % 899999999))),
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-        },
-      }
-    }
+    const sessionData: Record<string, unknown> = { ...sessionInputData }
 
     const session = {
       id: `paysess_${Date.now()}`,

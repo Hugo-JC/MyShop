@@ -231,6 +231,14 @@ class TigrisFileProviderService extends AbstractFileProviderService {
     const key = this.resolveObjectKey(file.filename, file.mimeType)
     const bucket = this.resolveTargetBucket(key)
     const body = decodeContent(file.content, file.mimeType)
+    const folder = key.split("/")[2] || "products"
+    const maxBytes = getMaxUploadBytesForFolder(folder)
+    if (body.length > maxBytes) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `O ficheiro excede o limite permitido de ${(maxBytes / (1024 * 1024)).toFixed(1)} MB para esta pasta.`
+      )
+    }
 
     await this.client_.send(
       new PutObjectCommand({
@@ -333,7 +341,16 @@ class TigrisFileProviderService extends AbstractFileProviderService {
   async delete(
     files: ProviderDeleteFileDTO | ProviderDeleteFileDTO[]
   ): Promise<void> {
-    const items = Array.isArray(files) ? files : [files]
+    const items = (Array.isArray(files) ? files : [files]).filter(
+      (file) =>
+        Boolean(file?.fileKey) &&
+        !file.fileKey.includes("..") &&
+        !file.fileKey.includes("\\") &&
+        !file.fileKey.includes("\0")
+    )
+    if (items.length === 0) {
+      return
+    }
     const buckets = resolveTigrisCandidateBuckets({
       privateBucket: this.config_.privateBucket,
       publicBucket: this.config_.publicBucket,
@@ -392,6 +409,18 @@ class TigrisFileProviderService extends AbstractFileProviderService {
 
     const key = this.resolveObjectKey(fileData.filename, fileData.mimeType)
     const bucket = this.resolveTargetBucket(key)
+    const folder = key.split("/")[2] || "products"
+    const maxBytes = getMaxUploadBytesForFolder(folder)
+    if (
+      typeof fileData.size === "number" &&
+      (!Number.isFinite(fileData.size) || fileData.size <= 0 || fileData.size > maxBytes)
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `O ficheiro excede o limite permitido de ${(maxBytes / (1024 * 1024)).toFixed(1)} MB para esta pasta.`
+      )
+    }
+    const expiresIn = Math.min(Math.max(fileData.expiresIn ?? 300, 60), 900)
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
@@ -399,7 +428,7 @@ class TigrisFileProviderService extends AbstractFileProviderService {
       ContentLength: fileData.size,
     })
     const url = await getSignedUrl(this.client_, command, {
-      expiresIn: fileData.expiresIn ?? 300,
+      expiresIn,
     })
     return { url, key }
   }

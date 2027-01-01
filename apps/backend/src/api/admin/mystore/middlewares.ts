@@ -185,12 +185,40 @@ export const NotifyOrderSchema = z.object({
       "payment-reference",
       "shipment-created",
       "cart-recovery",
+      "merchant-new-order",
+      "order-completed",
       "manual-test",
     ])
     .default("order-confirmation"),
   to: z.string().trim().min(3).max(160).optional(),
 })
 export type NotifyOrderSchema = z.infer<typeof NotifyOrderSchema>
+
+export const StoreWhatsAppSettingsSchema = z.strictObject({
+  whatsapp_phone: z.string().trim().max(40).optional().default(""),
+  alert_email: z
+    .union([z.literal(""), z.string().trim().email().max(160)])
+    .optional()
+    .default(""),
+  auto_alert_enabled: z.boolean().optional().default(true),
+})
+export type StoreWhatsAppSettingsSchema = z.infer<
+  typeof StoreWhatsAppSettingsSchema
+>
+
+export const OrderAlertsQuerySchema = z.object({
+  store_id: z.string().trim().min(1).max(128).optional(),
+  since: z.string().trim().max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+})
+export type OrderAlertsQuerySchema = z.infer<typeof OrderAlertsQuerySchema>
+
+export const CompleteOrderFlowSchema = z.strictObject({
+  notify_customer: z.boolean().optional().default(true),
+  tracking_number: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(500).optional(),
+})
+export type CompleteOrderFlowSchema = z.infer<typeof CompleteOrderFlowSchema>
 
 export const UploadMediaSchema = z.object({
   filename: z.string().trim().min(1).max(160),
@@ -395,6 +423,23 @@ export const adminMystoreMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/mystore/health",
     method: "POST",
     middlewares: [validateAndTransformBody(RetryQueueSchema)],
+  },
+  {
+    matcher: "/admin/mystore/stores/:id/whatsapp",
+    method: "POST",
+    bodyParser: { sizeLimit: "16kb" },
+    middlewares: [validateAndTransformBody(StoreWhatsAppSettingsSchema)],
+  },
+  {
+    matcher: "/admin/mystore/orders/alerts",
+    method: "GET",
+    middlewares: [validateAndTransformQuery(OrderAlertsQuerySchema, {})],
+  },
+  {
+    matcher: "/admin/mystore/orders/:id/complete-flow",
+    method: "POST",
+    bodyParser: { sizeLimit: "16kb" },
+    middlewares: [validateAndTransformBody(CompleteOrderFlowSchema)],
   },
   {
     matcher: "/admin/mystore/orders/:id/notify",

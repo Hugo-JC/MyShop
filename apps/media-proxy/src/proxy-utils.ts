@@ -137,13 +137,52 @@ export function validateProxyObjectPath(rawPathname: string): PathValidationResu
   }
 }
 
+function isDisallowedEndpointHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  const bare =
+    lower.startsWith("[") && lower.endsWith("]") ? lower.slice(1, -1) : lower
+  if (
+    !bare ||
+    bare === "localhost" ||
+    bare === "127.0.0.1" ||
+    bare === "::1" ||
+    bare === "::" ||
+    bare === "0.0.0.0" ||
+    bare === "169.254.169.254" ||
+    bare.endsWith(".internal") ||
+    bare.endsWith(".local")
+  ) {
+    return true
+  }
+  if (bare.startsWith("fc") || bare.startsWith("fd") || bare.startsWith("fe80")) {
+    return true
+  }
+  const ipv4Candidate = bare.startsWith("::ffff:") ? bare.slice(7) : bare
+  return (
+    /^0\./.test(ipv4Candidate) ||
+    /^10\./.test(ipv4Candidate) ||
+    /^127\./.test(ipv4Candidate) ||
+    /^192\.168\./.test(ipv4Candidate) ||
+    /^169\.254\./.test(ipv4Candidate) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(ipv4Candidate) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ipv4Candidate)
+  )
+}
+
 export function normalizeTigrisEndpoint(endpoint: string | undefined): string {
   const fallback = "https://t3.storage.dev"
   const raw = (endpoint || "").trim().replace(/\/+$/, "")
   if (!raw) return fallback
   try {
     const parsed = new URL(raw)
-    if (parsed.protocol !== "https:") return fallback
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      isDisallowedEndpointHost(parsed.hostname)
+    ) {
+      return fallback
+    }
     return parsed.origin
   } catch {
     return fallback

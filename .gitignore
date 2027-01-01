@@ -58,3 +58,7 @@ Thumbs.db
 
 # typescript
 *.tsbuildinfo
+
+# Neon CLI local link metadata
+.neon
+

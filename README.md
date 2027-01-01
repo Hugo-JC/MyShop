@@ -9,7 +9,7 @@
 [![Medusa](https://img.shields.io/badge/Medusa-2.x-4F46E5.svg)](https://medusajs.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000.svg?logo=nextdotjs)](https://nextjs.org)
 
-**MyShop** é uma plataforma de e-commerce multi-tenant pensada para comerciantes e marcas independentes em Angola. Combina uma Landing Page pública na raiz (`/`), lojas independentes por caminho (`/{slug-da-loja}/{país}`), Painel Administrativo com Estúdio de Temas no Medusa e preparação para pagamentos locais em Kwanza (AOA) via **AppyPay**.
+**MyShop** é uma plataforma de e-commerce multi-tenant pensada para comerciantes e marcas independentes em Angola. Combina uma Landing Page pública na raiz (`/`), lojas independentes por caminho (`/{slug-da-loja}/{país}`), Painel Administrativo com Estúdio de Temas no Medusa e **checkout simplificado via WhatsApp** com alertas em tempo real e conclusão automática de pedidos (**Entregue e Pago**).
 
 </div>
 
@@ -31,19 +31,20 @@
 3. **Isolamento completo por loja**:
    - Cada loja recebe o seu próprio `sales_channel_id` no Medusa, associado automaticamente às Publishable API Keys ativas.
    - Carrinhos (`_mystore_cart_id_{slug}`), listas de favoritos / wishlists (`_myshop_wl_guest_{slug}` e chaves de cache), temas publicados, domínios e encomendas são isolados por tenant com validação fail-closed no backend.
-   - Veja os detalhes técnicos em [docs/relatorio-migracao-tenancy.md](docs/relatorio-migracao-tenancy.md).
+   - Veja os detalhes técnicos históricos em [docs/arquivo/relatorio-migracao-tenancy.md](docs/arquivo/relatorio-migracao-tenancy.md).
 
 ---
 
-## Pagamentos em Angola (AppyPay)
+## Checkout Simplificado via WhatsApp
 
-Para receber pagamentos online automáticos na loja (**Multicaixa Express** e **Referência de Pagamento** em AOA), o comerciante precisa de:
+O suporte a AppyPay foi removido e o checkout direto multi-etapas está temporariamente desativado (`CHECKOUT_MODE=whatsapp` por omissão) para preparar uma versão mais simples no futuro. No fluxo ativo:
 
-1. Ter uma **conta comercial ativa na AppyPay**;
-2. Criar uma **aplicação (app) na AppyPay** e obter as credenciais (`APPYPAY_CLIENT_ID`, `APPYPAY_CLIENT_SECRET`, `APPYPAY_RESOURCE` e `APPYPAY_WEBHOOK_SECRET`);
-3. Preencher essas variáveis no ficheiro `.env` do backend (`apps/backend/.env`).
+1. O cliente preenche apenas os dados básicos de contacto e entrega (nome, telefone/WhatsApp, e-mail opcional, morada/ponto de referência, cidade/município, província e notas opcionais);
+2. Ao clicar em **Comprar pelo WhatsApp**, o pedido fica registado no backend (`POST /store/mystore/whatsapp-order`) e gera uma mensagem pronta com os produtos e dados do cliente;
+3. O Painel Admin deteta novos pedidos via alertas em tempo real (SSE + polling) e notifica o lojista por WhatsApp/e-mail quando configurado em **Definições → Checkout & WhatsApp**;
+4. No detalhe da encomenda, o botão **Concluir Pedido (Entregue e Pago)** executa o fluxo automático e idempotente (`POST /admin/mystore/orders/:id/complete-flow`).
 
-> Enquanto as credenciais da AppyPay não estiverem configuradas, a loja pode operar em desenvolvimento com provedor padrão ou Pagamento na Entrega.
+> Veja o estado completo da arquitetura em [docs/arquitetura/arquitetura-e-estado-atual.md](docs/arquitetura/arquitetura-e-estado-atual.md).
 
 ---
 
@@ -70,8 +71,14 @@ MyShop/
 │   ├── storefront/       # Next.js 16 (App Router), proxy multi-tenant, Theme Engine, carrinho e favoritos
 │   └── myshop/           # Pacote da Landing Page (componentes, simulador, planos, FAQ e lógica Angola)
 ├── docs/
+│   ├── README.md         # Índice central da documentação
+│   ├── arquitetura/      # Estado vivo da plataforma e fluxos atuais
+│   ├── plano-7-dias/     # Operação 7 Dias rumo ao primeiro testador
+│   ├── seguranca/        # Registo priorizado de riscos e defesas
+│   ├── operacao/         # Ambiente, comandos e runbooks
+│   ├── mcp/              # Servidor MCP remoto
 │   ├── design/           # Guia visual oficial, tokens CSS/JSON e variantes do logotipo
-│   └── relatorio-migracao-tenancy.md
+│   └── arquivo/          # Relatórios históricos preservados
 ├── .env.example          # Modelo consolidado de variáveis de ambiente na raiz
 ├── package.json          # Scripts do workspace
 ├── pnpm-workspace.yaml
@@ -125,7 +132,7 @@ cd apps/backend && npm run dev
 
 ## Funcionalidades Principais
 
-- **Landing Page Comercial (Angola)**: Hero em Kwanza, pilares de migração com destaque AppyPay, simulador de impacto interativo, comparativo operacional, planos configuráveis, FAQ pesquisável e formulário de adesão.
+- **Landing Page Comercial (Angola)**: Hero em Kwanza, pilares de migração com checkout via WhatsApp, simulador de impacto interativo, comparativo operacional, planos configuráveis, FAQ pesquisável e formulário de adesão.
 - **Multi-Loja Real**: Criação, edição de slug, suspensão/ativação e sincronização automática no Admin Panel com reflexão imediata no storefront.
 - **Theme Engine Validado (WCAG AA)**: Temas oficiais (`Obsidian Noir`, `Sky Blue`, `Slate Minimal`), rascunho vs. publicação, histórico com rollback e Estúdio de Temas.
 - **Catálogo, Carrinho e Favoritos**: Adição rápida ao carrinho com micro-interação suave, lista de desejos persistente (convidado e cliente autenticado com merge no login), variantes e regiões/moedas.
@@ -134,7 +141,12 @@ cd apps/backend && npm run dev
 
 ## Documentação Complementar
 
+- **Índice da Documentação**: [docs/README.md](docs/README.md)
+- **Estado Atual & Arquitetura**: [docs/arquitetura/arquitetura-e-estado-atual.md](docs/arquitetura/arquitetura-e-estado-atual.md)
+- **Operação 7 Dias (Segurança & Robustez)**: [docs/plano-7-dias/README.md](docs/plano-7-dias/README.md)
+- **Registo de Segurança**: [docs/seguranca/README.md](docs/seguranca/README.md)
+- **Guia de Operação**: [docs/operacao/README.md](docs/operacao/README.md)
 - **Tokens de Design & Logotipo**: [docs/design/README.md](docs/design/README.md) e [docs/design/LOGO.md](docs/design/LOGO.md)
 - **Pacote da Landing Page**: [apps/myshop/README.md](apps/myshop/README.md)
 - **Backend Medusa**: [apps/backend/README.md](apps/backend/README.md)
-- **Arquitetura Multi-Tenant**: [docs/relatorio-migracao-tenancy.md](docs/relatorio-migracao-tenancy.md)
+- **Histórico Multi-Tenant (arquivo)**: [docs/arquivo/relatorio-migracao-tenancy.md](docs/arquivo/relatorio-migracao-tenancy.md)

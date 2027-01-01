@@ -71,6 +71,23 @@ export type RemoveCustomerWishlistQuerySchema = z.infer<
   typeof RemoveCustomerWishlistQuerySchema
 >
 
+export const WhatsAppOrderSchema = z.strictObject({
+  cart_id: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9_-]{4,128}$/, "Identificador de carrinho invalido."),
+  customer_name: z.string().trim().min(2).max(120),
+  customer_phone: z.string().trim().min(7).max(32),
+  customer_email: z
+    .union([z.literal(""), z.string().trim().email().max(160)])
+    .optional(),
+  address_line: z.string().trim().min(3).max(240),
+  city: z.string().trim().min(2).max(100),
+  province: z.string().trim().max(100).optional(),
+  delivery_notes: z.string().trim().max(500).optional(),
+})
+export type WhatsAppOrderSchema = z.infer<typeof WhatsAppOrderSchema>
+
 export const storeMystoreMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/store/mystore/theme",
@@ -129,6 +146,11 @@ export const storeMystoreMiddlewares: MiddlewareRoute[] = [
         allowUnauthenticated: true,
       }),
     ],
+  },
+  {
+    matcher: "/store/mystore/whatsapp-order",
+    method: "POST",
+    middlewares: [validateAndTransformBody(WhatsAppOrderSchema)],
   },
   {
     matcher: "/store/customers/me/wishlist",

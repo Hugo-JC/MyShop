@@ -175,6 +175,9 @@ export function formatSseMessage(event: StoreInvalidationEvent): string {
   return `id: ${event.id}\nevent: ${event.type}\ndata: ${payload}\n\n`
 }
 
+let redisRetryAfter = 0
+const REDIS_BRIDGE_RETRY_COOLDOWN_MS = 15_000
+
 function ensureRedisBridge(): void {
   const env = getBackendEnv()
   // Pub/Sub does NOT require Lua scripting support; only require REDIS_URL.
@@ -183,14 +186,19 @@ function ensureRedisBridge(): void {
   }
 
   if (!subClient && !redisSubscribed) {
-    subClient = createRedisSubscriberClient()
-    if (!subClient) {
+    if (Date.now() < redisRetryAfter) {
       return
     }
-    subClient.on("error", () => {
+    const candidate = createRedisSubscriberClient()
+    if (!candidate) {
+      redisRetryAfter = Date.now() + REDIS_BRIDGE_RETRY_COOLDOWN_MS
+      return
+    }
+    subClient = candidate
+    candidate.on("error", () => {
       // non-fatal; local emitter continues serving
     })
-    subClient.on("pmessage", (_pattern, _channel, rawMessage) => {
+    candidate.on("pmessage", (_pattern, _channel, rawMessage) => {
       try {
         const parsed = JSON.parse(rawMessage) as StoreInvalidationEvent
         if (
@@ -207,8 +215,17 @@ function ensureRedisBridge(): void {
       }
     })
     redisSubscribed = true
-    void subClient.psubscribe("myshop:events:*").catch(() => {
+    void candidate.psubscribe("myshop:events:*").catch(() => {
       redisSubscribed = false
+      redisRetryAfter = Date.now() + REDIS_BRIDGE_RETRY_COOLDOWN_MS
+      if (subClient === candidate) {
+        subClient = null
+      }
+      try {
+        candidate.disconnect()
+      } catch {
+        // best-effort cleanup
+      }
     })
   }
 }

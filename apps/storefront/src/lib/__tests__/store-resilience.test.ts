@@ -4,6 +4,7 @@ import {
   getCachedTenantCheck,
   invalidateProxyCaches,
   setCachedTenantCheck,
+  STORE_LOOKUP_TTL_OK_MS,
 } from "../proxy-cache"
 import {
   classifyStoreResolutionError,
@@ -27,8 +28,8 @@ test("proxy-cache stores, expires, and purges tenant lookups per store slug", ()
     exists: true,
     defaultCountryCode: "ao",
   })
-  // Expires after STORE_LOOKUP_TTL_OK_MS (10s)
-  assert.equal(getCachedTenantCheck("capshop", 15_000), null)
+  // Expires after STORE_LOOKUP_TTL_OK_MS
+  assert.equal(getCachedTenantCheck("capshop", 1_000 + STORE_LOOKUP_TTL_OK_MS), null)
 
   setCachedTenantCheck(
     "aurora-cove",

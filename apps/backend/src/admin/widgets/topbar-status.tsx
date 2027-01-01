@@ -1,7 +1,8 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
-import { RotateCcw } from "../components/icons"
 import { useEffect, useState } from "react"
+import { RotateCcw } from "../components/icons"
+import { OrderAlertIndicator } from "../components/orders/order-alert-indicator"
 import {
   isSandboxFallbackActive,
   resetSandboxData,
@@ -24,12 +25,11 @@ const TopbarStatusWidget = () => {
     window.location.reload()
   }
 
-  if (!sandboxActive) return null
-
   return (
     <div className="flex items-center gap-2">
+      <OrderAlertIndicator />
 
-      {(
+      {sandboxActive ? (
         <div className="inline-flex items-center gap-1.5 rounded-[9px] bg-[var(--tag-orange-bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--tag-orange-text)]">
           <span>Modo Sandbox Offline</span>
           <button
@@ -43,7 +43,7 @@ const TopbarStatusWidget = () => {
             Repor
           </button>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

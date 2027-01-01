@@ -2,7 +2,6 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import {
   getIntegrationsSummary,
-  isAppyPayConfiguredFromEnv,
   isCloudflareSaasConfiguredFromEnv,
   isMeilisearchConfiguredFromEnv,
   isRedisInfraConfiguredFromEnv,
@@ -74,22 +73,10 @@ const EnvSchema = z.object({
   COOKIE_SAME_SITE: z.enum(["auto", "none", "lax"]).default("auto"),
   COOKIE_DOMAIN: z.string().trim().optional(),
 
-  // AppyPay Angola (Multicaixa Express GPO & Pagamento por Referência)
-  APPYPAY_AUTH_URL: z
-    .string()
-    .trim()
-    .default("https://auth.appypay.co.ao/connect/token"),
-  APPYPAY_BASE_URL: z
-    .string()
-    .trim()
-    .default("https://gwy-api.appypay.co.ao/v2.0"),
-  APPYPAY_CLIENT_ID: z.string().trim().optional(),
-  APPYPAY_CLIENT_SECRET: z.string().trim().optional(),
-  APPYPAY_RESOURCE: z.string().trim().optional(),
-  APPYPAY_WEBHOOK_SECRET: z.string().trim().optional(),
-  APPYPAY_GPO_PAYMENT_METHOD: z.string().trim().default("GPO_APPYPAY"),
-  APPYPAY_REF_PAYMENT_METHOD: z.string().trim().default("REF_APPYPAY"),
-  APPYPAY_ENTITY: z.string().trim().default("00191"),
+  // Modo de checkout ativo (whatsapp enquanto o checkout simplificado não é ativado)
+  CHECKOUT_MODE: z.enum(["whatsapp", "full"]).default("whatsapp"),
+  WHATSAPP_DEFAULT_ORDER_PHONE: z.string().trim().optional(),
+  WHATSAPP_ADMIN_ALERT_EMAIL: z.string().trim().optional(),
 
   // WhatsApp Business (Meta Cloud API — Canal principal Angola)
   WHATSAPP_ACCESS_TOKEN: z.string().trim().optional(),
@@ -174,11 +161,6 @@ export function toEnvStringRecord(env: BackendEnv): Record<string, string | unde
   }
 }
 
-export function isAppyPayConfigured(): boolean {
-  const env = getBackendEnv()
-  return isAppyPayConfiguredFromEnv(toEnvStringRecord(env))
-}
-
 export function isWhatsAppConfigured(): boolean {
   const env = getBackendEnv()
   return isWhatsAppConfiguredFromEnv(toEnvStringRecord(env))
@@ -230,6 +212,75 @@ export function getBackendIntegrationsSummary(): IntegrationsSummary {
 }
 
 let cachedEnv: BackendEnv | null = null
+let warnedMissingRedisInProd = false
+
+const MIN_PROD_SECRET_LENGTH = 32
+
+function isWeakOrDefaultSecret(value: string): boolean {
+  return (
+    value.length < MIN_PROD_SECRET_LENGTH ||
+    value.includes("change-me") ||
+    value.startsWith("mystore-dev-")
+  )
+}
+
+export function validateProductionEnv(env: BackendEnv): { warnings: string[] } {
+  const warnings: string[] = []
+  if (env.NODE_ENV !== "production") {
+    return { warnings }
+  }
+
+  if (!env.DATABASE_URL) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "DATABASE_URL is required in production"
+    )
+  }
+
+  const weakSecrets = (
+    [
+      ["JWT_SECRET", env.JWT_SECRET],
+      ["COOKIE_SECRET", env.COOKIE_SECRET],
+      ["PREVIEW_SECRET", env.PREVIEW_SECRET],
+      ["REVALIDATE_SECRET", env.REVALIDATE_SECRET],
+      ["MYSHOP_SSR_SECRET", env.MYSHOP_SSR_SECRET],
+    ] as const
+  )
+    .filter(([, value]) => isWeakOrDefaultSecret(value))
+    .map(([name]) => name)
+
+  if (weakSecrets.length > 0) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Production secrets must be unique, non-default, and at least ${MIN_PROD_SECRET_LENGTH} characters: ${weakSecrets.join(", ")}`
+    )
+  }
+
+  if (
+    env.MCP_ENABLED === "true" &&
+    (!env.MCP_TOKEN_PEPPER ||
+      env.MCP_TOKEN_PEPPER.length < 16 ||
+      env.MCP_TOKEN_PEPPER.includes("change-me"))
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "MCP_TOKEN_PEPPER (min 16 chars) is required in production when MCP_ENABLED=true"
+    )
+  }
+
+  if (!isRedisInfraConfiguredFromEnv(toEnvStringRecord(env))) {
+    warnings.push(
+      "REDIS_URL nao configurado em producao: rate limiting, cache e limites SSE funcionarao apenas em memoria por instancia."
+    )
+  }
+
+  return { warnings }
+}
+
+export function resetBackendEnvCacheForTests(): void {
+  cachedEnv = null
+  warnedMissingRedisInProd = false
+}
 
 export function getBackendEnv(): BackendEnv {
   if (cachedEnv) {
@@ -248,36 +299,11 @@ export function getBackendEnv(): BackendEnv {
   }
 
   const env = parsed.data
-
-  if (env.NODE_ENV === "production") {
-    if (!env.DATABASE_URL) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "DATABASE_URL is required in production"
-      )
-    }
-    if (
-      env.JWT_SECRET.includes("change-me") ||
-      env.COOKIE_SECRET.includes("change-me") ||
-      env.PREVIEW_SECRET.includes("change-me") ||
-      env.REVALIDATE_SECRET.includes("change-me") ||
-      env.MYSHOP_SSR_SECRET.includes("change-me")
-    ) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "JWT_SECRET, COOKIE_SECRET, PREVIEW_SECRET, REVALIDATE_SECRET, and MYSHOP_SSR_SECRET must be rotated before running in production"
-      )
-    }
-    if (
-      env.MCP_ENABLED === "true" &&
-      (!env.MCP_TOKEN_PEPPER ||
-        env.MCP_TOKEN_PEPPER.length < 16 ||
-        env.MCP_TOKEN_PEPPER.includes("change-me"))
-    ) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "MCP_TOKEN_PEPPER (min 16 chars) is required in production when MCP_ENABLED=true"
-      )
+  const { warnings } = validateProductionEnv(env)
+  if (warnings.length > 0 && !warnedMissingRedisInProd) {
+    warnedMissingRedisInProd = true
+    for (const warning of warnings) {
+      console.warn(`[env] ${warning}`)
     }
   }
 

@@ -4,7 +4,7 @@ export type MigrationImpactInput = {
   monthlyOrders: number
   averageTicketAOA: number
   currentChannel: CurrentChannelKey
-  appypayEnabled?: boolean
+  whatsappCheckoutEnabled?: boolean
 }
 
 export type MigrationImpactResult = {
@@ -47,19 +47,19 @@ const CHANNEL_MULTIPLIERS: Record<
 
 /**
  * Calcula o impacto operacional real ao migrar uma operação comercial em Angola
- * para uma loja online automatizada na MyShop (com ou sem AppyPay ativo).
+ * para uma loja online automatizada na MyShop (com ou sem checkout via WhatsApp ativo).
  */
 export function calculateMigrationImpact(
   input: MigrationImpactInput
 ): MigrationImpactResult {
   const safeOrders = Math.max(1, Math.min(10000, Math.round(input.monthlyOrders)))
   const safeTicket = Math.max(1000, Math.round(input.averageTicketAOA))
-  const appypayEnabled = input.appypayEnabled ?? true
+  const whatsappCheckoutEnabled = input.whatsappCheckoutEnabled ?? true
   const config = CHANNEL_MULTIPLIERS[input.currentChannel]
 
   const monthlyGMV = safeOrders * safeTicket
-  const minutesFactor = appypayEnabled ? 1 : 0.65
-  const revenueFactor = appypayEnabled ? 1 : 0.6
+  const minutesFactor = whatsappCheckoutEnabled ? 1 : 0.65
+  const revenueFactor = whatsappCheckoutEnabled ? 1 : 0.6
 
   const hoursSavedPerMonth = Math.max(
     1,
@@ -74,7 +74,7 @@ export function calculateMigrationImpact(
     hoursSavedPerMonth,
     recoveredRevenueAOA,
     annualRecoveredRevenueAOA: recoveredRevenueAOA * 12,
-    checkoutSpeedMultiplier: appypayEnabled
+    checkoutSpeedMultiplier: whatsappCheckoutEnabled
       ? config.speedLabel
       : "2.0x mais rápido",
     estimatedLaunchHours: config.migrationHours,
@@ -102,7 +102,7 @@ export const ANGOLA_COMPARISON_ROWS: ChannelComparisonRow[] = [
     whatsapp: "Envio manual de IBAN e conferência de PDFs por mensagem",
     marketplace: "Prazos longos de repasse e comissões por cada venda",
     myshop:
-      "AppyPay (Multicaixa Express e Referência) + Pagamento na entrega",
+      "Checkout simplificado via WhatsApp + Pagamento na entrega e registo no Admin",
   },
   {
     criterion: "Stock & Tamanhos",
@@ -141,10 +141,10 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
   {
     step: "02",
-    title: "Ligue a AppyPay e as zonas de entrega",
+    title: "Configure o WhatsApp e as zonas de entrega",
     description:
-      "Conecte a sua conta e app da AppyPay para aceitar Multicaixa Express e Referência (ou ative Pagamento na Entrega) e defina taxas por município em Luanda e províncias.",
-    detail: "Conta e app AppyPay necessários para pagamentos online",
+      "Indique o número de WhatsApp da loja para receber alertas de novos pedidos com dados do cliente e morada prontos, e defina taxas por município em Luanda e províncias.",
+    detail: "Alertas automáticos e conclusão em 1 clique no Admin",
   },
   {
     step: "03",
@@ -186,7 +186,7 @@ export const MYSHOP_PLANS: MyShopPlanConfig[] = [
     features: [
       "Loja online própria com endereço pelo nome da marca",
       "Até 50 produtos ativos com variantes de cor e tamanho",
-      "Integração AppyPay (Multicaixa Express / Referência) + Pagamento na entrega",
+      "Checkout simplificado via WhatsApp + Pagamento na entrega",
       "Regras de envio para municípios de Luanda e províncias",
       "Carrinho persistente e apoio por WhatsApp em horário útil",
     ],
@@ -222,7 +222,7 @@ export const MYSHOP_PLANS: MyShopPlanConfig[] = [
       "Catálogo e encomendas preparados para alto volume",
       "Domínio personalizado (.ao ou .com) e isolamento multi-loja dedicado",
       "Múltiplos utilizadores no Painel Admin e histórico de versões do tema",
-      "Acompanhamento dedicado para migração e configuração AppyPay",
+      "Acompanhamento dedicado para migração e configuração de alertas no WhatsApp",
     ],
   },
 ]
@@ -238,19 +238,19 @@ export type LandingFaqItem = {
 
 export const FAQ_CATEGORIES: { key: FaqCategoryKey; label: string }[] = [
   { key: "all", label: "Todas" },
-  { key: "pagamentos", label: "Pagamentos & AppyPay" },
+  { key: "pagamentos", label: "Pedidos & WhatsApp" },
   { key: "operacao", label: "Loja & Entregas" },
   { key: "planos", label: "Planos & Migração" },
 ]
 
 export const LANDING_FAQ_ITEMS: LandingFaqItem[] = [
   {
-    id: "faq-appypay",
+    id: "faq-whatsapp-checkout",
     category: "pagamentos",
     question:
-      "O que preciso para receber pagamentos por Multicaixa Express e Referência?",
+      "Como funciona o checkout simplificado pelo WhatsApp?",
     answer:
-      "Para aceitar pagamentos online automáticos em Kwanza na sua loja, precisa de ter uma conta comercial ativa e uma aplicação (app) criada na AppyPay. Ao ligar as credenciais da AppyPay à sua loja MyShop, os clientes pagam por Multicaixa Express ou Referência sem precisar enviar comprovativos manualmente. Se preferir começar apenas com Pagamento na Entrega, pode ativar sem gateway externo.",
+      "O cliente escolhe os produtos, preenche apenas os dados básicos de contacto e morada de entrega e clica em Comprar pelo WhatsApp. O pedido fica imediatamente registado no Painel Admin com alerta ao lojista e abre uma mensagem pronta com todos os produtos e dados do cliente para concluir entrega e pagamento.",
   },
   {
     id: "faq-cartao-visa",

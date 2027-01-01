@@ -9,12 +9,15 @@ export const DEFAULT_COUNTRY_CODE = (
 
 const configuredUrl = () => process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "")
 
+const SAFE_HOST_PATTERN = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::[0-9]{1,5})?$/
+
 const originFromHeaders = (get: (name: string) => string | null) => {
-  const host = (get("x-forwarded-host") ?? get("host"))?.split(",")[0].trim()
-  if (!host) {
+  const host = (get("x-forwarded-host") ?? get("host"))?.split(",")[0]?.trim()
+  if (!host || host.length > 255 || !SAFE_HOST_PATTERN.test(host)) {
     return undefined
   }
-  const proto = get("x-forwarded-proto")?.split(",")[0].trim() || "https"
+  const rawProto = get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
+  const proto = rawProto === "http" || rawProto === "https" ? rawProto : "https"
   return `${proto}://${host}`
 }
 

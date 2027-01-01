@@ -7,12 +7,8 @@ import {
   resolveTenantPath,
   resolveTenantSlug,
 } from "../../../../storefront/src/lib/tenant"
+import { resetCacheForTests } from "../cache"
 import MyshopModuleService from "../../modules/myshop/service"
-
-jest.mock("../cache", () => ({
-  getCachedJson: jest.fn().mockResolvedValue(null),
-  setCachedJson: jest.fn().mockResolvedValue(undefined),
-}))
 
 describe("resolveTenantContext", () => {
   const activeStore = {
@@ -38,6 +34,7 @@ describe("resolveTenantContext", () => {
   const graph = jest.fn()
 
   beforeEach(() => {
+    resetCacheForTests()
     listMyshopStores.mockReset()
     graph.mockReset()
     graph.mockImplementation(async ({ entity }: { entity: string }) => {

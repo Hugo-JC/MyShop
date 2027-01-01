@@ -2,12 +2,10 @@ import { createHmac } from "node:crypto"
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-  buildAppyPayGpoPayload,
-  buildAppyPayReferencePayload,
-  mapAppyPayStatusToMedusa,
-  normalizeAngolaPhone,
-  verifyAppyPayWebhookSignature,
-} from "../appypay"
+  verifyHmacSha256Signature,
+  verifyTimestampedPayloadSignature,
+  signTimestampedPayload,
+} from "../crypto-signatures"
 import { getIntegrationsSummary } from "../integrations-status"
 import {
   escapeNotificationHtml,
@@ -15,6 +13,7 @@ import {
   renderOrderEmailTemplate,
   renderWhatsAppOrderText,
 } from "../notifications"
+import { buildWhatsAppDeepLink, normalizeAngolaPhone } from "../phone"
 import { PRICE_CURRENCIES } from "../../search/helpers/currencies"
 
 test("normalizeAngolaPhone accepts local and +244 formats and rejects invalid numbers", () => {
@@ -31,64 +30,74 @@ test("normalizeAngolaPhone accepts local and +244 formats and rejects invalid nu
   assert.throws(() => normalizeAngolaPhone("92345"))
 })
 
-test("buildAppyPayGpoPayload and buildAppyPayReferencePayload enforce AOA rounding and fields", () => {
-  const gpo = buildAppyPayGpoPayload({
-    amount: 24999.6,
-    currencyCode: "aoa",
-    sessionId: "paysess_abc123",
-    phoneNumber: "+244 923 456 789",
-  })
-  assert.equal(gpo.amount, 25000)
-  assert.equal(gpo.currency, "AOA")
-  assert.deepEqual(gpo.paymentInfo, { phoneNumber: "923456789" })
-
-  const ref = buildAppyPayReferencePayload({
-    amount: 15000,
-    currencyCode: "AOA",
-    sessionId: "paysess_ref01",
-    expiresInHours: 48,
-  })
-  assert.equal(ref.amount, 15000)
-  assert.equal(ref.currency, "AOA")
-  assert.equal(typeof (ref.options as { expirationDate?: string }).expirationDate, "string")
+test("buildWhatsAppDeepLink constructs strict wa.me URLs and rejects invalid phones", () => {
+  const link = buildWhatsAppDeepLink("923 456 789", "Olá! Quero comprar.")
+  assert.equal(
+    link,
+    "https://wa.me/244923456789?text=Ol%C3%A1!%20Quero%20comprar."
+  )
+  assert.equal(buildWhatsAppDeepLink("abc", "hello"), null)
 })
 
-test("verifyAppyPayWebhookSignature validates HMAC-SHA256 in constant time", () => {
-  const secret = "appypay-test-webhook-secret"
-  const rawBody = JSON.stringify({ id: "chg_1", status: "Success", amount: 15000 })
+test("verifyHmacSha256Signature and timestamped verification protect webhooks", () => {
+  const secret = "myshop-test-webhook-secret-123"
+  const rawBody = JSON.stringify({ id: "ord_1", status: "placed", total: 15000 })
   const signature = createHmac("sha256", secret).update(rawBody).digest("hex")
 
-  assert.equal(verifyAppyPayWebhookSignature(rawBody, signature, secret), true)
-  assert.equal(verifyAppyPayWebhookSignature(rawBody, `sha256=${signature}`, secret), true)
-  assert.equal(verifyAppyPayWebhookSignature(rawBody, "deadbeef".repeat(8), secret), false)
-  assert.equal(verifyAppyPayWebhookSignature(rawBody, signature, undefined), false)
-})
+  assert.equal(verifyHmacSha256Signature(rawBody, signature, secret).valid, true)
+  assert.equal(
+    verifyHmacSha256Signature(rawBody, `sha256=${signature}`, secret).valid,
+    true
+  )
+  assert.equal(
+    verifyHmacSha256Signature(rawBody, "deadbeef".repeat(8), secret).valid,
+    false
+  )
+  assert.equal(verifyHmacSha256Signature(rawBody, signature, undefined).valid, false)
 
-test("mapAppyPayStatusToMedusa covers all AppyPay lifecycle states", () => {
-  assert.equal(mapAppyPayStatusToMedusa("Success"), "captured")
-  assert.equal(mapAppyPayStatusToMedusa("Authorized"), "authorized")
-  assert.equal(mapAppyPayStatusToMedusa("Pending"), "pending")
-  assert.equal(mapAppyPayStatusToMedusa("Expired"), "canceled")
-  assert.equal(mapAppyPayStatusToMedusa("Failed"), "error")
+  const signed = signTimestampedPayload(rawBody, secret, 1_700_000_000)
+  assert.equal(
+    verifyTimestampedPayloadSignature({
+      rawBody,
+      signatureHeader: signed.signature,
+      timestampHeader: String(signed.timestamp),
+      secret,
+      nowUnixSeconds: 1_700_000_100,
+      maxSkewSeconds: 300,
+    }).valid,
+    true
+  )
+  assert.equal(
+    verifyTimestampedPayloadSignature({
+      rawBody,
+      signatureHeader: signed.signature,
+      timestampHeader: String(signed.timestamp),
+      secret,
+      nowUnixSeconds: 1_700_000_999,
+      maxSkewSeconds: 300,
+    }).reason,
+    "timestamp_expired"
+  )
 })
 
 test("notifications escape HTML XSS payloads and format WhatsApp Angola recipients", () => {
   assert.equal(formatWhatsAppRecipient("923 111 222"), "244923111222")
-  assert.equal(escapeNotificationHtml('<script>alert("x")</script>'), "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;")
+  assert.equal(
+    escapeNotificationHtml('<script>alert("x")</script>'),
+    "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"
+  )
 
-  const email = renderOrderEmailTemplate("payment-reference", {
+  const email = renderOrderEmailTemplate("merchant-new-order", {
     displayId: 42,
     storeName: '<Loja & "Moda">',
     customerName: "Ana <script>",
     totalAmount: 18500,
     currencyCode: "aoa",
-    referenceEntity: "00191",
-    referenceNumber: "918273645",
   })
 
   assert.ok(!email.html.includes("<script>"))
-  assert.ok(email.html.includes("Entidade:"))
-  assert.ok(email.html.includes("918273645"))
+  assert.ok(email.html.includes("Novo pedido"))
+  assert.ok(!email.html.includes("AppyPay"))
 
   const waText = renderWhatsAppOrderText("order-confirmation", {
     displayId: 42,
@@ -101,21 +110,20 @@ test("notifications escape HTML XSS payloads and format WhatsApp Angola recipien
   assert.ok(waText.includes("Kz"))
 })
 
-test("getIntegrationsSummary reports status without leaking secret values and includes AOA in search", () => {
+test("getIntegrationsSummary omits removed AppyPay and never leaks secret values", () => {
   assert.ok(PRICE_CURRENCIES.includes("aoa"))
 
   const summary = getIntegrationsSummary({
-    APPYPAY_CLIENT_ID: "cid_public",
-    APPYPAY_CLIENT_SECRET: "super-secret-value-never-leak",
-    APPYPAY_RESOURCE: "appypay-api",
+    WHATSAPP_ACCESS_TOKEN: "wa_secret_never_leak",
+    WHATSAPP_PHONE_NUMBER_ID: "123456789",
     RESEND_API_KEY: "re_secret_never_leak",
     RESEND_FROM_EMAIL: "pedidos@myshop.ao",
   })
 
   const serialized = JSON.stringify(summary)
-  assert.equal(serialized.includes("super-secret-value-never-leak"), false)
+  assert.equal(serialized.includes("wa_secret_never_leak"), false)
   assert.equal(serialized.includes("re_secret_never_leak"), false)
-  assert.equal(summary.items.find((i) => i.id === "appypay")?.configured, true)
+  assert.equal(serialized.toLowerCase().includes("appypay"), false)
   assert.equal(summary.items.find((i) => i.id === "resend")?.configured, true)
-  assert.equal(summary.items.find((i) => i.id === "whatsapp")?.configured, false)
+  assert.equal(summary.items.find((i) => i.id === "whatsapp")?.configured, true)
 })

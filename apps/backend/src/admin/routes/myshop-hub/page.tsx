@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   Coins,
-  CreditCard,
   Globe2,
   Home,
   Lock,
@@ -394,7 +393,6 @@ const TASK_ICONS: Record<string, IconComponent> = {
   "catalog-ready": PackagePlus,
   "theme-published": Palette,
   "tigris-storage": Upload,
-  appypay: CreditCard,
   whatsapp: MessageCircle,
 }
 

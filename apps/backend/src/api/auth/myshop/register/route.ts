@@ -8,11 +8,14 @@ import { validateAdminSignupInput } from "../../../../lib/admin-signup"
 export const AdminSignupBodySchema = z.strictObject({
   first_name: z.string().trim().min(2).max(50),
   last_name: z.string().trim().min(2).max(50),
-  email: z.string().trim().min(5).max(160),
+  email: z.string().trim().email().min(5).max(160),
   password: z.string().min(8).max(128),
   confirm_password: z.string().min(8).max(128),
 })
 export type AdminSignupBodySchema = z.infer<typeof AdminSignupBodySchema>
+
+const GENERIC_SIGNUP_CONFLICT_MESSAGE =
+  "Não foi possível concluir o registo com este e-mail. Verifica os dados ou inicia sessão."
 
 /**
  * Registers a new merchant admin account using Medusa's official emailpass
@@ -43,8 +46,8 @@ export async function POST(
   )
   if (existingUsers.length > 0) {
     return res.status(409).json({
-      type: "duplicate_error",
-      message: "Já existe uma conta registada com este e-mail.",
+      type: "registration_unavailable",
+      message: GENERIC_SIGNUP_CONFLICT_MESSAGE,
     })
   }
 
@@ -63,8 +66,8 @@ export async function POST(
 
   if (existingIdentities.length > 0) {
     return res.status(409).json({
-      type: "duplicate_error",
-      message: "Já existe uma conta registada com este e-mail.",
+      type: "registration_unavailable",
+      message: GENERIC_SIGNUP_CONFLICT_MESSAGE,
     })
   }
 
@@ -79,9 +82,8 @@ export async function POST(
   const authResult = await authService.register("emailpass", authInput)
   if (!authResult.success || !authResult.authIdentity?.id) {
     return res.status(409).json({
-      type: "duplicate_error",
-      message:
-        "Não foi possível registar este e-mail. Verifica se já existe uma conta.",
+      type: "registration_unavailable",
+      message: GENERIC_SIGNUP_CONFLICT_MESSAGE,
     })
   }
 
@@ -111,20 +113,16 @@ export async function POST(
         last_name: user.last_name ?? last_name,
       },
     })
-  } catch (error) {
+  } catch {
     // Roll back the newly created auth identity so the email is not left stuck.
     try {
       await authService.deleteAuthIdentities([authIdentityId])
     } catch {
       // Best-effort cleanup
     }
-    const message =
-      error instanceof Error && error.message
-        ? error.message
-        : "Não foi possível concluir o registo da conta."
     return res.status(400).json({
       type: "invalid_data",
-      message,
+      message: "Não foi possível concluir o registo da conta. Tenta novamente.",
     })
   }
 }

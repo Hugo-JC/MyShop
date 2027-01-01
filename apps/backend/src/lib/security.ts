@@ -51,6 +51,43 @@ export function securityHeadersMiddleware(
   )
 }
 
+const apiHelmetMiddleware = helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  frameguard: { action: "deny" },
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+  },
+})
+
+/**
+ * Tighter headers for JSON API endpoints that never render HTML documents
+ * inside a browser frame or execute scripts.
+ */
+export function apiSecurityHeadersMiddleware(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'"
+  )
+  res.setHeader("X-Content-Type-Options", "nosniff")
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  )
+  return apiHelmetMiddleware(
+    req as unknown as Parameters<typeof apiHelmetMiddleware>[0],
+    res as unknown as Parameters<typeof apiHelmetMiddleware>[1],
+    next as unknown as Parameters<typeof apiHelmetMiddleware>[2]
+  )
+}
+
 export function isTrustedSsrRequest(req: MedusaRequest): boolean {
   const header = req.headers["x-mystore-ssr-auth"]
   const token = Array.isArray(header) ? header[0] : header
@@ -69,6 +106,17 @@ export function isTrustedSsrRequest(req: MedusaRequest): boolean {
   return crypto.timingSafeEqual(tokenBuf, secretBuf)
 }
 
+const SAFE_IP_CHARS = /^[0-9a-fA-F.:]+$/
+
+function sanitizeIpCandidate(raw?: string): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 64 || !SAFE_IP_CHARS.test(trimmed)) {
+    return null
+  }
+  return trimmed
+}
+
 export function resolveSafeClientIp(req: MedusaRequest): string {
   const forwarded = req.headers["x-forwarded-for"]
   const rawForwarded = Array.isArray(forwarded)
@@ -78,12 +126,12 @@ export function resolveSafeClientIp(req: MedusaRequest): string {
       : ""
   const forwardedParts = rawForwarded
     .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
+    .map((p) => sanitizeIpCandidate(p))
+    .filter((p): p is string => Boolean(p))
   if (forwardedParts.length > 0) {
     return forwardedParts[forwardedParts.length - 1]
   }
-  return req.ip || "unknown"
+  return sanitizeIpCandidate(req.ip) || "unknown"
 }
 
 function resolveClientKey(req: MedusaRequest): string {
@@ -143,17 +191,23 @@ export function createRateLimiterMiddleware(options: {
     const redis = getRateLimitRedis()
     if (redis) {
       try {
-        // Single pipeline round trip instead of sequential incr + pttl + pexpire
+        // Initialize key with TTL atomically via SET NX PX before INCR so a
+        // transient failure never leaves a permanent rate-limit lock without TTL
+        // (and requires zero Lua scripting support).
         const pipe = redis.pipeline()
+        pipe.set(key, "0", "PX", options.windowMs, "NX")
         pipe.incr(key)
         pipe.pttl(key)
         const results = await pipe.exec()
-        const count = Number(results?.[0]?.[1] ?? 1)
-        let ttl = Number(results?.[1]?.[1] ?? -1)
-        if (count === 1 || ttl < 0) {
-          void redis.pexpire(key, options.windowMs).catch(() => {
+        const count = Number(results?.[1]?.[1] ?? 1)
+        let ttl = Number(results?.[2]?.[1] ?? -1)
+        if (ttl === -1) {
+          // Heal legacy keys created without an expiration.
+          await redis.pexpire(key, options.windowMs).catch(() => {
             tripSharedRedisCooldown()
           })
+          ttl = options.windowMs
+        } else if (ttl < 0) {
           ttl = options.windowMs
         }
         const resetAt = now + (ttl > 0 ? ttl : options.windowMs)
@@ -263,16 +317,50 @@ export function originGuardMiddleware(
     return next()
   }
 
-  const originHeader = req.headers.origin
-  if (!originHeader) {
+  const rawOrigin = req.headers.origin
+  const originHeader = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin
+  if (originHeader && originHeader.trim()) {
+    if (!isOriginAllowed(originHeader)) {
+      return res.status(403).json({
+        type: "forbidden_origin",
+        message: "Origem nao autorizada para esta operacao.",
+      })
+    }
     return next()
   }
 
-  if (!isOriginAllowed(originHeader)) {
+  const rawFetchSite = req.headers["sec-fetch-site"]
+  const fetchSite = (
+    Array.isArray(rawFetchSite) ? rawFetchSite[0] : rawFetchSite || ""
+  )
+    .trim()
+    .toLowerCase()
+  if (fetchSite === "cross-site") {
     return res.status(403).json({
       type: "forbidden_origin",
       message: "Origem nao autorizada para esta operacao.",
     })
+  }
+
+  const hasCookie = Boolean(req.headers.cookie)
+  const hasBearer = Boolean(req.headers.authorization)
+  if (hasCookie && !hasBearer && !isTrustedSsrRequest(req)) {
+    const rawReferer = req.headers.referer
+    const referer = Array.isArray(rawReferer) ? rawReferer[0] : rawReferer
+    if (referer && referer.trim()) {
+      let refererOrigin: string | null = null
+      try {
+        refererOrigin = new URL(referer.trim()).origin
+      } catch {
+        refererOrigin = null
+      }
+      if (!refererOrigin || !isOriginAllowed(refererOrigin)) {
+        return res.status(403).json({
+          type: "forbidden_origin",
+          message: "Origem nao autorizada para esta operacao.",
+        })
+      }
+    }
   }
 
   return next()

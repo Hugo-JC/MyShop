@@ -1,6 +1,7 @@
 import { authenticate, configureStoreSearch, defineMiddlewares } from "@medusajs/framework/http"
 import { enforceAdminGoogleAllowlist } from "../lib/admin-google-auth"
 import {
+  apiSecurityHeadersMiddleware,
   createRateLimiterMiddleware,
   originGuardMiddleware,
   securityHeadersMiddleware,
@@ -67,6 +68,12 @@ const wishlistRateLimiter = createRateLimiterMiddleware({
   windowMs: 60_000,
 })
 
+const whatsappOrderRateLimiter = createRateLimiterMiddleware({
+  prefix: "whatsapp-order",
+  max: 12,
+  windowMs: 60_000,
+})
+
 const adminMystoreRateLimiter = createRateLimiterMiddleware({
   prefix: "admin-mystore",
   max: 180,
@@ -116,7 +123,7 @@ export default defineMiddlewares({
   routes: [
     {
       matcher: "/.well-known/*",
-      middlewares: [securityHeadersMiddleware],
+      middlewares: [apiSecurityHeadersMiddleware],
     },
     {
       matcher: "/media/*",
@@ -129,46 +136,46 @@ export default defineMiddlewares({
     {
       matcher: "/oauth/register",
       method: ["POST"],
-      middlewares: [mcpOAuthDcrRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, mcpOAuthDcrRateLimiter],
     },
     {
       matcher: "/oauth/token",
       method: ["POST"],
       bodyParser: { sizeLimit: "64kb" },
-      middlewares: [mcpOAuthRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, mcpOAuthRateLimiter],
     },
     {
       matcher: "/oauth/revoke",
       method: ["POST"],
       bodyParser: { sizeLimit: "32kb" },
-      middlewares: [mcpOAuthRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, mcpOAuthRateLimiter],
     },
     {
       matcher: "/mcp",
       bodyParser: { sizeLimit: "8mb" },
-      middlewares: [securityHeadersMiddleware, mcpGatewayRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, mcpGatewayRateLimiter],
     },
     {
       matcher: "/store/*",
       middlewares: [
-        securityHeadersMiddleware,
+        apiSecurityHeadersMiddleware,
         originGuardMiddleware,
         storeTenantContextMiddleware,
       ],
     },
     {
       matcher: "/admin/*",
-      middlewares: [securityHeadersMiddleware, originGuardMiddleware],
+      middlewares: [apiSecurityHeadersMiddleware, originGuardMiddleware],
     },
     {
       matcher: "/auth/*",
-      middlewares: [securityHeadersMiddleware, authRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, authRateLimiter],
     },
     {
       method: ["POST"],
       matcher: "/auth/myshop/register",
       bodyParser: { sizeLimit: "16kb" },
-      middlewares: [securityHeadersMiddleware, originGuardMiddleware, signupRateLimiter],
+      middlewares: [apiSecurityHeadersMiddleware, originGuardMiddleware, signupRateLimiter],
     },
     {
       method: ["GET", "POST"],
@@ -233,6 +240,12 @@ export default defineMiddlewares({
     {
       matcher: "/store/mystore/products*",
       middlewares: [catalogRateLimiter, requireTenantContextMiddleware],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/mystore/whatsapp-order",
+      bodyParser: { sizeLimit: "32kb" },
+      middlewares: [whatsappOrderRateLimiter, requireTenantContextMiddleware],
     },
     {
       matcher: "/store/myshop*",

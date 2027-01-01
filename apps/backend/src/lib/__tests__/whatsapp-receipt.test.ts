@@ -44,7 +44,7 @@ test("buildOrderReceiptNotificationData and renderWhatsAppOrderText produce comp
         {
           payment_sessions: [
             {
-              provider_id: "pp_appypay_ref",
+              provider_id: "pp_system_default",
               data: { reference: { entity: "00191", referenceNumber: "123456789" } },
             },
           ],

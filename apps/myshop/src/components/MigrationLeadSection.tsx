@@ -113,7 +113,7 @@ export function MigrationLeadSection({
                   <Phone className="w-4 h-4" />
                 </span>
                 <span className="pt-1">
-                  Apoio para ligar a sua conta e app da AppyPay (Multicaixa Express e Referência)
+                  Apoio para configurar o checkout via WhatsApp e alertas imediatos de novos pedidos
                 </span>
               </div>
               <div className="flex items-start gap-3">
@@ -158,7 +158,7 @@ export function MigrationLeadSection({
                       <span className="font-semibold text-[#1A1C20]">
                         {submitted.email}
                       </span>{" "}
-                      para recolher as fotos, os preços iniciais e orientar a ligação com a sua app AppyPay.
+                      para recolher as fotos, os preços iniciais e configurar os alertas do WhatsApp da sua loja.
                     </p>
                   </div>
 

@@ -26,10 +26,10 @@ export async function GET(
 
   const rawStoreId = req.query?.store_id
   const storeId = typeof rawStoreId === "string" ? rawStoreId.trim() : ""
-  if (!storeId) {
+  if (!storeId || storeId.length > 128) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      "Parametro store_id e obrigatorio."
+      "Parametro store_id invalido ou obrigatorio."
     )
   }
 
@@ -58,8 +58,6 @@ export async function GET(
     ;(res as unknown as { flushHeaders: () => void }).flushHeaders()
   }
 
-  res.write(`retry: 3000\n: connected store=${store.id}\n\n`)
-
   let cleaned = false
   let heartbeat: ReturnType<typeof setInterval> | null = null
   let unsubscribe: () => void = () => {}
@@ -73,6 +71,22 @@ export async function GET(
     }
     unsubscribe()
     releaseSlot()
+  }
+
+  req.on("close", cleanup)
+  req.on("error", cleanup)
+  res.on("close", cleanup)
+
+  if (res.writableEnded || res.destroyed) {
+    cleanup()
+    return
+  }
+
+  try {
+    res.write(`retry: 3000\n: connected store=${store.id}\n\n`)
+  } catch {
+    cleanup()
+    return
   }
 
   // Replay missed events on reconnect when the client supplies Last-Event-ID
@@ -96,7 +110,10 @@ export async function GET(
   }
 
   unsubscribe = subscribeStoreEvents(store.id, (event) => {
-    if (cleaned) return
+    if (cleaned || res.writableEnded || res.destroyed) {
+      cleanup()
+      return
+    }
     try {
       res.write(formatSseMessage(event))
     } catch {
@@ -105,15 +122,15 @@ export async function GET(
   })
 
   heartbeat = setInterval(() => {
-    if (cleaned) return
+    if (cleaned || res.writableEnded || res.destroyed) {
+      cleanup()
+      return
+    }
     try {
       res.write(`: ping ${Date.now()}\n\n`)
     } catch {
       cleanup()
     }
   }, HEARTBEAT_INTERVAL_MS)
-
-  req.on("close", cleanup)
-  req.on("error", cleanup)
-  res.on("close", cleanup)
+  heartbeat.unref?.()
 }

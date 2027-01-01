@@ -42,8 +42,24 @@ const NON_STORE_SEGMENTS = new Set(["sync"])
 export function extractStoreIdFromAdminPath(path: string): string | null {
   const match = STORE_PATH.exec(path.split("?")[0] || "")
   if (!match) return null
-  const id = decodeURIComponent(match[1])
+  let id: string
+  try {
+    id = decodeURIComponent(match[1])
+  } catch {
+    return null
+  }
   return NON_STORE_SEGMENTS.has(id) ? null : id
+}
+
+function hasMalformedStoreIdEncoding(path: string): boolean {
+  const match = STORE_PATH.exec(path.split("?")[0] || "")
+  if (!match) return false
+  try {
+    decodeURIComponent(match[1])
+    return false
+  } catch {
+    return true
+  }
 }
 
 /**
@@ -56,7 +72,14 @@ export async function enforceAdminStoreOwnershipMiddleware(
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
-  const storeId = extractStoreIdFromAdminPath(req.originalUrl || req.path || "")
+  const rawPath = req.originalUrl || req.path || ""
+  if (hasMalformedStoreIdEncoding(rawPath)) {
+    return res
+      .status(400)
+      .json({ type: "invalid_data", message: "Identificador de loja inválido." })
+  }
+
+  const storeId = extractStoreIdFromAdminPath(rawPath)
   if (!storeId) return next()
 
   const userId = getAdminActorId(req)

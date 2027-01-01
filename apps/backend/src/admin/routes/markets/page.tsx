@@ -60,7 +60,9 @@ const MarketsPage = () => {
         tax_rate: Number(form.tax_rate) || 0,
         automatic_taxes: true,
         payment_providers:
-          form.currency_code === "AOA" ? ["AppyPay Multicaixa"] : ["Manual / Cartão"],
+          form.currency_code === "AOA"
+            ? ["WhatsApp / Pagamento na Entrega"]
+            : ["Manual / WhatsApp"],
         status: "active",
       }),
     onSuccess: (created) => {

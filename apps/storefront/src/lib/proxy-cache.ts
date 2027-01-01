@@ -76,8 +76,10 @@ export function getCachedTenantCheck(
   tenantLookupCache.set(normalized, cached)
   return {
     exists: cached.exists,
-    defaultCountryCode: cached.defaultCountryCode,
-    etag: cached.etag,
+    ...(cached.defaultCountryCode !== undefined
+      ? { defaultCountryCode: cached.defaultCountryCode }
+      : {}),
+    ...(cached.etag !== undefined ? { etag: cached.etag } : {}),
   }
 }
 

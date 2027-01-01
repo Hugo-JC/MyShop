@@ -1,17 +1,10 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
-import {
-  getPaymentInfo,
-  isAppyPay,
-  isAppyPayGpo,
-  isStripeLike,
-} from "@lib/constants"
+import { getPaymentInfo, isStripeLike } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
-import { normalizeAngolaMsisdn } from "@lib/util/appypay"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
-  AppyPayPaymentContainer,
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
 import Divider from "@modules/common/components/divider"
@@ -43,10 +36,6 @@ const Payment = ({
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
     activeSession?.provider_id ?? ""
   )
-  const [appyPayPhone, setAppyPayPhone] = useState(() => {
-    const candidate = cart.shipping_address?.phone || ""
-    return normalizeAngolaMsisdn(candidate).valid ? candidate : ""
-  })
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -71,9 +60,6 @@ const Payment = ({
   const paymentReady =
     (activeSession && (cart?.shipping_methods?.length ?? 0) !== 0) || paidByGiftcard
 
-  const appyPayGpoSelected = isAppyPayGpo(selectedPaymentMethod)
-  const appyPayPhoneCheck = normalizeAngolaMsisdn(appyPayPhone)
-
   const createQueryString = useCallback(
     (name: string, value: string) => {
       const params = new URLSearchParams(searchParams)
@@ -94,27 +80,15 @@ const Payment = ({
     setIsLoading(true)
     setError(null)
     try {
-      if (appyPayGpoSelected && !appyPayPhoneCheck.valid) {
-        setError(
-          appyPayPhoneCheck.error ||
-            "Informe um telemóvel angolano válido (ex: 923 456 789)."
-        )
-        return
-      }
-
       const shouldInputPaymentDetails =
         isStripeLike(selectedPaymentMethod) && !activeSession
 
       const checkActiveSession =
-        activeSession?.provider_id === selectedPaymentMethod &&
-        !appyPayGpoSelected
+        activeSession?.provider_id === selectedPaymentMethod
 
       if (!checkActiveSession) {
         await initiatePaymentSession(cart, {
           provider_id: selectedPaymentMethod,
-          data: appyPayGpoSelected
-            ? { phone_number: appyPayPhoneCheck.local9 }
-            : undefined,
         })
       }
 
@@ -182,13 +156,6 @@ const Payment = ({
                         setError={setError}
                         setPaymentComplete={setPaymentComplete}
                       />
-                    ) : isAppyPay(paymentMethod.id) ? (
-                      <AppyPayPaymentContainer
-                        paymentProviderId={paymentMethod.id}
-                        selectedPaymentOptionId={selectedPaymentMethod}
-                        phoneNumber={appyPayPhone}
-                        onPhoneChange={setAppyPayPhone}
-                      />
                     ) : (
                       <PaymentContainer
                         paymentProviderId={paymentMethod.id}
@@ -227,7 +194,6 @@ const Payment = ({
             isLoading={isLoading}
             disabled={
               (isStripeLike(selectedPaymentMethod) && !paymentComplete) ||
-              (appyPayGpoSelected && !appyPayPhoneCheck.valid) ||
               (!selectedPaymentMethod && !paidByGiftcard)
             }
             data-testid="submit-payment-button"
@@ -267,13 +233,7 @@ const Payment = ({
                     )?.icon || <CreditCard />}
                   </Container>
                   <Text className="tabular-nums">
-                    {isAppyPayGpo(activeSession.provider_id)
-                      ? typeof activeSession.data?.phone_masked === "string"
-                        ? `Telemóvel ${activeSession.data.phone_masked}`
-                        : "Pedido push 90s"
-                      : isAppyPay(activeSession.provider_id)
-                        ? "Entidade 00191 · Referência"
-                        : "Another step will appear"}
+                    Another step will appear
                   </Text>
                 </div>
               </div>

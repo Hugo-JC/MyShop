@@ -1,4 +1,6 @@
+import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import {
+  enforceAdminStoreOwnershipMiddleware,
   extractStoreIdFromAdminPath,
   isStoreOwnedBy,
 } from "../store-ownership"
@@ -13,10 +15,28 @@ describe("store ownership", () => {
     expect(extractStoreIdFromAdminPath("/admin/mystore/mcp/stores/st_3")).toBe("st_3")
   })
 
-  it("ignores collection routes", () => {
+  it("ignores collection routes and malformed encoding safely", () => {
     expect(extractStoreIdFromAdminPath("/admin/mystore/stores")).toBeNull()
     expect(extractStoreIdFromAdminPath("/admin/mystore/stores/sync")).toBeNull()
     expect(extractStoreIdFromAdminPath("/admin/products/prod_1")).toBeNull()
+    expect(extractStoreIdFromAdminPath("/admin/mystore/stores/%E0%A4%A")).toBeNull()
+  })
+
+  it("returns 400 instead of bypassing ownership on malformed store id encoding", async () => {
+    const status = jest.fn()
+    const json = jest.fn()
+    const next = jest.fn()
+    const res = { status, json } as unknown as MedusaResponse
+    status.mockReturnValue(res)
+
+    await enforceAdminStoreOwnershipMiddleware(
+      { originalUrl: "/admin/mystore/stores/%E0%A4%A/theme" } as MedusaRequest,
+      res,
+      next
+    )
+
+    expect(status).toHaveBeenCalledWith(400)
+    expect(next).not.toHaveBeenCalled()
   })
 
   it("only the owner can open a store", () => {

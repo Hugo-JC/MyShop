@@ -85,7 +85,7 @@ export function FaqSection() {
               Tudo esclarecido antes de começar
             </h2>
             <p className="text-sm sm:text-[15px] leading-[1.68] text-[#5A606D]">
-              Filtre por tema ou pesquise diretamente sobre AppyPay, entregas, rotas próprias ou planos.
+              Filtre por tema ou pesquise diretamente sobre WhatsApp, entregas, rotas próprias ou planos.
             </p>
 
             {/* Pesquisa direta no FAQ */}
@@ -101,7 +101,7 @@ export function FaqSection() {
                   role="searchbox"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Pesquisar (ex: AppyPay, planos, 3G)..."
+                  placeholder="Pesquisar (ex: WhatsApp, planos, 3G)..."
                   data-testid="faq-search-input"
                   className="w-full h-11 pl-10 pr-9 rounded-xl bg-white text-xs sm:text-sm text-[#1A1C20] placeholder:text-[#9CA3AF] shadow-[0_2px_12px_-4px_rgba(24,24,27,0.05)] focus:outline-none focus:ring-2 focus:ring-[#1F2937]/20"
                 />

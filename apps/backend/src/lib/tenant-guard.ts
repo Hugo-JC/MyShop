@@ -81,7 +81,14 @@ function extractResourceIdAfterPrefix(
     return null
   }
   const [segment] = rest.split("/")
-  return segment ? decodeURIComponent(segment) : null
+  if (!segment) {
+    return null
+  }
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
 }
 
 function isExactResourceCollectionPost(
@@ -447,7 +454,9 @@ export async function enforceTenantCartScopeMiddleware(
         ? (req.body as Record<string, unknown>)
         : {}
     const metadata =
-      body.metadata && typeof body.metadata === "object"
+      body.metadata &&
+      typeof body.metadata === "object" &&
+      !Array.isArray(body.metadata)
         ? (body.metadata as Record<string, unknown>)
         : {}
 
@@ -498,7 +507,11 @@ export async function enforceTenantCartScopeMiddleware(
     if (body) {
       const sanitized: Record<string, unknown> = { ...body }
       delete sanitized.sales_channel_id
-      if (sanitized.metadata && typeof sanitized.metadata === "object") {
+      if (
+        sanitized.metadata &&
+        typeof sanitized.metadata === "object" &&
+        !Array.isArray(sanitized.metadata)
+      ) {
         const cleanMeta: Record<string, unknown> = {}
         for (const [k, v] of Object.entries(
           sanitized.metadata as Record<string, unknown>
@@ -512,6 +525,8 @@ export async function enforceTenantCartScopeMiddleware(
           myshop_store_id: tenant.id,
           myshop_store_slug: tenant.slug,
         }
+      } else if (sanitized.metadata !== undefined) {
+        delete sanitized.metadata
       }
       req.body = sanitized
     }

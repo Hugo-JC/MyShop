@@ -1,9 +1,11 @@
-import { normalizeAngolaPhone } from "./appypay"
+import { normalizeAngolaPhone } from "./phone"
 import { MedusaError } from "@medusajs/framework/utils"
 
 export type NotificationTemplateId =
   | "order-confirmation"
   | "order-receipt"
+  | "merchant-new-order"
+  | "order-completed"
   | "payment-reference"
   | "shipment-created"
   | "cart-recovery"
@@ -371,6 +373,26 @@ export function renderWhatsAppOrderText(
         .filter(Boolean)
         .join("\n")
 
+    case "merchant-new-order":
+      return [
+        `*NOVO PEDIDO ${orderRef} — ${storeName.toUpperCase()}*`,
+        `Cliente: ${customer}`,
+        data.shippingAddressText ? `Entrega: ${data.shippingAddressText}` : null,
+        totalFormatted ? `Total: ${totalFormatted}` : null,
+        `Aceda ao painel Admin para confirmar o pedido, acompanhar a entrega e concluir (Entregue e Pago).`,
+      ]
+        .filter(Boolean)
+        .join("\n")
+
+    case "order-completed":
+      return [
+        `Ola ${customer},`,
+        `A sua encomenda ${orderRef} na ${storeName} foi concluida (Entregue e Paga)${totalFormatted ? ` — ${totalFormatted}` : ""}.`,
+        `Obrigado por comprar na ${storeName}!`,
+      ]
+        .filter(Boolean)
+        .join("\n")
+
     case "manual-test":
       return `Mensagem de teste MyShop (${storeName}): canal WhatsApp Business configurado com sucesso.`
 
@@ -425,6 +447,14 @@ export function renderOrderEmailTemplate(
     subject = `Encomenda ${orderRef} expedida — ${data.storeName || "MyShop"}`
     headline = `A sua encomenda esta a caminho`
     bodyParagraph = `Ola ${customer}, a loja ${storeName} expediu a encomenda ${orderRef}.`
+  } else if (template === "merchant-new-order") {
+    subject = `Novo pedido ${orderRef} — ${data.storeName || "MyShop"}`
+    headline = `Novo pedido registado`
+    bodyParagraph = `O cliente ${customer} registou o pedido ${orderRef} na loja ${storeName}. Abra o painel Admin para acompanhar a entrega e concluir o pagamento.`
+  } else if (template === "order-completed") {
+    subject = `Pedido ${orderRef} concluído — ${data.storeName || "MyShop"}`
+    headline = `Encomenda entregue e paga`
+    bodyParagraph = `Olá ${customer}, o seu pedido ${orderRef} na loja ${storeName} foi concluído com sucesso.`
   } else if (template === "manual-test") {
     subject = `Teste de integracao Resend — ${data.storeName || "MyShop"}`
     headline = `Canal de Email Resend operacional`
@@ -434,7 +464,7 @@ export function renderOrderEmailTemplate(
   const referenceBlock =
     referenceEntity && referenceNumber
       ? `<div style="margin:20px 0;padding:16px 20px;background:#F6F6F4;border-radius:12px;">
-          <p style="margin:0 0 6px;font-size:12px;color:#6B7280;">Pagamento por Referencia (AppyPay)</p>
+          <p style="margin:0 0 6px;font-size:12px;color:#6B7280;">Referência de Pagamento</p>
           <p style="margin:0;font-size:15px;color:#1A1C20;font-variant-numeric:tabular-nums;"><strong>Entidade:</strong> ${referenceEntity} &nbsp;|&nbsp; <strong>Referencia:</strong> ${referenceNumber}</p>
         </div>`
       : ""
@@ -543,10 +573,9 @@ export async function sendWhatsAppCloudMessage(input: {
   })
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => "")
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      `WhatsApp Cloud API falhou (HTTP ${response.status}): ${errText.slice(0, 180)}`
+      `WhatsApp Cloud API falhou (HTTP ${response.status}).`
     )
   }
 
@@ -569,7 +598,13 @@ export async function sendResendEmail(input: {
   fromName?: string
 }): Promise<{ id: string; mode: "live" | "logged" }> {
   const toEmail = input.to.trim()
-  if (!toEmail || !toEmail.includes("@")) {
+  if (
+    !toEmail ||
+    !toEmail.includes("@") ||
+    /[\r\n]/.test(toEmail) ||
+    (input.fromEmail && /[\r\n]/.test(input.fromEmail)) ||
+    (input.fromName && /[\r\n]/.test(input.fromName))
+  ) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       "Endereco de email de destino invalido."
@@ -586,8 +621,8 @@ export async function sendResendEmail(input: {
   }
 
   const fromHeader = input.fromName
-    ? `${input.fromName} <${input.fromEmail}>`
-    : input.fromEmail
+    ? `${input.fromName.trim()} <${input.fromEmail.trim()}>`
+    : input.fromEmail.trim()
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -606,10 +641,9 @@ export async function sendResendEmail(input: {
   })
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => "")
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      `Resend API falhou (HTTP ${response.status}): ${errText.slice(0, 180)}`
+      `Resend API falhou (HTTP ${response.status}).`
     )
   }
 

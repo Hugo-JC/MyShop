@@ -379,9 +379,9 @@ export function registerOrderTools(server: McpServer, env: McpToolEnv) {
   server.registerTool(
     "capture_order_payment",
     {
-      title: "Capturar Pagamento (Nao Suportado em AppyPay Live)",
+      title: "Capturar Pagamento (Confirmacao Manual)",
       description:
-        "Verifica suporte do provedor; para AppyPay live devolve NOT_SUPPORTED_BY_PROVIDER.",
+        "Confirma manualmente o pagamento apenas pelo painel Admin no fluxo de pedidos.",
       inputSchema: {
         store_slug: z.string().trim().optional(),
         order_id: z.string().trim().min(1),
@@ -410,7 +410,7 @@ export function registerOrderTools(server: McpServer, env: McpToolEnv) {
           if (!check.ok) return mcpErr(check.code, check.message)
           return mcpErr(
             MCP_ERROR_CODES.NOT_SUPPORTED_BY_PROVIDER,
-            "Captura automatica AppyPay ainda nao esta disponivel via MCP. Confirme manualmente no painel financeiro."
+            "Use o botão 'Concluir Pedido (Entregue e Pago)' no painel Admin para registar a captura e entrega de forma auditável."
           )
         }
       )
@@ -419,9 +419,9 @@ export function registerOrderTools(server: McpServer, env: McpToolEnv) {
   server.registerTool(
     "refund_order_payment",
     {
-      title: "Reembolsar Pagamento (Nao Suportado em AppyPay Live)",
+      title: "Reembolsar Pagamento (Confirmacao Manual)",
       description:
-        "Nunca simula reembolsos. Devolve NOT_SUPPORTED_BY_PROVIDER para AppyPay live.",
+        "Nunca simula reembolsos. Orienta o lojista a registar o estorno no painel Admin.",
       inputSchema: {
         store_slug: z.string().trim().optional(),
         order_id: z.string().trim().min(1),
@@ -452,7 +452,7 @@ export function registerOrderTools(server: McpServer, env: McpToolEnv) {
           if (!check.ok) return mcpErr(check.code, check.message)
           return mcpErr(
             MCP_ERROR_CODES.NOT_SUPPORTED_BY_PROVIDER,
-            "Reembolso automatico AppyPay nao esta disponivel via MCP. Processe o estorno diretamente no painel AppyPay."
+            "Reembolsos diretos via MCP estão desativados. Processe o estorno diretamente no painel Admin."
           )
         }
       )

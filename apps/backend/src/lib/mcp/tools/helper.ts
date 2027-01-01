@@ -225,9 +225,11 @@ export async function runGuardedTool(
       durationMs: Date.now() - startedAt,
       clientIp: env.clientIp,
     })
-    return mcpErr(MCP_ERROR_CODES.INTERNAL_ERROR, message, {
-      correlation_id: correlationId,
-    })
+    return mcpErr(
+      MCP_ERROR_CODES.INTERNAL_ERROR,
+      "Erro interno ao executar a ferramenta MCP. Consulte a auditoria pelo correlation_id.",
+      { correlation_id: correlationId }
+    )
   }
 }
 

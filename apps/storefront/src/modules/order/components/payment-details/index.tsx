@@ -1,11 +1,6 @@
 import { Container, Heading, Text } from "@modules/common/components/ui"
 
-import {
-  getPaymentInfo,
-  isAppyPayGpo,
-  isAppyPayRef,
-  isStripeLike,
-} from "@lib/constants"
+import { getPaymentInfo, isStripeLike } from "@lib/constants"
 import Divider from "@modules/common/components/divider"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
@@ -16,13 +11,8 @@ type PaymentDetailsProps = {
 
 const PaymentDetails = ({ order }: PaymentDetailsProps) => {
   const payment = order.payment_collections?.[0]?.payments?.[0]
-  const reference = payment?.data?.reference as
-    | { entity?: string; referenceNumber?: string }
-    | undefined
-  const phoneMasked =
-    typeof payment?.data?.phone_masked === "string"
-      ? payment.data.phone_masked
-      : undefined
+  const orderChannel = String(order.metadata?.order_channel ?? "").toLowerCase()
+  const isWhatsAppOrder = orderChannel === "whatsapp"
 
   return (
     <div>
@@ -55,29 +45,19 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 <Text data-testid="payment-amount" className="tabular-nums">
                   {isStripeLike(payment.provider_id) && payment.data?.card_last4
                     ? `**** **** **** ${payment.data.card_last4}`
-                    : isAppyPayRef(payment.provider_id) &&
-                        reference?.referenceNumber
-                      ? `Entidade ${reference.entity || "00191"} · Ref ${reference.referenceNumber} (${convertToLocale(
-                          {
-                            amount: payment.amount,
-                            currency_code: order.currency_code,
-                          }
-                        )})`
-                      : isAppyPayGpo(payment.provider_id) && phoneMasked
-                        ? `Multicaixa Express (${phoneMasked}) · ${convertToLocale(
-                            {
-                              amount: payment.amount,
-                              currency_code: order.currency_code,
-                            }
-                          )}`
-                        : `${convertToLocale({
-                            amount: payment.amount,
-                            currency_code: order.currency_code,
-                          })} paid at ${
-                            payment.created_at
-                              ? new Date(payment.created_at).toISOString().slice(0, 10)
-                              : ""
-                          }`}
+                    : isWhatsAppOrder
+                      ? `Pedido via WhatsApp · ${convertToLocale({
+                          amount: payment.amount,
+                          currency_code: order.currency_code,
+                        })}`
+                      : `${convertToLocale({
+                          amount: payment.amount,
+                          currency_code: order.currency_code,
+                        })} paid at ${
+                          payment.created_at
+                            ? new Date(payment.created_at).toISOString().slice(0, 10)
+                            : ""
+                        }`}
                 </Text>
               </div>
             </div>

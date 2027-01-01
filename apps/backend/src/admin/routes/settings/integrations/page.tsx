@@ -2,7 +2,7 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowUpRight, CreditCard, RefreshCw, ShieldCheck } from "../../../components/icons"
+import { ArrowUpRight, MessageCircle, RefreshCw } from "../../../components/icons"
 import { useMemo } from "react"
 import { DataTable } from "../../../components/shared/data-table"
 import { PageHeader } from "../../../components/shared/page-header"
@@ -31,28 +31,6 @@ const SettingsIntegrationsPage = () => {
   })
 
   const health = data?.health
-
-  const testAppyPayMutation = useMutation({
-    mutationFn: () =>
-      sdk.client.fetch<{
-        ok: boolean
-        mode: string
-        message: string
-      }>("/admin/mystore/integrations/appypay/test", { method: "POST" }),
-    onSuccess: (res) => {
-      if (res.ok) {
-        toast.success(res.message)
-      } else {
-        toast.warning(res.message)
-      }
-      queryClient.invalidateQueries({
-        queryKey: ["mystore-health-integrations"],
-      })
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || "Falha ao testar AppyPay OAuth2")
-    },
-  })
 
   const reindexMutation = useMutation({
     mutationFn: () =>
@@ -146,18 +124,7 @@ const SettingsIntegrationsPage = () => {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Integrações"
-        subtitle="AppyPay (Multicaixa Express e Referência), WhatsApp, Resend, Tigris Storage, Meilisearch, Trigger.dev e Redis."
-        secondaryActions={
-          <Button
-            size="md"
-            variant="secondary"
-            loading={testAppyPayMutation.isPending}
-            onClick={() => testAppyPayMutation.mutate()}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Testar AppyPay OAuth2
-          </Button>
-        }
+        subtitle="WhatsApp Business, Resend, Tigris Storage, Meilisearch, Trigger.dev, Cloudflare e Redis."
         primaryAction={
           <Button
             size="md"
@@ -215,27 +182,23 @@ const SettingsIntegrationsPage = () => {
       <ResourceCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] text-[var(--fg-base)]">
-              <CreditCard className="h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-0 bg-[var(--myshop-surface-subtle)] text-[#25D366]">
+              <MessageCircle className="h-5 w-5" />
             </div>
             <div>
               <p className="text-[13.5px] font-semibold text-[var(--fg-base)]">
-                Recebimento em Kwanza (AOA) com AppyPay
+                Pedidos &amp; Notificações via WhatsApp
               </p>
               <p className="text-[12.5px] text-[var(--fg-subtle)]">
-                Para processar pagamentos reais no Multicaixa Express e por
-                Referência, vincule uma aplicação ativa na AppyPay.
+                Os clientes concluem o pedido com os dados de entrega via WhatsApp.
+                Configure o número da loja em Definições → Pagamentos.
               </p>
             </div>
           </div>
 
           <Button asChild size="md" variant="secondary">
-            <a
-              href="https://www.appypay.co.ao/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Portal AppyPay
+            <a href="/app/settings/payments">
+              Configurar WhatsApp
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           </Button>

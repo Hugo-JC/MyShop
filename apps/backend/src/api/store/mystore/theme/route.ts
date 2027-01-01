@@ -9,6 +9,10 @@ import {
   computeWeakEtag,
   matchesIfNoneMatch,
 } from "../../../../lib/cache-headers"
+import { getBackendEnv } from "../../../../lib/env"
+import { resolveStoreWhatsAppNumber } from "../../../../lib/order-lifecycle"
+import { getBackendEnv } from "../../../../lib/env"
+import { resolveStoreWhatsAppNumber } from "../../../../lib/order-lifecycle"
 import { normalizeSafeHost, verifyPreviewToken } from "../../../../lib/security"
 import { resolveTenantContext } from "../../../../lib/tenant-resolution"
 import { unwrapSections } from "../../../../lib/theme-guardrails"
@@ -125,6 +129,11 @@ export async function GET(
       : installation.sections_json
   ) as Record<string, unknown>[]
 
+  const storeWhatsAppPhone = resolveStoreWhatsAppNumber(
+    installation.settings_json as Record<string, unknown> | null,
+    getBackendEnv().WHATSAPP_DEFAULT_ORDER_PHONE
+  )
+
   const payload = {
     store: {
       id: store.id,
@@ -134,6 +143,8 @@ export async function GET(
       primary_domain: store.primary_domain,
       sales_channel_id: store.sales_channel_id,
       default_country_code: store.default_country_code,
+      whatsapp_phone: storeWhatsAppPhone,
+      checkout_mode: getBackendEnv().CHECKOUT_MODE,
     },
     resolution_strategy: resolved.strategy,
     preview_mode: authorizedDraft ? "draft" : "published",
@@ -153,6 +164,8 @@ export async function GET(
       store.slug,
       store.name,
       store.status,
+      storeWhatsAppPhone ?? "",
+      getBackendEnv().CHECKOUT_MODE,
       installation.theme_id,
       installation.theme_version,
       installation.published_revision,

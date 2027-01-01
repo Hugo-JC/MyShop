@@ -3,33 +3,12 @@ import Bancontact from "@modules/common/icons/bancontact"
 import Ideal from "@modules/common/icons/ideal"
 import PayPal from "@modules/common/icons/paypal"
 import React from "react"
-import {
-  isAppyPayGpoProvider,
-  isAppyPayProvider,
-  isAppyPayRefProvider,
-} from "./util/appypay"
 
 /* Map of payment provider_id to their title and icon. Add in any payment providers you want to use. */
 export const paymentInfoMap: Record<
   string,
   { title: string; icon: React.JSX.Element }
 > = {
-  "pp_appypay-gpo_appypay": {
-    title: "Multicaixa Express (AppyPay)",
-    icon: <CreditCard />,
-  },
-  "pp_appypay_appypay-gpo": {
-    title: "Multicaixa Express (AppyPay)",
-    icon: <CreditCard />,
-  },
-  "pp_appypay-ref_appypay": {
-    title: "Pagamento por Referência (AppyPay)",
-    icon: <CreditCard />,
-  },
-  "pp_appypay_appypay-ref": {
-    title: "Pagamento por Referência (AppyPay)",
-    icon: <CreditCard />,
-  },
   pp_stripe_stripe: {
     title: "Credit card",
     icon: <CreditCard />,
@@ -69,27 +48,9 @@ const adyenInfo = {
   icon: <CreditCard />,
 }
 
-const appyPayGpoInfo = {
-  title: "Multicaixa Express (AppyPay)",
-  icon: <CreditCard />,
-}
-
-const appyPayRefInfo = {
-  title: "Pagamento por Referência (AppyPay)",
-  icon: <CreditCard />,
-}
-
 export const getPaymentInfo = (providerId?: string) => {
   if (!providerId) {
     return undefined
-  }
-
-  if (isAppyPayGpo(providerId)) {
-    return appyPayGpoInfo
-  }
-
-  if (isAppyPayRef(providerId)) {
-    return appyPayRefInfo
   }
 
   if (isMyStorePayments(providerId)) {
@@ -101,18 +62,6 @@ export const getPaymentInfo = (providerId?: string) => {
   }
 
   return paymentInfoMap[providerId]
-}
-
-export const isAppyPayGpo = (providerId?: string) => {
-  return isAppyPayGpoProvider(providerId)
-}
-
-export const isAppyPayRef = (providerId?: string) => {
-  return isAppyPayRefProvider(providerId)
-}
-
-export const isAppyPay = (providerId?: string) => {
-  return isAppyPayProvider(providerId)
 }
 
 export const isAdyen = (providerId?: string) => {

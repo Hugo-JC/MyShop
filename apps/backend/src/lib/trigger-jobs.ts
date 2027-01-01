@@ -15,7 +15,7 @@ export function getTriggerBreakerSnapshot() {
 }
 
 export type TriggerTaskId =
-  | "appypay-webhook-retry"
+  | "order-auto-complete-notify"
   | "whatsapp-order-notify"
   | "catalog-search-reconcile"
   | "domain-kv-sync"
@@ -27,8 +27,8 @@ type TriggerTaskConfig = {
 }
 
 const TRIGGER_TASK_ALLOWLIST: Record<TriggerTaskId, TriggerTaskConfig> = {
-  "appypay-webhook-retry": {
-    taskId: "appypay-webhook-retry",
+  "order-auto-complete-notify": {
+    taskId: "order-auto-complete-notify",
     fallbackQueue: "cart-recovery",
     timeoutMs: 4500,
   },

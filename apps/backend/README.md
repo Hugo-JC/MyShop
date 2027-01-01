@@ -31,6 +31,10 @@ npm run test:unit
 npm run lint
 ```
 
-## Pagamentos via AppyPay (Angola)
+## Checkout Simplificado e Alertas WhatsApp
 
-Para processar pagamentos online reais em AOA (**Multicaixa Express** e **Referência**), configure no `.env` as credenciais da sua conta e aplicação AppyPay (`APPYPAY_BASE_URL`, `APPYPAY_CLIENT_ID`, `APPYPAY_CLIENT_SECRET`, `APPYPAY_RESOURCE`, `APPYPAY_WEBHOOK_SECRET`).
+O suporte a AppyPay foi removido. Configure no `.env` (ou por loja no Painel Admin em **Definições → Checkout & WhatsApp**):
+
+- `CHECKOUT_MODE=whatsapp` (padrão; use `full` apenas quando reativar o checkout completo)
+- `WHATSAPP_DEFAULT_ORDER_PHONE` (número global de recurso para pedidos e alertas)
+- `WHATSAPP_ADMIN_ALERT_EMAIL` (e-mail opcional de alerta ao lojista)

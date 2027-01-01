@@ -24,7 +24,7 @@ Esta pasta reúne toda a especificação técnica, auditoria de segurança, cont
 | **Autenticação** | **Híbrido Moderno:** **OAuth 2.1 + PKCE (`S256`)** com descoberta padrão (**RFC 9728**, **RFC 8414**, **RFC 8707**, suporte a CIMD/DCR) para ChatGPT/Claude + **chaves Bearer opacas revogáveis** (armazenadas apenas com hash `SHA-256`) para clientes técnicos e automações. |
 | **Escopo Multi-Loja** | **Híbrido Dinâmico + Kill-Switch:** o agente pode operar em várias lojas autorizadas e **trocar de loja quando o lojista especificar no prompt**, mas **todas** as chamadas validam em tempo real a tabela da nova aba **Autorizações MCP** no painel Admin. Desligar/remover uma loja corta o acesso imediatamente. |
 | **Autonomia e Limites** | **3 camadas:** (1) leitura, rascunhos e operação corrente executam diretamente; (2) **exclusões**, **operações financeiras** e **publicação de tema** exigem **confirmação humana explícita em 2 passos**; (3) ações críticas de plataforma ficam **permanentemente bloqueadas**. |
-| **Contexto de Negócio** | Focado em lojistas angolanos: **AOA / Kz**, AppyPay (GPO/REF), WhatsApp Cloud API, Resend, nomes de loja dinâmicos e textos em português. |
+| **Contexto de Negócio** | Focado em lojistas angolanos: **AOA / Kz**, checkout simplificado via WhatsApp (AppyPay removido), WhatsApp Cloud API, Resend, nomes de loja dinâmicos e textos em português. |
 
 ## Índice dos Documentos
 
@@ -35,7 +35,9 @@ Esta pasta reúne toda a especificação técnica, auditoria de segurança, cont
 5. **[Configuração, Aba "Autorizações MCP" e Guia de Ligação](./configuracao-autorizacoes-e-guia-ligacao.md)** — especificação funcional/visual da aba no painel Admin (ligar/remover lojas do MCP, escopos, sessões, tokens, fila de aprovações, auditoria) e guia prático para ChatGPT, Claude e clientes técnicos.
 6. **[Plano 2 — Roteiro de Execução (Modo Max)](./plano-2-execucao-max.md)** — plano faseado de implementação pronta para arranque imediato com critérios claros de conclusão (*Definition of Done*).
 
-## Documentos Relacionados na Raiz de `docs/`
+## Documentos Relacionados
 
-- [`../relatorio-analise-backend.md`](../relatorio-analise-backend.md) — inventário geral do backend produzido na etapa anterior.
-- [`../relatorio-migracao-tenancy.md`](../relatorio-migracao-tenancy.md) — histórico da migração para tenancy baseado em path.
+- [`../arquitetura/arquitetura-e-estado-atual.md`](../arquitetura/arquitetura-e-estado-atual.md) — estado atual vivo da plataforma.
+- [`../seguranca/README.md`](../seguranca/README.md) — registo priorizado de segurança da Operação 7 Dias.
+- [`../arquivo/relatorio-analise-backend.md`](../arquivo/relatorio-analise-backend.md) — inventário histórico do backend (arquivado).
+- [`../arquivo/relatorio-migracao-tenancy.md`](../arquivo/relatorio-migracao-tenancy.md) — histórico da migração para tenancy baseado em path (arquivado).

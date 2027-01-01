@@ -26,31 +26,51 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  let body: {
-    storeSlug?: string
-    salesChannelId?: string | null
-    tags?: string[]
-    purgeRegions?: boolean
-    global?: boolean
-    reason?: string
-  } = {}
-
+  let rawBody: unknown = {}
   try {
-    body = (await req.json()) as typeof body
+    rawBody = await req.json()
   } catch {
-    body = {}
+    rawBody = {}
   }
 
-  const storeSlug = body.storeSlug?.trim().toLowerCase()
-  const salesChannelId = body.salesChannelId?.trim() || null
-  const isScopedStoreRevalidation = Boolean(storeSlug || salesChannelId) && !body.global
+  const body =
+    rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+      ? (rawBody as {
+          storeSlug?: unknown
+          salesChannelId?: unknown
+          tags?: unknown
+          purgeRegions?: unknown
+          global?: unknown
+          reason?: unknown
+        })
+      : {}
+
+  const storeSlug =
+    typeof body.storeSlug === "string"
+      ? body.storeSlug.trim().toLowerCase().slice(0, 100)
+      : ""
+  const salesChannelId =
+    typeof body.salesChannelId === "string"
+      ? body.salesChannelId.trim().slice(0, 128) || null
+      : null
+  const reason =
+    typeof body.reason === "string" ? body.reason.trim().slice(0, 100) : ""
+  const isGlobal = body.global === true
+  const purgeRegions = body.purgeRegions === true
+  const isScopedStoreRevalidation = Boolean(storeSlug || salesChannelId) && !isGlobal
 
   const proxyResult = invalidateProxyCaches({
     storeSlug: isScopedStoreRevalidation ? storeSlug : undefined,
-    purgeRegions: Boolean(body.purgeRegions),
+    purgeRegions,
   })
 
-  const tagsToRevalidate = new Set<string>(body.tags ?? [])
+  const rawTags = Array.isArray(body.tags) ? body.tags.slice(0, 50) : []
+  const tagsToRevalidate = new Set<string>(
+    rawTags
+      .filter((t): t is string => typeof t === "string")
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0 && t.length <= 128)
+  )
 
   if (storeSlug) {
     tagsToRevalidate.add(`theme:${storeSlug}`)
@@ -59,7 +79,7 @@ export async function POST(req: NextRequest) {
   if (salesChannelId) {
     tagsToRevalidate.add(`products:${salesChannelId}`)
   }
-  if (body.purgeRegions) {
+  if (purgeRegions) {
     tagsToRevalidate.add("regions:shared")
   }
 
@@ -76,16 +96,16 @@ export async function POST(req: NextRequest) {
     revalidateTag(tag, { expire: 0 })
   }
 
-  if (storeSlug) {
+  if (storeSlug && /^[a-z0-9-]+$/.test(storeSlug)) {
     revalidatePath(`/${storeSlug}`, "layout")
-  } else if (!salesChannelId || body.global) {
+  } else if (!salesChannelId || isGlobal) {
     revalidatePath("/", "layout")
   }
 
   return NextResponse.json({
     ok: true,
     scoped: isScopedStoreRevalidation,
-    reason: body.reason || "manual",
+    reason: reason || "manual",
     revalidatedTags: Array.from(tagsToRevalidate),
     ...proxyResult,
   })

@@ -64,6 +64,9 @@ test("validateProxyObjectPath allows public catalog folders and blocks private f
 test("normalizeTigrisEndpoint and buildTigrisObjectUrl generate canonical virtual-hosted URLs", () => {
   assert.equal(normalizeTigrisEndpoint(undefined), "https://t3.storage.dev")
   assert.equal(normalizeTigrisEndpoint("http://insecure.example.com"), "https://t3.storage.dev")
+  assert.equal(normalizeTigrisEndpoint("https://169.254.169.254"), "https://t3.storage.dev")
+  assert.equal(normalizeTigrisEndpoint("https://127.0.0.1:9000"), "https://t3.storage.dev")
+  assert.equal(normalizeTigrisEndpoint("https://user:pass@t3.storage.dev"), "https://t3.storage.dev")
   assert.equal(
     normalizeTigrisEndpoint("https://fly.storage.tigris.dev/"),
     "https://fly.storage.tigris.dev"

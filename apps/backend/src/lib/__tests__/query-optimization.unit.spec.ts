@@ -62,7 +62,7 @@ describe("catalog cache helpers", () => {
     })
 
     expect(keyA).toBe(keyB)
-    expect(keyA.startsWith("mystore:catalog:v3:sc_1:reg_eu:eur:")).toBe(true)
+    expect(keyA.startsWith("ms:v1:catalog:v3:global:sc_1:reg_eu:eur:")).toBe(true)
   })
 
   it("summarizes variant pricing and sorts with null prices last", () => {

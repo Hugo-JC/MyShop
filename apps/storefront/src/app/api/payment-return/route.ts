@@ -1,3 +1,4 @@
+import crypto from "crypto"
 import { sdk } from "@lib/config"
 import { submitAdyenPayment } from "@lib/data/adyen"
 import { placeOrder } from "@lib/data/cart"
@@ -18,7 +19,9 @@ import { NextRequest, NextResponse } from "next/server"
 export async function GET(req: NextRequest) {
   const { origin, searchParams } = req.nextUrl
 
-  const cartId = searchParams.get("cart_id")
+  const rawCartId = searchParams.get("cart_id")
+  const cartId =
+    rawCartId && /^[a-zA-Z0-9_-]{4,128}$/.test(rawCartId) ? rawCartId : null
   const requestedCountryCode = searchParams.get("country_code")
   const countryCode =
     requestedCountryCode && /^[a-z]{2}$/i.test(requestedCountryCode)
@@ -102,10 +105,18 @@ export async function GET(req: NextRequest) {
     (session) => session.data?.id === paymentIntent
   )
 
-  if (
-    !paymentSession ||
-    paymentSession.data?.client_secret !== paymentIntentClientSecret
-  ) {
+  const expectedSecret =
+    typeof paymentSession?.data?.client_secret === "string"
+      ? paymentSession.data.client_secret
+      : ""
+  const secretMatches = (() => {
+    if (!expectedSecret) return false
+    const a = Buffer.from(expectedSecret)
+    const b = Buffer.from(paymentIntentClientSecret)
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  })()
+
+  if (!paymentSession || !secretMatches) {
     return rejected()
   }
 
@@ -115,22 +126,7 @@ export async function GET(req: NextRequest) {
   // back into `requires_payment_method`, so the Payment Element can mount
   // against it again — return to the payment step and let them retry.
   if (redirectStatus === "failed") {
-    const params = new URLSearchParams({ step: "payment" })
-
-    // Forward Stripe's own return parameters so the checkout step can tell how
-    // the off-site authorization ended.
-    for (const key of [
-      "payment_intent",
-      "payment_intent_client_secret",
-      "redirect_status",
-    ]) {
-      const value = searchParams.get(key)
-
-      if (value) {
-        params.set(key, value)
-      }
-    }
-
+    const params = new URLSearchParams({ step: "payment", payment_status: "failed" })
     return NextResponse.redirect(`${origin}${prefix}/checkout?${params}`)
   }
 

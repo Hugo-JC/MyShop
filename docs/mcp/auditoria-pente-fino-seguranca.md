@@ -1,7 +1,7 @@
 # Auditoria Pente Fino e Prontidão de Segurança (Pré-MCP)
 
 **Data:** 2026-12-21  
-**Complementa:** [`../relatorio-analise-backend.md`](../relatorio-analise-backend.md)  
+**Complementa:** [`../arquivo/relatorio-analise-backend.md`](../arquivo/relatorio-analise-backend.md)  
 **Objetivo:** Consolidar todos os achados de segurança, isolamento multi-tenant e compatibilidade técnica do `apps/backend` que **precisam de correção ou decisão antes de expor ferramentas de escrita a agentes de IA remotos via MCP**.
 
 ---
