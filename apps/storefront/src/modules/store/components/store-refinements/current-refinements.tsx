@@ -1,6 +1,8 @@
 "use client"
 
+import { CART_EASE_OUT } from "@lib/util/cart-events"
 import { XMarkMini } from "@medusajs/icons"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { useClearRefinements, useCurrentRefinements } from "react-instantsearch"
 
 import { indexedCurrency, priceAttribute } from "@lib/search-client"
@@ -66,56 +68,87 @@ function refinementLabel(refinement: Refinement, currencyCode: string) {
  * only what the sidebar controls shows up here.
  */
 const CurrentRefinements = ({ currencyCode }: { currencyCode: string }) => {
+  const prefersReducedMotion = useReducedMotion()
   const { items, refine } = useCurrentRefinements()
   const { canRefine: canClearAll, refine: clearAll } = useClearRefinements()
 
   const refinements = items.flatMap((item) => item.refinements)
 
-  if (!refinements.length) {
-    return null
-  }
-
   return (
-    <div className="flex flex-col gap-y-3" data-testid="current-refinements">
-      <div className="flex items-center justify-between gap-x-2 pr-6">
-        <span className="txt-compact-small-plus text-ui-fg-subtle">
-          Applied filters
-        </span>
-        {canClearAll && (
-          <button
-            onClick={clearAll}
-            className="txt-compact-small-plus text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
-            data-testid="clear-refinements"
-          >
-            Clear all
-          </button>
-        )}
-      </div>
-
-      <ul className="flex flex-wrap gap-2 pr-6">
-        {refinements.map((refinement) => {
-          const label = refinementLabel(refinement, currencyCode)
-
-          return (
-            <li
-              key={`${refinement.attribute}:${refinement.operator ?? ""}:${
-                refinement.value
-              }`}
-            >
+    <AnimatePresence initial={false}>
+      {refinements.length > 0 && (
+        <motion.div
+          key="current-refinements"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: CART_EASE_OUT }}
+          className="flex flex-col gap-y-3"
+          data-testid="current-refinements"
+        >
+          <div className="flex items-center justify-between gap-x-2 pr-6">
+            <span className="txt-compact-small-plus text-ui-fg-subtle">
+              Applied filters
+            </span>
+            {canClearAll && (
               <button
-                onClick={() => refine(refinement)}
-                aria-label={`Remove filter ${label}`}
-                className="border-ui-border-interactive text-ui-fg-base border text-small-regular h-8 rounded-rounded px-3 flex items-center gap-x-1.5 transition-colors duration-150 hover:bg-ui-bg-base-hover"
-                data-testid="remove-refinement"
+                type="button"
+                onClick={clearAll}
+                className="txt-compact-small-plus text-ui-fg-interactive hover:text-ui-fg-interactive-hover transition-colors active:scale-[0.96]"
+                data-testid="clear-refinements"
               >
-                {label}
-                <XMarkMini className="text-ui-fg-muted" />
+                Clear all
               </button>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+            )}
+          </div>
+
+          <ul className="flex flex-wrap gap-2 pr-6">
+            <AnimatePresence initial={false} mode="popLayout">
+              {refinements.map((refinement) => {
+                const label = refinementLabel(refinement, currencyCode)
+                const chipKey = `${refinement.attribute}:${
+                  refinement.operator ?? ""
+                }:${refinement.value}`
+
+                return (
+                  <motion.li
+                    key={chipKey}
+                    layout="position"
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, scale: 0.85, y: -4 }
+                    }
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            scale: 0.82,
+                            transition: { duration: 0.15, ease: "easeIn" },
+                          }
+                    }
+                    transition={{ duration: 0.18, ease: CART_EASE_OUT }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => refine(refinement)}
+                      aria-label={`Remove filter ${label}`}
+                      className="border-ui-border-interactive text-ui-fg-base border text-small-regular h-8 rounded-rounded px-3 flex items-center gap-x-1.5 transition-[background-color,border-color,transform] duration-150 hover:bg-ui-bg-base-hover active:scale-[0.95]"
+                      data-testid="remove-refinement"
+                    >
+                      {label}
+                      <XMarkMini className="text-ui-fg-muted" />
+                    </button>
+                  </motion.li>
+                )
+              })}
+            </AnimatePresence>
+          </ul>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 

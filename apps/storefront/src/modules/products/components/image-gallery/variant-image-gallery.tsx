@@ -1,13 +1,15 @@
 "use client"
 
+import { CART_EASE_OUT } from "@lib/util/cart-events"
 import { HttpTypes } from "@medusajs/types"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import ImageGallery from "."
 
 const getImagesForVariant = (
   product: HttpTypes.StoreProduct,
-  selectedVariantId?: string,
+  selectedVariantId?: string
 ) => {
   if (!selectedVariantId || !product.variants) {
     return product.images
@@ -31,6 +33,7 @@ const VariantImageGallery = ({
 }: {
   product: HttpTypes.StoreProduct
 }) => {
+  const prefersReducedMotion = useReducedMotion()
   const searchParams = useSearchParams()
   const [isMounted, setIsMounted] = useState(false)
 
@@ -42,7 +45,23 @@ const VariantImageGallery = ({
     [product, variantId]
   )
 
-  return <ImageGallery images={images} />
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={variantId ?? "all"}
+        initial={
+          prefersReducedMotion ? false : { opacity: 0.35, scale: 0.992 }
+        }
+        animate={{ opacity: 1, scale: 1 }}
+        exit={
+          prefersReducedMotion ? undefined : { opacity: 0.35, scale: 0.992 }
+        }
+        transition={{ duration: 0.2, ease: CART_EASE_OUT }}
+      >
+        <ImageGallery images={images} />
+      </motion.div>
+    </AnimatePresence>
+  )
 }
 
 export default VariantImageGallery

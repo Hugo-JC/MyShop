@@ -11,10 +11,11 @@ import { useWishlistIds } from "@lib/data/wishlist-client"
 import FavoriteButton from "@modules/products/components/favorite-button"
 import { ProductGridSkeleton } from "@modules/products/components/product-skeleton"
 import QuickCartButton from "@modules/products/components/quick-cart-button"
+import { CART_EASE_OUT } from "@lib/util/cart-events"
 import { ArrowRight, Heart } from "@medusajs/icons"
 import { ProductCard } from "@modules/common/components/ui"
 import { useQuery } from "@tanstack/react-query"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { normalizeTenantSlug } from "@lib/tenant"
@@ -49,6 +50,7 @@ export default function FavoritesTemplate({
   region: HttpTypes.StoreRegion
   salesChannelId: string | null
 }) {
+  const prefersReducedMotion = useReducedMotion()
   const { favoriteIds, hydrated } = useWishlistIds()
   const params = useParams() as { countryCode?: string }
   const countryCode = params?.countryCode || "ao"
@@ -110,71 +112,114 @@ export default function FavoritesTemplate({
           </h1>
         </div>
         <div className="flex items-center gap-4">
-          <span className="text-xs text-[var(--ms-fg-muted)] tabular-nums">
+          <motion.span
+            key={`fav-count-${favoriteIds.length}`}
+            initial={prefersReducedMotion ? false : { opacity: 0.4, y: -3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: CART_EASE_OUT }}
+            className="text-xs text-[var(--ms-fg-muted)] tabular-nums"
+          >
             {favoriteIds.length}{" "}
             {favoriteIds.length === 1 ? "item guardado" : "itens guardados"}
-          </span>
+          </motion.span>
           <LocalizedClientLink
             href="/mystore"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ms-accent)] hover:underline"
           >
-            <span>Explorar catalogo</span>
+            <span>Explorar catálogo</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </LocalizedClientLink>
         </div>
       </div>
 
-      {!hydrated || (favoriteIds.length > 0 && isLoading) ? (
-        <ProductGridSkeleton count={Math.min(Math.max(favoriteIds.length, 3), 6)} columns={3} />
-      ) : (favoriteIds.length === 0 || products.length === 0) &&
-        otherStoreItems.length === 0 ? (
-        <div
-          data-testid="favorites-empty-state"
-          className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] py-16 px-6 flex flex-col items-center text-center gap-4 max-w-lg mx-auto"
-        >
-          <div className="h-12 w-12 rounded-full bg-[var(--ms-bg-subtle)] flex items-center justify-center text-[var(--ms-fg-muted)]">
-            <Heart className="w-5 h-5" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-lg font-semibold text-[var(--ms-fg-primary)]">
-              Ainda nao tem produtos favoritos
-            </h2>
-            <p className="text-sm text-[var(--ms-fg-muted)] leading-relaxed">
-              Clique no icone de coracao em qualquer peca da MyStore para a
-              guardar aqui e comparar antes de finalizar a compra.
-            </p>
-          </div>
-          <LocalizedClientLink
-            href="/mystore"
-            className="mt-2 inline-flex items-center gap-2 rounded-[var(--ms-radius)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] px-5 py-2.5 text-sm font-semibold transition-colors"
+      <AnimatePresence mode="wait" initial={false}>
+        {!hydrated || (favoriteIds.length > 0 && isLoading) ? (
+          <motion.div
+            key="favorites-loading"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.16, ease: CART_EASE_OUT }}
           >
-            <span>Explorar MyStore</span>
-            <ArrowRight className="w-4 h-4" />
-          </LocalizedClientLink>
-        </div>
-      ) : (
-        <ul
-          className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6"
-          data-testid="favorites-list"
-        >
-          <AnimatePresence mode="popLayout">
-            {products.map((product) => {
-              const { cheapestPrice } = getProductPrice({ product })
-              const quickVariant =
-                product.variants?.find((v) => isVariantInStock(v)) ||
-                product.variants?.[0]
-              const thumb = product.thumbnail || product.images?.[0]?.url
+            <ProductGridSkeleton
+              count={Math.min(Math.max(favoriteIds.length, 3), 6)}
+              columns={3}
+            />
+          </motion.div>
+        ) : (favoriteIds.length === 0 || products.length === 0) &&
+          otherStoreItems.length === 0 ? (
+          <motion.div
+            key="favorites-empty"
+            initial={
+              prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: CART_EASE_OUT }}
+            data-testid="favorites-empty-state"
+            className="rounded-[var(--ms-radius)] border border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] py-16 px-6 flex flex-col items-center text-center gap-4 max-w-lg mx-auto"
+          >
+            <div className="h-12 w-12 rounded-full bg-[var(--ms-bg-subtle)] flex items-center justify-center text-[var(--ms-fg-muted)]">
+              <Heart className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-lg font-semibold text-[var(--ms-fg-primary)]">
+                Ainda não tem produtos favoritos
+              </h2>
+              <p className="text-sm text-[var(--ms-fg-muted)] leading-relaxed">
+                Clique no ícone de coração em qualquer peça da MyStore para a
+                guardar aqui e comparar antes de finalizar a compra.
+              </p>
+            </div>
+            <LocalizedClientLink
+              href="/mystore"
+              className="mt-2 inline-flex items-center gap-2 rounded-[var(--ms-radius)] bg-[var(--ms-accent)] text-[var(--ms-accent-fg)] hover:bg-[var(--ms-accent-hover)] px-5 py-2.5 text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.985]"
+            >
+              <span>Explorar MyStore</span>
+              <ArrowRight className="w-4 h-4" />
+            </LocalizedClientLink>
+          </motion.div>
+        ) : (
+          <motion.ul
+            key="favorites-grid"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.16, ease: CART_EASE_OUT }}
+            className="grid grid-cols-1 sm:grid-cols-2 small:grid-cols-3 gap-6"
+            data-testid="favorites-list"
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              {products.map((product) => {
+                const { cheapestPrice } = getProductPrice({ product })
+                const quickVariant =
+                  product.variants?.find((v) => isVariantInStock(v)) ||
+                  product.variants?.[0]
+                const thumb = product.thumbnail || product.images?.[0]?.url
 
-              return (
-                <motion.li
-                  key={product.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.92 }}
-                  transition={{ duration: 0.2 }}
-                  className="group block h-full"
-                >
+                return (
+                  <motion.li
+                    key={product.id}
+                    layout="position"
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, scale: 0.96, y: 8 }
+                    }
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            scale: 0.92,
+                            y: 6,
+                            transition: { duration: 0.18, ease: "easeIn" },
+                          }
+                    }
+                    transition={{ duration: 0.22, ease: CART_EASE_OUT }}
+                    className="group block h-full"
+                  >
                   <article className="h-full">
                     <ProductCard>
                       <div className="relative">
@@ -242,9 +287,10 @@ export default function FavoritesTemplate({
                 </motion.li>
               )
             })}
-          </AnimatePresence>
-        </ul>
-      )}
+            </AnimatePresence>
+          </motion.ul>
+        )}
+      </AnimatePresence>
 
       {otherStoreItems.length > 0 && (
         <section

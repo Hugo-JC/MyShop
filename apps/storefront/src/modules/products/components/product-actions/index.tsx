@@ -174,14 +174,15 @@ export default function ProductActions({
                   {(option.values ?? []).map((v) => {
                     const active = options[option.id] === v.value
                     return (
-                      <button
+                      <motion.button
                         type="button"
                         key={v.id || v.value}
                         onClick={() => setOptionValue(option.id, v.value)}
+                        whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
                         className={clx(
-                          "border text-xs font-medium h-10 rounded-[var(--ms-radius)] px-3 flex-1 min-w-[60px] transition-colors",
+                          "border text-xs font-medium h-10 rounded-[var(--ms-radius)] px-3 flex-1 min-w-[60px] transition-[border-color,background-color,color] duration-150",
                           {
-                            "border-[var(--ms-accent)] bg-[var(--ms-accent-soft)] text-[var(--ms-fg-primary)]":
+                            "border-[var(--ms-accent)] bg-[var(--ms-accent-soft)] text-[var(--ms-fg-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]":
                               active,
                             "border-[var(--ms-border-subtle)] bg-[var(--ms-bg-surface)] text-[var(--ms-fg-muted)] hover:border-[var(--ms-fg-muted)]":
                               !active,
@@ -191,7 +192,7 @@ export default function ProductActions({
                         data-testid="option-button"
                       >
                         {v.value}
-                      </button>
+                      </motion.button>
                     )
                   })}
                 </div>
@@ -204,15 +205,23 @@ export default function ProductActions({
 
       {selectedPrice && (
         <div className="flex flex-col text-[var(--ms-fg-primary)]">
-          <span
-            className={clx("text-xl-semi tabular-nums", {
+          <motion.span
+            key={`price-${selectedVariant?.id ?? "base"}-${selectedPrice.calculated_price}`}
+            initial={
+              prefersReducedMotion
+                ? false
+                : { opacity: 0.45, y: -3, scale: 0.985 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.18, ease: CART_EASE_OUT }}
+            className={clx("text-xl-semi tabular-nums inline-block", {
               "text-[var(--ms-accent)]": selectedPrice.price_type === "sale",
             })}
             data-testid="product-price"
           >
             {!selectedVariant && "From "}
             {selectedPrice.calculated_price}
-          </span>
+          </motion.span>
           {selectedPrice.price_type === "sale" && (
             <p className="text-[var(--ms-fg-muted)] text-small-regular">
               <span>Original: </span>

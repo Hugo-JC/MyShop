@@ -46,10 +46,11 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
               <label
                 htmlFor={id}
                 className={clx(
-                  "flex items-center justify-center cursor-pointer border-ui-border-base bg-ui-bg-subtle border text-small-regular h-10 rounded-rounded p-2 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1 peer-disabled:cursor-not-allowed",
+                  "flex items-center justify-center cursor-pointer border text-small-regular h-10 rounded-rounded p-2 transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1 peer-disabled:cursor-not-allowed",
                   {
-                    "border-ui-border-interactive": v === current,
-                    "hover:shadow-elevation-card-rest transition-shadow ease-in-out duration-150":
+                    "border-ui-border-interactive bg-ui-bg-base shadow-elevation-card-rest":
+                      v === current,
+                    "border-ui-border-base bg-ui-bg-subtle hover:shadow-elevation-card-rest hover:border-ui-border-strong":
                       v !== current,
                   }
                 )}

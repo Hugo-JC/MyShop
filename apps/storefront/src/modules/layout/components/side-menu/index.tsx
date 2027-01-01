@@ -3,6 +3,7 @@
 import { Locale } from "@lib/data/locales"
 import { useWishlistIds } from "@lib/data/wishlist-client"
 import useToggleState from "@lib/hooks/use-toggle-state"
+import { CART_EASE_OUT } from "@lib/util/cart-events"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MyShopLogo from "@modules/common/components/myshop-logo"
@@ -16,14 +17,32 @@ import LanguageSelect from "../language-select"
 
 const emptySubscribe = () => () => {}
 
-const SideMenuItems: { label: string; href: string; showFavCount?: boolean }[] = [
-  { label: "Inicio", href: "/" },
-  { label: "Loja MyStore", href: "/mystore" },
-  { label: "Favoritos", href: "/favoritos", showFavCount: true },
-  { label: "Essenciais", href: "/collections/everyday-basics" },
-  { label: "Inverno", href: "/collections/winter-layers" },
-  { label: "Conta", href: "/account" },
-  { label: "Carrinho", href: "/cart" },
+const SideMenuItems: {
+  label: string
+  href: string
+  testId: string
+  showFavCount?: boolean
+}[] = [
+  { label: "Início", href: "/", testId: "inicio-link" },
+  { label: "Loja MyStore", href: "/mystore", testId: "loja mystore-link" },
+  {
+    label: "Favoritos",
+    href: "/favoritos",
+    testId: "favoritos-link",
+    showFavCount: true,
+  },
+  {
+    label: "Essenciais",
+    href: "/collections/everyday-basics",
+    testId: "essenciais-link",
+  },
+  {
+    label: "Inverno",
+    href: "/collections/winter-layers",
+    testId: "inverno-link",
+  },
+  { label: "Conta", href: "/account", testId: "conta-link" },
+  { label: "Carrinho", href: "/cart", testId: "carrinho-link" },
 ]
 
 type SideMenuProps = {
@@ -156,36 +175,68 @@ const SideMenu = ({
                   </div>
 
                   <nav
-                    aria-label="Navegacao principal"
+                    aria-label="Navegação principal"
                     data-lenis-prevent
                     className="my-5 flex-1 overflow-y-auto no-scrollbar"
                   >
                     <ul className="flex flex-col gap-1.5">
-                      {SideMenuItems.map((item) => (
-                        <li key={item.href}>
+                      {SideMenuItems.map((item, idx) => (
+                        <motion.li
+                          key={item.href}
+                          initial={
+                            prefersReducedMotion ? false : { opacity: 0, x: -10 }
+                          }
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{
+                            duration: 0.2,
+                            delay: prefersReducedMotion ? 0 : Math.min(idx * 0.028, 0.16),
+                            ease: CART_EASE_OUT,
+                          }}
+                        >
                           <LocalizedClientLink
                             href={item.href}
-                            className="flex items-center justify-between py-2.5 px-2.5 rounded-lg text-lg font-semibold tracking-tight text-zinc-100 hover:bg-zinc-900 hover:text-white transition-colors"
+                            className="flex items-center justify-between py-2.5 px-2.5 rounded-lg text-lg font-semibold tracking-tight text-zinc-100 hover:bg-zinc-900 hover:text-white transition-[background-color,color,transform] duration-150 active:scale-[0.99]"
                             onClick={close}
-                            data-testid={`${item.label.toLowerCase()}-link`}
+                            data-testid={item.testId}
                           >
                             <span className="inline-flex items-center gap-2.5">
                               {item.showFavCount && (
                                 <Heart className="w-4 h-4 text-rose-500" />
                               )}
                               <span>{item.label}</span>
-                              {item.showFavCount && favCount > 0 && (
-                                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold tabular-nums">
-                                  {favCount}
-                                </span>
-                              )}
+                              <AnimatePresence initial={false}>
+                                {item.showFavCount && favCount > 0 && (
+                                  <motion.span
+                                    key={`side-fav-${favCount}`}
+                                    initial={
+                                      prefersReducedMotion
+                                        ? false
+                                        : { scale: 0.6, opacity: 0 }
+                                    }
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={
+                                      prefersReducedMotion
+                                        ? undefined
+                                        : { scale: 0.6, opacity: 0 }
+                                    }
+                                    transition={{
+                                      type: "spring",
+                                      stiffness: 500,
+                                      damping: 24,
+                                    }}
+                                    className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold tabular-nums"
+                                  >
+                                    {favCount}
+                                  </motion.span>
+                                )}
+                              </AnimatePresence>
                             </span>
                             <ChevronRight
                               className="w-4 h-4 text-zinc-500"
                               strokeWidth={1.75}
                             />
                           </LocalizedClientLink>
-                        </li>
+                        </motion.li>
                       ))}
                     </ul>
                   </nav>
