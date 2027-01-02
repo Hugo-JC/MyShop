@@ -62,3 +62,4 @@ Thumbs.db
 # Neon CLI local link metadata
 .neon
 
+.env.local
